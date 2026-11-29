@@ -6,7 +6,14 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const URL = '/#/level-1/experiment-03';
-const WIDTHS = [1440, 1024, 768, 390, 320];
+/** The five widths from the brief, at the heights of common devices of that width. */
+const SCREENS: [number, number][] = [
+  [1440, 900],
+  [1024, 768],
+  [768, 1024],
+  [390, 844],
+  [320, 568],
+];
 const P1 = ['p1:w0', 'p1:w2', 'p1:b0', 'p1:w1', 'p1:w3', 'p1:b1'];
 const P3 = ['p3:w0', 'p3:w1', 'p3:b'];
 const P4 = ['p4:b0', 'p4:b1'];
@@ -20,6 +27,9 @@ const set = async (page: Page, id: string, v: string): Promise<void> => {
   await exact(page, id).fill(v);
   await exact(page, id).press('Enter');
 };
+
+/** The CSS selector of a graph locator built from `[data-plot=…]`. */
+const sel = async (l: Locator): Promise<string> => `[data-plot="${await l.getAttribute('data-plot')}"]`;
 
 /** Distance in px between two boxes: 0 when they touch, overlap or sit side by side. */
 async function gap(a: Locator, b: Locator): Promise<number> {
@@ -155,41 +165,78 @@ test('Part 3: changing the weights and bias still moves the boundary and updates
   await expect(page.locator('[data-value="p3-score"]')).toContainText('correct now');
 });
 
-for (const width of WIDTHS) {
-  test(`layout at ${width}px: controls next to their graphs, no horizontal overflow`, async ({ page }) => {
-    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+for (const [width, height] of SCREENS) {
+  test(`at ${width}×${height}: readable graphs, controls next to them, immediate feedback, no overflow`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
     await page.goto(URL);
     await expect(page.locator('[data-plot="hidden"] svg')).toBeVisible();
+    // 6. No horizontal overflow.
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
     ).toBeLessThanOrEqual(0);
-    const after = page.locator('[data-plot="after"]');
-    const p3 = page.locator('[data-plot="p3-boundary"]');
-    const hidden = page.locator('[data-plot="hidden"]');
-    const desktop = width >= 600;
-    const report: Record<string, number> = {};
-    for (const [graph, ids] of [
-      [after, P1],
-      [p3, P3],
-      [hidden, P4],
-    ] as const) {
+    const parts = [
+      { graph: page.locator('[data-plot="after"]'), ids: P1, poke: 'p1:b0' },
+      { graph: page.locator('[data-plot="p3-boundary"]'), ids: P3, poke: 'p3:b' },
+      { graph: page.locator('[data-plot="hidden"]'), ids: P4, poke: 'p4:b0' },
+    ];
+    const report: Record<string, number | string> = {};
+    for (const { graph, ids, poke } of parts) {
+      // 1. The graph is large enough: at least 300 px square wherever the screen allows (the full width of a
+      //    320 px phone otherwise), and never squeezed below 340 px on a desktop.
+      const svg = (await graph.locator('svg').first().boundingBox())!;
+      report[`${poke} graph`] = `${Math.round(svg.width)}×${Math.round(svg.height)}`;
+      expect(svg.width, 'graph width').toBeGreaterThanOrEqual(width >= 1000 ? 340 : width >= 390 ? 300 : 230);
+      expect(Math.abs(svg.width - svg.height)).toBeLessThan(2);
+      // 2–3. Every control is shown, and placed next to its graph.
       for (const id of ids) {
+        await expect(range(page, id)).toBeVisible();
         const d = await gap(graph, control(page, id));
         report[id] = Math.round(d);
-        if (desktop) expect(d, `${id} is ${Math.round(d)}px from its graph`).toBeLessThanOrEqual(600);
+        if (width >= 600) expect(d, `${id} is ${Math.round(d)}px from its graph`).toBeLessThanOrEqual(600);
       }
-      // The nearest control always touches or nearly touches its graph.
-      const nearest = Math.min(...ids.map((id) => report[id]));
-      expect(nearest, `${ids[0]}… nearest control`).toBeLessThanOrEqual(120);
+      const nearest = Math.min(...ids.map((id) => report[id] as number));
+      expect(nearest, `${ids[0]}… nearest control`).toBeLessThanOrEqual(200);
+      // 7. Changing a control has an immediately visible effect: with the graph just under the site header and
+      //    the slider scrolled into view as a learner would, one arrow key changes the plotted picture.
+      // Scroll as a learner would: the top of the graph or of the slider, whichever is higher, just under the
+      // site header; then, if the slider is still below the screen, just far enough to bring it up.
+      const header = (await page.locator('.lv-header').boundingBox())!.height;
+      const top = await page.evaluate(
+        ([a, b]) =>
+          Math.min(...[a, b].map((q) => document.querySelector(q)!.getBoundingClientRect().top)) +
+          window.scrollY,
+        [await sel(graph), `.lv-control:has([data-control="${poke}"])`],
+      );
+      await page.evaluate((y) => window.scrollTo(0, y), top - header - 8);
+      const sb = (await control(page, poke).boundingBox())!;
+      if (sb.y + sb.height > height - 8)
+        await page.evaluate((dy) => window.scrollBy(0, dy), sb.y + sb.height - height + 8);
+      const picture = graph.locator('svg').first();
+      const was = await picture.innerHTML();
+      await range(page, poke).evaluate((e) => (e as HTMLElement).focus({ preventScroll: true }));
+      await page.keyboard.press('ArrowRight');
+      await expect.poll(() => picture.innerHTML()).not.toBe(was);
+      const g = (await picture.boundingBox())!;
+      // The whole control counts: its label, its number field and its slider.
+      const c = (await control(page, poke).boundingBox())!;
+      // The control (label, number and slider) is fully on screen, and at least half of the graph is.
+      const visible = Math.min(g.y + g.height, height) - Math.max(g.y, header);
+      const together = c.y >= header - 1 && c.y + c.height <= height && visible >= g.height / 2;
+      report[`${poke} on screen with its graph`] = String(together);
+      // On the 568 px-tall phone the site header alone takes about 200 px; graph and slider cannot both fit.
+      if (height >= 700) expect(together, `${poke} and its graph on screen together`).toBe(true);
+      await page.keyboard.press('ArrowLeft');
     }
-    test.info().annotations.push({ type: 'gaps', description: JSON.stringify(report) });
-    // Numbers stay readable: the exact-value fields are not clipped.
+    test.info().annotations.push({ type: 'measured', description: JSON.stringify(report) });
+    // 4. Numbers stay readable: the exact-value fields are not clipped.
     for (const id of [...P1, ...P3, ...P4]) {
       const f = exact(page, id);
       expect(await f.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
       expect((await f.boundingBox())!.width).toBeGreaterThanOrEqual(48);
     }
-    // Every slider offers a touch-sized hit area.
+    // 5. Every slider offers a touch-sized hit area.
     for (const id of [...P1, ...P3, ...P4])
       expect((await range(page, id).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   });

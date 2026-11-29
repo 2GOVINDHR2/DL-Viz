@@ -1137,24 +1137,39 @@ Also clarified:
 - **M4.** Part 3's best score moved from a state update during render into an effect; its behaviour is unchanged.
 
 ## ADR-110 — 2026-11-29 — Level 1 Experiment 03, Stage 3: slider visibility and control layout
-- **Principle.** A learner can change a value and see what it changes without searching for the control or scrolling away from the graph. Layout only: no parameter, range, step, state, engine probe or graph calculation changed.
-- **Part 1.** The six weight and bias sliders are always visible; the collapsed "Set the weights and biases yourself" section is gone. They are grouped by the coordinate they make:
-  - "x′: the new horizontal position ↔, moves points left or right" (p1:w0, p1:w2, p1:b0, marked with a left bar);
-  - "y′: the new vertical position ↕, moves points up or down" (p1:w1, p1:w3, p1:b1, marked with a top bar).
-  - Layout: Before | After | controls from 1000 px; both graphs above the two rows (side by side) from 600 px; stacked on phones.
-  - On phones at least 700 px tall, the "After" graph sticks below the site header while the sliders scroll under it. A spacer of the graph's height ends the group, so no slider is ever left under it. Both heights are measured with a ResizeObserver.
-- **Part 3.** The graph column is narrower (1.25fr : 1fr), so the controls sit close to it. The legend moved below the group, so on phones the sliders come straight after the graph. Score and feedback are unchanged. A sticky summary was not added: the graph and its three sliders are already adjacent on phones.
-- **Part 4.** The activation selector and both hidden-bias sliders form a "Hidden layer settings" panel. Its position depends on width:
-  - from 1000 px it sits beside the hidden-space graph (input | hidden | controls);
-  - from 600 px it sits below both graphs, with the sliders at the top right;
-  - on phones it sits between the two graphs.
-  - Each slider says which hidden value it changes and which way the points move ("moves points left or right ↔ in the hidden-space graph"), plus "a value below 0 stays at 0" under ReLU.
-  - The collapsed "Change the hidden biases" section is gone (capability-removed entry: same data-controls).
-  - The approved hidden-space explanation now sits right under the group, prefixed "In the hidden-space graph:".
-  - Both graphs use the 320 viewBox, so their labels stay legible in the narrower columns.
-- **Shared slider styling (opt-in).** `ValueSlider` sets a `--lv-fill` percentage on its range input. Only inside a `.lv-sliders-fill` group does it draw the track up to the value in the control's role colour, and show a larger number field (40 px tall, 1rem, semibold). Other pages keep `.lv-sliders-lg`, which already gives a 22 px thumb, 6 px track, 44 px hit area and focus ring, and look unchanged.
-- **Measured** by `tests/e2e/level1-exp03-layout.spec.ts` and `scripts/exp03-layout-shots.ts` at 1440, 1024, 768, 390 and 320 px:
-  - every control is within 600 px of its graph from 600 px up;
-  - the nearest control is within 120 px at every width;
-  - there is no horizontal overflow, no clipped number field, and every slider is at least 44 px tall.
-  - Screenshots are in `reports/screenshots/exp03-stage3/`; the report is `reports/LEVEL1-EXP03-STAGE3.md`.
+- **Principle.** A learner can change a value and see what it changes without searching for the control or scrolling away from the graph.
+  - Layout only: no parameter, range, step, state, engine probe or graph calculation changed.
+  - Layout decisions follow the brief's priority: graph readability, then control discoverability and accessibility, then immediate feedback, then use of space.
+- **Revision within Stage 3 (requirement 9, "preserve visualization readability").** The first version put the controls in a third column beside the graphs. That squeezed Part 1's and Part 4's graphs to about 280–385 px; before Stage 3 they were 434–512 px.
+  - It was replaced by full-width graphs with their controls directly beneath them.
+  - Part 3 keeps its side-by-side layout, where the graph stays the wider column (574 px at 1440).
+- **Part 1.** The six sliders are always visible; the collapsed "Set the weights and biases yourself" section is gone.
+  - Before | After graphs sit side by side at full width.
+  - Beneath them are two rows that read like their equations, each labelled with its coordinate, direction and graph:
+    - x′ = weight x₁ → x′ | weight x₂ → x′ | bias x′, with a left bar and "↔ · moves points left or right in the “After” graph";
+    - y′ = weight x₁ → y′ | weight x₂ → y′ | bias y′, with a top bar and "↕ · moves points up or down".
+  - At 600–759 px the two rows sit side by side, one slider per line.
+- **Part 3.** The graph sits beside its sliders (1.25 : 1); the legend follows the group.
+  - Stacked tablets: the graph's height is capped, so all three sliders fit beneath it on one screen.
+- **Part 4.** A "Hidden layer settings" panel holds the activation choice and its short explanation, hidden bias 1 and hidden bias 2.
+  - Each slider says what it moves: "moves points left or right ↔ in the hidden-space graph", plus "(a value below 0 stays at 0)" under ReLU.
+  - From 1000 px: the input and hidden-space graphs sit side by side at full width, with the panel directly beneath both.
+  - Below 1000 px: one column in DOM order, input graph, panel, hidden-space graph. The panel touches both graphs, and its bias sliders are its last item, directly above the graph they move.
+  - At 768 px, side by side would have made these labelled graphs 310 px; stacked they are 534 px.
+  - The collapsed "Change the hidden biases" section is gone (capability-removed entry: the same data-controls).
+  - The approved hidden-space explanation follows the group, prefixed "In the hidden-space graph:".
+  - Both graphs use the 320 viewBox.
+- **Graph size rule (≥ 600 px wide).** Parts 1 and 4: each graph is as wide as its column allows, at most `100vh − 490px` and at least 340 px where the column has room. A graph and its controls therefore fit on one screen without shrinking it: 410 px at 1440×900 and 340 px at 1024×768. At 768×1024, Part 4 is 534 px and Part 1 is 310 px per graph, kept side by side for the before/after comparison and carrying no small labels. Part 3 stacked: at most `100vh − 560px` (464 px at 768×1024).
+- **Phones (< 600 px).** One column, each graph first and its controls straight after.
+  - On phones at least 700 px tall, Part 1's "After" graph and Part 3's graph stick just below the sticky site header while their sliders scroll beneath.
+  - A spacer of the graph's height ends each group, so no slider is ever left under its graph.
+  - `useStickyGraph` measures the header's and the graph's heights with a ResizeObserver.
+- **Shared slider styling (opt-in).** `ValueSlider` sets a `--lv-fill` percentage on its range input.
+  - Only inside a `.lv-sliders-fill` group does it draw the track up to the value in the control's role colour, and show a larger number field (40 px tall, 1rem, semibold).
+  - Other pages keep `.lv-sliders-lg`, which already gives a 22 px thumb, 6 px track, 44 px hit area and focus ring, and look unchanged.
+- **Validated in the browser.** `tests/e2e/level1-exp03-layout.spec.ts` and `scripts/exp03-layout-shots.ts` run at 1440×900, 1024×768, 768×1024, 390×844 and 320×568. They check:
+  - graph size;
+  - that every control is visible, and within 600 px of its graph from 600 px up;
+  - that one arrow key visibly changes the graph while the whole control, value included, and at least half of the graph are on screen together (every screen except 320×568, where the site's 200 px header leaves 368 px);
+  - number fields that are not clipped, 44 px sliders, and no horizontal overflow.
+  - Screenshots, including the learner's view after a slider change, are in `reports/screenshots/exp03-stage3/`. The report is `reports/LEVEL1-EXP03-STAGE3.md`.

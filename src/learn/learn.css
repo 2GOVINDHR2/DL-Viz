@@ -2305,7 +2305,9 @@ body:has(.lv-root) {
   resize: vertical;
 }
 
-/* Level 1 Experiment 03, Stage 3 (ADR-110): controls kept beside or right under the graph they change. */
+/* Level 1 Experiment 03, Stage 3 (ADR-110): every graph keeps a readable size, and the controls that change it sit
+   directly beneath it (or beside it, where there is room for both). Priority: graph readability, then control
+   discoverability, then immediate feedback, then use of space. */
 /* Opt-in filled track: the part of the track up to the value is drawn in the control's role colour. */
 .lv-sliders-fill .lv-control input[type='range']::-webkit-slider-runnable-track {
   background: linear-gradient(
@@ -2320,26 +2322,30 @@ body:has(.lv-root) {
   min-height: 40px;
   width: 7ch;
 }
-/* Part 1: Before | After | controls; the two coordinate rows beneath both graphs on tablets; stacked on phones. */
+.lv-p1-controls .lv-control,
+.lv-p4-controls .lv-control {
+  padding: 2px 0;
+}
+
+/* Part 1: Before | After side by side at full width, the two coordinate rows directly beneath; stacked on phones. */
 .lv-p1-work {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(290px, 0.9fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--lv-s4);
   align-items: start;
   margin-top: var(--lv-s4);
 }
 .lv-p1-controls {
+  grid-column: 1 / -1;
   display: grid;
   gap: var(--lv-s3);
   min-width: 0;
 }
-.lv-p1-controls .lv-control,
-.lv-p4-controls .lv-control {
-  padding: 2px 0;
-}
-.lv-p1-axis-note,
-.lv-p4-bias-note {
-  margin: 0 0 var(--lv-s1);
+/* Each row reads like its equation: x′ = (x₁ × weight) + (x₂ × weight) + bias. */
+.lv-p1-controls > fieldset {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--lv-s4);
 }
 .lv-p3-row[data-axis='horizontal'] {
   border-left: 4px solid var(--lv-accent);
@@ -2347,15 +2353,25 @@ body:has(.lv-root) {
 .lv-p3-row[data-axis='vertical'] {
   border-top: 4px solid var(--lv-accent);
 }
-/* Part 3: a narrower graph column so the controls sit close to it. */
+.lv-p3-row legend .lv-p1-axis-note {
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--lv-muted);
+}
+
+/* Part 3: the graph beside its three sliders; the graph column stays the wider one. */
 .lv-p3-work {
   grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr);
 }
-/* Part 4: input graph | hidden graph | controls; controls beneath both graphs on tablets; between them on phones. */
+
+/* Part 4: on desktops, input graph | hidden graph at full width with the settings panel directly beneath both;
+   below 1000 px, one column: input graph, settings, hidden graph, so the panel touches both graphs. */
 .lv-p4-work {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(250px, 0.75fr);
-  grid-template-areas: 'input hidden controls';
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    'input hidden'
+    'controls controls';
   gap: var(--lv-s4);
   align-items: start;
   margin-top: var(--lv-s4);
@@ -2369,40 +2385,52 @@ body:has(.lv-root) {
 .lv-p4-controls {
   grid-area: controls;
   min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  column-gap: var(--lv-s5);
+  align-items: start;
+}
+.lv-p4-controls > h4 {
+  grid-column: 1 / -1;
+  margin: 0 0 var(--lv-s2);
 }
 .lv-p4-controls .lv-seg {
   margin: var(--lv-s2) 0;
 }
-.lv-p4-bias {
-  border-top: 1px solid var(--lv-border);
-  padding-top: var(--lv-s2);
+.lv-p4-biases {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--lv-s4);
+}
+.lv-p4-bias-note {
+  margin: 0 0 var(--lv-s1);
 }
 @media (max-width: 999px) {
-  .lv-p1-work {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .lv-p1-controls {
-    grid-column: 1 / -1;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
   .lv-p4-work {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas:
-      'input hidden'
-      'controls controls';
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'input' 'controls' 'hidden';
   }
 }
-@media (min-width: 600px) and (max-width: 999px) {
-  .lv-p4-controls {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    column-gap: var(--lv-s4);
-    align-items: start;
+section[aria-labelledby='lv-p4h'] [data-value='hidden-explanation'] {
+  margin-top: var(--lv-s3);
+}
+
+/* From tablet width up, each graph is as large as its column allows but never taller than the screen can show
+   together with the controls beneath it (and never smaller than 340 px, when the column has that room). */
+@media (min-width: 600px) {
+  .lv-p1-work .lv-viz svg,
+  .lv-p4-work .lv-viz svg {
+    width: min(100%, max(340px, calc(100vh - 490px)));
+    margin-inline: auto;
   }
-  /* Tablets: the activation choice on the left, both bias sliders on the right at the top of the panel. */
-  .lv-p4-biases > .lv-p4-bias:first-child {
-    border-top: 0;
-    padding-top: 0;
+}
+/* Narrow tablets: three sliders in a row would squeeze their labels; the two rows sit side by side instead. */
+@media (min-width: 600px) and (max-width: 759px) {
+  .lv-p1-controls {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .lv-p1-controls > fieldset {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 860px) {
@@ -2410,38 +2438,40 @@ body:has(.lv-root) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* Phones: one column, each graph first and its controls straight after it (Part 4's settings sit between its two
+   graphs, with the bias sliders last, directly above the hidden-space graph they move). */
 @media (max-width: 599px) {
   .lv-p1-work,
-  .lv-p1-controls {
+  .lv-p4-controls,
+  .lv-p4-biases {
     grid-template-columns: minmax(0, 1fr);
   }
-  .lv-p4-work {
+  .lv-p1-controls > fieldset {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'input' 'controls' 'hidden';
+  }
+  .lv-p4-biases > .lv-p4-bias + .lv-p4-bias {
+    border-top: 1px solid var(--lv-border);
+    padding-top: var(--lv-s2);
   }
 }
-.lv-p3-row legend .lv-p1-axis-note {
-  display: block;
-  font-weight: 400;
-  font-size: 0.85rem;
-  color: var(--lv-muted);
+/* Tablets, when Part 3 stacks: its graph stays short enough for the three sliders beneath it to be on screen. */
+@media (min-width: 600px) and (max-width: 860px) {
+  .lv-p3-work .lv-viz svg {
+    width: min(100%, max(340px, calc(100vh - 560px)));
+    margin-inline: auto;
+  }
 }
-.lv-p3-row legend .lv-p1-axis-note::first-letter {
-  text-transform: uppercase;
-}
-/* Phones: the "After" graph stays in view while the six sliders below it are dragged. */
+/* Tall phones: the graph (Part 1's "After", Part 3's boundary) stays in view while its sliders are dragged. */
 @media (max-width: 599px) and (min-height: 700px) {
-  .lv-p1-work [data-plot='after'] {
+  .lv-p1-work [data-plot='after'],
+  .lv-p3-work [data-plot='p3-boundary'] {
     position: sticky;
     top: var(--lv-header-h, 0px);
     z-index: 2;
     box-shadow: 0 6px 12px -8px rgb(0 0 0 / 0.35);
   }
-  .lv-p1-work::after {
+  .lv-sticky-work::after {
     content: '';
-    height: var(--lv-after-h, 0px);
+    height: var(--lv-graph-h, 0px);
   }
-}
-section[aria-labelledby='lv-p4h'] [data-value='hidden-explanation'] {
-  margin-top: var(--lv-s3);
 }

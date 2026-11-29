@@ -166,6 +166,31 @@ type P1Change =
   | { kind: 'bias'; row: number }
   | { kind: 'rows' };
 
+/**
+ * Phones (ADR-110): a graph sticks just below the sticky site header while the sliders beneath it scroll under it.
+ * Sets `--lv-header-h` (the header's height) and `--lv-graph-h` (the graph's height) on the group, so the CSS can
+ * place the graph and end the group with a spacer of the graph's height: no slider is ever left under the graph.
+ */
+function useStickyGraph(graph: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const header = document.querySelector('.lv-header');
+    const box = ref.current;
+    if (!box || typeof ResizeObserver === 'undefined') return;
+    const measure = (): void => {
+      box.style.setProperty('--lv-header-h', `${header ? header.getBoundingClientRect().height : 0}px`);
+      const g = box.querySelector(graph);
+      box.style.setProperty('--lv-graph-h', `${g ? g.getBoundingClientRect().height : 0}px`);
+    };
+    const ro = new ResizeObserver(measure);
+    if (header) ro.observe(header);
+    ro.observe(box);
+    measure();
+    return () => ro.disconnect();
+  }, [graph]);
+  return ref;
+}
+
 /** Which way each output coordinate moves points in Part 1's "After" graph (ADR-110). */
 const AXIS_OF = [
   { axis: 'horizontal', arrow: '↔', moves: 'left or right' },
@@ -186,24 +211,7 @@ function Part1() {
     }
   }, [W, b]);
   const squashed = squashes(W);
-  // On phones the "After" graph sticks just below the sticky site header while the sliders scroll beneath it, and
-  // a spacer of the graph's height ends the group so the last sliders are never left under it (ADR-110).
-  const work = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const h = document.querySelector('.lv-header');
-    const box = work.current;
-    if (!box || typeof ResizeObserver === 'undefined') return;
-    const measure = (): void => {
-      box.style.setProperty('--lv-header-h', `${h ? h.getBoundingClientRect().height : 0}px`);
-      const after = box.querySelector('[data-plot="after"]');
-      box.style.setProperty('--lv-after-h', `${after ? after.getBoundingClientRect().height : 0}px`);
-    };
-    const ro = new ResizeObserver(measure);
-    if (h) ro.observe(h);
-    ro.observe(box);
-    measure();
-    return () => ro.disconnect();
-  }, []);
+  const work = useStickyGraph('[data-plot="after"]');
   useEffect(() => {
     if (squashed && preset === null) signal('plane-squashed');
   }, [squashed, preset]);
@@ -322,7 +330,10 @@ function Part1() {
               <legend>
                 {r.out}: the new {AXIS_OF[row].axis} position{' '}
                 <span aria-hidden="true">{AXIS_OF[row].arrow}</span>
-                <span className="lv-p1-axis-note"> moves points {AXIS_OF[row].moves}</span>
+                <span className="lv-p1-axis-note">
+                  {' '}
+                  · moves points {AXIS_OF[row].moves} in the “After” graph
+                </span>
               </legend>
               {r.w.map((w, input) => (
                 <ValueSlider
@@ -571,6 +582,7 @@ function Part3() {
   const [b, setB] = useState(-0.5);
   const [best, setBest] = useState(0);
   const [moved, setMoved] = useState(false);
+  const work = useStickyGraph('[data-plot="p3-boundary"]');
   const result = useMemo(() => {
     try {
       const { rows, run } = perceptronRows({ gate: 'XOR', w, b });
@@ -613,7 +625,7 @@ function Part3() {
       </p>
       {result.error && <ErrorNote title="The engine could not run this setting.">{result.error}</ErrorNote>}
       {result.grid && (
-        <div className="lv-grid-main lv-p3-work" data-layout="p3-work">
+        <div className="lv-grid-main lv-p3-work lv-sticky-work" data-layout="p3-work" ref={work}>
           <div className="lv-viz" data-plot="p3-boundary">
             <DecisionBoundary
               grid={result.grid}
@@ -1044,10 +1056,8 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
           aria-labelledby="lv-p4-ctl"
           data-value="p4-controls"
         >
+          <h4 id="lv-p4-ctl">Hidden layer settings</h4>
           <div className="lv-p4-act">
-            <h4 id="lv-p4-ctl" style={{ marginTop: 0 }}>
-              Hidden layer settings
-            </h4>
             <Segmented
               legend="Hidden-layer activation"
               options={[
