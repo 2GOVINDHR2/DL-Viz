@@ -1408,3 +1408,42 @@ body:has(.lv-root) {
   max-width: 100%;
   overflow-x: auto;
 }
+
+/* Orientation: each definition is edged in its region's colour in the nested diagram; its example is set apart. */
+.lv-or-defs {
+  margin: 0;
+}
+.lv-or-def {
+  border-left: 4px solid var(--lv-inactive);
+  padding-left: var(--lv-s4);
+}
+.lv-or-def[data-term='ml'] {
+  border-left-color: var(--lv-input);
+}
+.lv-or-def[data-term='dl'] {
+  border-left-color: var(--lv-weight);
+  border-left-style: dashed;
+}
+.lv-or-def dd {
+  margin: 0;
+  max-width: 62ch;
+}
+.lv-root .lv-or-term {
+  font-size: 1.1rem;
+  margin-bottom: var(--lv-s1);
+}
+.lv-or-meaning {
+  margin: 0 0 var(--lv-s2);
+  line-height: 1.55;
+}
+.lv-or-example {
+  margin: 0;
+  background: var(--lv-surface-2);
+  border-radius: var(--lv-radius-sm);
+  padding: var(--lv-s2) var(--lv-s3);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+.lv-or-caption {
+  margin-top: var(--lv-s2);
+}

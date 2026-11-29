@@ -1008,3 +1008,9 @@ Also clarified:
   - A training run near an unstable point amplifies the difference. Experiment 05's plain recurrent comparison ends at 0.120 in Node and 0.869 in Chromium.
   - Tests therefore assert such runs only in the runtime that produced them, or not at all, and the page claims no fixed outcome.
 - **The explorer's parameter picker names recurrent roles:** input weights W, recurrent weights U, biases b, and the gate for LSTM and GRU.
+
+## ADR-104 — 2026-11-29 — Level 1 Orientation: approved AI, ML and DL definitions
+- **Wording.** The three definitions are the approved text, verbatim (`tests/unit/orientation.test.ts` checks each word). Each is split into its meaning and its example ("For example, …"), which sits in a shaded block below. The central idea is in bold: AI, *perform tasks that are typically associated with human intelligence*; ML, *learn patterns from examples*; DL, *neural networks made up of multiple layers to learn complex patterns*.
+- **Diagram kept.** The nested regions are unchanged. Each definition's left edge takes its region's colour and line style (grey AI, blue ML, dashed purple DL), so text and picture point at each other. The DL label now reads "multiple layers", matching the definition.
+- **Guarding the subset reading.** A one-sentence caption under the diagram says that some AI follows rules written by people instead of learning from examples, and that some machine learning does not use deep neural networks. Without it, the nesting could be read as "all AI is ML". No other theory, quiz or objective was added. Neurons, weights, activations, loss and training are left to Experiments 01–05.
+- **Scope.** Only `Orientation.tsx` and new `lv-or-*` rules at the end of `learn.css` changed. The term headings keep their previous 1.1rem size (the new rule needed `.lv-root` specificity to override the shared h2 size).

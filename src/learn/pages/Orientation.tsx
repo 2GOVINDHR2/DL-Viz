@@ -52,7 +52,7 @@ export function Orientation() {
                 neural networks with
               </text>
               <text x="114" y="178" className="lv-svg-muted">
-                several layers
+                multiple layers
               </text>
               <g transform="translate(270 150)" aria-hidden="true">
                 <circle cx="0" cy="10" r="7" fill="none" stroke="var(--lv-input)" strokeWidth="2" />
@@ -71,34 +71,59 @@ export function Orientation() {
                 ))}
               </g>
             </svg>
+            <figcaption className="lv-small lv-muted lv-or-caption">
+              Each field is only part of the one around it. Some AI follows rules written by people instead of
+              learning from examples, and some machine learning does not use deep neural networks.
+            </figcaption>
           </figure>
         </div>
-        <dl className="lv-stack" style={{ margin: 0 }}>
-          <div>
+        <dl className="lv-stack lv-or-defs">
+          <div className="lv-or-def" data-term="ai">
             <dt>
-              <h2 style={{ fontSize: '1.1rem', marginBottom: 4 }}>Artificial intelligence (AI)</h2>
+              <h2 className="lv-or-term">Artificial intelligence (AI)</h2>
             </dt>
-            <dd style={{ margin: 0 }}>
-              Any computer system that does something we would call intelligent, such as playing chess or
-              recognising speech.
+            <dd>
+              <p className="lv-or-meaning">
+                Artificial Intelligence is about making computers{' '}
+                <strong>perform tasks that are typically associated with human intelligence</strong>.
+              </p>
+              <p className="lv-or-example">
+                For example, a computer that can play chess, recognize faces, or respond to spoken commands is
+                using AI to make decisions or respond to information.
+              </p>
             </dd>
           </div>
-          <div>
+          <div className="lv-or-def" data-term="ml">
             <dt>
-              <h2 style={{ fontSize: '1.1rem', marginBottom: 4 }}>Machine learning (ML)</h2>
+              <h2 className="lv-or-term">Machine learning (ML)</h2>
             </dt>
-            <dd style={{ margin: 0 }}>
-              AI that is not given the rules. It finds them from examples. Show it many labelled photos and it
-              learns to tell cats from dogs.
+            <dd>
+              <p className="lv-or-meaning">
+                Machine Learning is a way of teaching computers to{' '}
+                <strong>learn patterns from examples</strong> instead of requiring humans to manually define
+                every rule.
+              </p>
+              <p className="lv-or-example">
+                For example, if we show a computer thousands of pictures labelled as cats and dogs, it can
+                learn to distinguish between them and classify new pictures it has never seen before.
+              </p>
             </dd>
           </div>
-          <div>
+          <div className="lv-or-def" data-term="dl">
             <dt>
-              <h2 style={{ fontSize: '1.1rem', marginBottom: 4 }}>Deep learning (DL)</h2>
+              <h2 className="lv-or-term">Deep learning (DL)</h2>
             </dt>
-            <dd style={{ margin: 0 }}>
-              Machine learning with <strong>neural networks</strong>: many small, simple units (artificial
-              neurons) connected in layers. “Deep” means many layers.
+            <dd>
+              <p className="lv-or-meaning">
+                Deep Learning is a type of machine learning that uses{' '}
+                <strong>neural networks made up of multiple layers to learn complex patterns</strong> from
+                data. These layers can help the network learn increasingly useful representations.
+              </p>
+              <p className="lv-or-example">
+                For example, when identifying a cat in an image, a deep learning network may learn to detect
+                simple patterns such as edges and textures, which can be combined into more complex features
+                that help it recognize the animal.
+              </p>
             </dd>
           </div>
         </dl>
