@@ -2196,11 +2196,11 @@ body:has(.lv-root) {
   position: relative;
   height: 34px;
   margin: var(--lv-s3) 10px var(--lv-s1);
-  border-bottom: 2px solid var(--lv-border);
+  background: linear-gradient(var(--lv-border), var(--lv-border)) left 50% / 100% 2px no-repeat;
 }
 .lv-x4-gap-bar {
   position: absolute;
-  bottom: -4px;
+  top: 14px;
   height: 6px;
   background: var(--lv-incorrect);
   border-radius: 3px;
@@ -2208,7 +2208,7 @@ body:has(.lv-root) {
 .lv-x4-gap-pred,
 .lv-x4-gap-target {
   position: absolute;
-  bottom: -9px;
+  top: 9px;
   width: 16px;
   height: 16px;
   transform: translateX(-50%);

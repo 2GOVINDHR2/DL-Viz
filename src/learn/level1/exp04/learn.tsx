@@ -314,10 +314,21 @@ export function LossDemo() {
           >
             <span
               className="lv-x4-gap-bar"
-              style={{ left: `${Math.min(p, t) * 100}%`, width: `${Math.abs(p - t) * 100}%` }}
+              style={{
+                left: `calc(8px + ${Math.min(p, t)} * (100% - 16px))`,
+                width: `calc(${Math.abs(p - t)} * (100% - 16px))`,
+              }}
             />
-            <span className="lv-x4-gap-pred" style={{ left: `${p * 100}%` }} title="prediction" />
-            <span className="lv-x4-gap-target" style={{ left: `${t * 100}%` }} title="target" />
+            <span
+              className="lv-x4-gap-pred"
+              style={{ left: `calc(8px + ${p} * (100% - 16px))` }}
+              title="prediction"
+            />
+            <span
+              className="lv-x4-gap-target"
+              style={{ left: `calc(8px + ${t} * (100% - 16px))` }}
+              title="target"
+            />
           </div>
           <p className="lv-small lv-muted" style={{ margin: 0 }}>
             ● prediction · ■ target · red: the gap

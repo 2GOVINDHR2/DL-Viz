@@ -272,7 +272,7 @@
     "violations": []
   },
   "Level 1 /#/level-1/experiment-04 (light)": {
-    "passes": 31,
+    "passes": 34,
     "violations": []
   },
   "Level 1 /#/level-1/assessment (light)": {
@@ -324,15 +324,15 @@
     "violations": []
   },
   "Level 1 experiment 04 trained, stages (light)": {
-    "passes": 34,
+    "passes": 36,
     "violations": []
   },
   "Level 1 experiment 04 trained, layers (light)": {
-    "passes": 34,
+    "passes": 36,
     "violations": []
   },
   "Level 1 experiment 04 trained, operations (light)": {
-    "passes": 34,
+    "passes": 36,
     "violations": []
   },
   "Level 1 /#/ (dark)": {
@@ -364,7 +364,7 @@
     "violations": []
   },
   "Level 1 /#/level-1/experiment-04 (dark)": {
-    "passes": 31,
+    "passes": 34,
     "violations": []
   },
   "Level 1 /#/level-1/assessment (dark)": {
@@ -416,15 +416,15 @@
     "violations": []
   },
   "Level 1 experiment 04 trained, stages (dark)": {
-    "passes": 34,
+    "passes": 36,
     "violations": []
   },
   "Level 1 experiment 04 trained, layers (dark)": {
-    "passes": 34,
+    "passes": 36,
     "violations": []
   },
   "Level 1 experiment 04 trained, operations (dark)": {
-    "passes": 34,
+    "passes": 36,
     "violations": []
   },
   "Level 3 /#/level-3 (light)": {

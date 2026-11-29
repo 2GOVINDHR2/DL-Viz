@@ -273,34 +273,36 @@ export function FinalResult() {
 
 function PredictionTable({ preds }: { preds: Prediction[] }) {
   return (
-    <table className="lv-table lv-small" data-value="final-predictions">
-      <thead>
-        <tr>
-          <th scope="col">Input</th>
-          <th scope="col">Correct answer</th>
-          <th scope="col">Prediction</th>
-          <th scope="col">Answer</th>
-          <th scope="col">Loss</th>
-        </tr>
-      </thead>
-      <tbody>
-        {preds.map((p) => (
-          <tr key={p.x.join()}>
-            <td>({p.x.join(', ')})</td>
-            <td className="num">{p.target}</td>
-            <td className="num">{fmt(p.prediction, 3)}</td>
-            <td>
-              {p.answer === p.target ? (
-                <span className="lv-mark-ok">{p.answer}</span>
-              ) : (
-                <span className="lv-mark-bad">{p.answer}</span>
-              )}
-            </td>
-            <td className="num">{fmt(p.loss, 4)}</td>
+    <div className="lv-table-wrap" tabIndex={0} role="region" aria-label="The trained network’s predictions">
+      <table className="lv-table lv-small" data-value="final-predictions">
+        <thead>
+          <tr>
+            <th scope="col">Input</th>
+            <th scope="col">Correct answer</th>
+            <th scope="col">Prediction</th>
+            <th scope="col">Answer</th>
+            <th scope="col">Loss</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {preds.map((p) => (
+            <tr key={p.x.join()}>
+              <td>({p.x.join(', ')})</td>
+              <td className="num">{p.target}</td>
+              <td className="num">{fmt(p.prediction, 3)}</td>
+              <td>
+                {p.answer === p.target ? (
+                  <span className="lv-mark-ok">{p.answer}</span>
+                ) : (
+                  <span className="lv-mark-bad">{p.answer}</span>
+                )}
+              </td>
+              <td className="num">{fmt(p.loss, 4)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
