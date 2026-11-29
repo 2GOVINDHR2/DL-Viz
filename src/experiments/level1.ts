@@ -412,28 +412,41 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
       'A perceptron is a neuron that answers yes (1) or no (0). Set its weights and bias by hand so that it behaves like the logic gates AND, OR and NOT. Then try XOR.',
     minutes: '10–15 min',
     concept: 'Decision boundary',
+    objectivesHeading: 'What you will learn',
     objectives: [
-      'Explain how a perceptron turns a weighted sum into a binary decision with a threshold.',
-      'Set weights and a bias by hand so that a perceptron reproduces AND, OR and NOT.',
-      'Recognise that a perceptron separates the inputs with one straight line, and that XOR cannot be split that way.',
+      'How a perceptron uses weights, bias, and a threshold to make a binary decision.',
+      'How to adjust weights and bias to reproduce the behaviour of AND, OR, and NOT gates.',
+      'How a decision boundary separates inputs that produce different outputs.',
     ],
-    outcomes: ['what a decision boundary is', 'how weights and bias move it', 'why XOR is a problem'],
+    outcomesHeading: 'By the end, you should understand',
+    outcomes: [
+      'How weights and bias affect a perceptron’s decisions.',
+      'What a decision boundary represents.',
+      'Why a single perceptron cannot correctly represent XOR.',
+    ],
     primer: {
-      intro: 'The neuron from Experiment 01, used to make a decision.',
+      intro: 'The neuron from Experiment 01, used to make a yes-or-no decision.',
       terms: [
-        { term: 'Perceptron', meaning: 'A neuron whose output is only 0 or 1: a yes-or-no answer.' },
+        {
+          term: 'Perceptron',
+          meaning:
+            'A perceptron is a simple artificial neuron that makes a yes-or-no decision. It combines its inputs using weights and a bias, then produces an output of either 0 or 1 based on a threshold.',
+        },
         {
           term: 'Threshold',
-          meaning: 'The point where the answer changes. Here: output 1 when z is at least 0.',
+          meaning:
+            'The threshold determines when the perceptron’s output changes from 0 to 1. In this experiment, the output is 1 when the weighted sum reaches or exceeds zero; otherwise, it is 0.',
           role: 'bias',
         },
         {
           term: 'Class',
-          meaning: 'One of the possible answers. A binary classification has two classes, 0 and 1.',
+          meaning:
+            'A class represents the category assigned to an input. In this experiment, there are two possible classes: 0 and 1.',
         },
         {
           term: 'Truth table',
-          meaning: 'A list of every input combination and the answer it should give.',
+          meaning:
+            'A truth table lists every possible combination of inputs and the expected output for a particular logic gate.',
           role: 'input',
         },
       ],
@@ -447,12 +460,12 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
       {
         target: 'truth-table',
         title: 'Check every row',
-        text: 'Each row shows what the perceptron outputs for one input combination, and whether that matches the table.',
+        text: 'Each row shows what the perceptron outputs for one input combination, and whether that matches the gate’s target. Choose a row to see its calculation.',
       },
       {
         target: 'boundary',
         title: 'The decision boundary',
-        text: 'The line is where z = 0. Inputs on the shaded side get output 1. Each change of a weight or the bias moves the line.',
+        text: 'The line is where the weighted sum z reaches 0. Inputs in the shaded region give output 1. Changing a weight or the bias moves the line.',
         doThis: 'Change the bias and watch the line move.',
         waitFor: 'bias-changed',
       },
@@ -466,7 +479,7 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
       {
         target: 'gate-picker',
         title: 'Now try XOR',
-        text: 'XOR outputs 1 when exactly one input is 1. Try to get all four rows right.',
+        text: 'XOR produces 1 when the two inputs are different. Try to get all four rows right.',
         doThis: 'Choose XOR.',
         waitFor: 'gate:XOR',
       },
@@ -476,29 +489,59 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
         id: 'or',
         title: 'Build OR',
         prompt: 'Find settings that make all four OR rows correct.',
-        notice: 'How is it different from your AND settings? Usually only the bias needs to move.',
-        doneOn: 'all-correct:OR',
+        notice:
+          'The bias can shift the decision boundary so that more input combinations produce an output of 1.',
+        startedOn: 'gate:OR',
+        doneOn: 'built:OR',
+        hints: [
+          'Compare the OR truth table with the AND truth table.',
+          'Both gates can use the same positive weights. What happens if you change the bias?',
+          'Try weights of 0.5 and 0.5, then adjust the bias so that all combinations except (0,0) produce 1.',
+        ],
+        reflection: 'How did changing the bias affect which inputs produced 1?',
       },
       {
         id: 'not',
         title: 'Build NOT',
-        prompt: 'NOT has one input. Make 0 → 1 and 1 → 0.',
-        notice: 'The weight must be negative: a larger input has to lower z.',
-        doneOn: 'all-correct:NOT',
+        prompt: 'NOT has one input. Make 0 become 1 and 1 become 0.',
+        notice: 'A negative weight allows the perceptron to reverse the influence of its input.',
+        startedOn: 'gate:NOT',
+        doneOn: 'built:NOT',
+        hints: [
+          'Think about what should happen when the input increases.',
+          'The output must decrease as the input increases. Consider using a negative weight.',
+          'Try a negative weight and adjust the bias so that input 0 produces 1 and input 1 produces 0.',
+        ],
+        reflection: 'Why did a negative weight help reverse the output?',
       },
       {
         id: 'rotate',
         title: 'Turn the line',
         prompt: 'Keep the bias fixed and change only one weight.',
-        notice: 'The line turns, it does not just slide.',
-        doneOn: 'weight-changed',
+        notice: 'Changing weights can change the orientation of the decision boundary.',
+        startedOn: 'weight-changed',
+        doneOn: 'line-turned',
+        hints: [
+          'Observe the decision boundary before changing the weight.',
+          'The weights determine how the inputs contribute to the weighted sum.',
+          'Changing a weight changes the relationship between the two input dimensions, which can change the orientation of the decision boundary.',
+        ],
+        reflection: 'What changed when you adjusted the weight?',
       },
       {
         id: 'xor',
         title: 'Fight XOR',
         prompt: 'Try at least five different settings for XOR.',
-        notice: 'Watch the “best so far” count. It never reaches 4 of 4.',
+        notice:
+          'A single perceptron cannot correctly represent XOR because the required separation cannot be achieved with one straight decision boundary.',
+        startedOn: 'gate:XOR',
         doneOn: 'xor-attempts',
+        hints: [
+          'Observe which points need to be classified as 1 and which need to be classified as 0.',
+          'Consider whether one straight line can separate these two groups.',
+          'Try drawing a line that separates both positive examples from both negative examples. Notice why one straight line cannot satisfy all four combinations.',
+        ],
+        reflection: 'Why could you not find a setting that correctly classified all four combinations?',
       },
     ],
     questions: [
@@ -508,20 +551,20 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
         prompt: 'In this experiment, when does the perceptron output 1?',
         options: [
           {
-            text: 'When its weighted sum plus bias, z, is at least 0',
+            text: 'When its weighted sum z is at least 0',
             correct: true,
             feedback:
-              'Right. That is the threshold rule. The decision boundary is exactly the line where z = 0.',
+              'Right. That is the threshold rule: the output is 1 when z ≥ 0 (including z exactly 0), and 0 when z < 0. The decision boundary is the line where z = 0.',
           },
           {
             text: 'When both inputs are 1',
             feedback:
-              'That is the AND gate’s truth table. A perceptron only does that if its weights and bias are set to make it so.',
+              'Not quite. That is what the AND gate expects, not the perceptron’s rule. The perceptron outputs 1 whenever its weighted sum z is at least 0; it behaves like AND only when its weights and bias are set that way.',
           },
           {
             text: 'When its weights are positive',
             feedback:
-              'No. The weights decide how z is formed. The output depends on whether z itself is at least 0.',
+              'Not quite. The weights only decide how z is formed. The output is 1 whenever z itself is at least 0, whatever the signs of the weights.',
           },
         ],
       },
@@ -534,17 +577,18 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
           {
             text: 'It grows',
             feedback:
-              'No. A more negative bias lowers z for every input, so fewer inputs reach the threshold, not more.',
+              'Not quite. The bias is added to every weighted sum, so a more negative bias lowers z for every input. Fewer inputs then reach z ≥ 0, so the output-1 region shrinks.',
           },
           {
             text: 'It shrinks: every z drops by the same amount, so fewer inputs reach the threshold',
             correct: true,
             feedback:
-              'Right. Lowering the bias lowers z for every input equally, so fewer inputs reach z ≥ 0. This is true for any weights.',
+              'Right. Lowering the bias lowers z for every input by the same amount, so fewer inputs reach z ≥ 0. The boundary slides; with the weights unchanged, it does not turn.',
           },
           {
             text: 'It turns around',
-            feedback: 'No. The bias only slides the line. Turning it takes a change of the weights.',
+            feedback:
+              'Not quite. The bias shifts the boundary without changing its direction; turning it takes a change of the weights. A more negative bias lowers every z, so the output-1 region shrinks.',
           },
         ],
       },
@@ -556,17 +600,18 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
           {
             text: 'Its decision boundary is one straight line, and no straight line puts (0,1) and (1,0) on one side with (0,0) and (1,1) on the other',
             correct: true,
-            feedback: 'Right. XOR is not linearly separable. Experiment 03 shows what it takes.',
+            feedback:
+              'Right. A single perceptron separates its two classes with one straight line, and XOR’s two classes sit on opposite corners of the square. Experiment 03 shows what it takes.',
           },
           {
             text: 'The weights would need to be very large',
             feedback:
-              'Size does not help. Larger weights only make the same straight line steeper or flatter.',
+              'Not quite. Larger weights only make the same kind of straight line steeper or flatter. The problem is that XOR’s 1s, (0,1) and (1,0), and its 0s, (0,0) and (1,1), cannot be split by any one straight line.',
           },
           {
             text: 'XOR has too few examples',
             feedback:
-              'Four examples are enough for AND and OR. The problem is how XOR’s two classes are arranged.',
+              'Not quite. Four examples are enough for AND and OR. The problem is how XOR’s two classes are arranged: no single straight line separates (0,1) and (1,0) from (0,0) and (1,1).',
           },
         ],
       },

@@ -3,9 +3,13 @@
  * read cell by cell from the engine's evaluation grid. The line is where the grid crosses `level`. Points show
  * their target class by shape (filled circle = 1, open square = 0) and whether the network got them right by
  * symbol (✓ or ✕), as well as by colour.
+ *
+ * Opt-in (Level 1 Experiment 02, ADR-106): `annotate` labels each point with its inputs, names the two regions,
+ * enlarges the axis text and gives each point a tooltip; `onPick` makes the points buttons that choose a row
+ * (`selected` outlines the chosen one). Without them the chart is unchanged for every other page.
  */
 import { scaleLinear } from 'd3-scale';
-import { memo, useMemo } from 'react';
+import { memo, useMemo, type KeyboardEvent } from 'react';
 import type { Grid } from '../engine/probe';
 import { fmt } from '../format';
 import { contourSegments, shareAbove } from './contour';
@@ -59,6 +63,9 @@ export function DecisionBoundary({
   size = 360,
   title,
   axes = ['x₁', 'x₂'],
+  annotate = false,
+  onPick,
+  selected,
 }: {
   grid: Grid;
   level: number;
@@ -66,6 +73,9 @@ export function DecisionBoundary({
   size?: number;
   title: string;
   axes?: [string, string];
+  annotate?: boolean;
+  onPick?: (index: number) => void;
+  selected?: number | null;
 }) {
   const m = 34;
   const [x0, x1, y0, y1] = grid.bounds;
@@ -101,9 +111,15 @@ export function DecisionBoundary({
       .join(' ') +
     (judged.length ? ` ${right} of ${judged.length} correct.` : '');
   const ticks = sx.ticks(4);
+  const regions = annotate ? regionCentres(grid, level) : null;
+  const pointText = (p: BoundaryPoint): string =>
+    `Input (${p.x.map((v) => fmt(v, 0)).join(', ')})` +
+    (p.predicted === undefined
+      ? `: target ${p.target}`
+      : `: perceptron output ${p.predicted}, target ${p.target}, ${p.predicted === p.target ? 'correct' : 'wrong'}`);
   return (
-    <figure style={{ margin: 0 }}>
-      <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${title}. ${desc}`}>
+    <figure style={{ margin: 0 }} className={annotate ? 'lv-db-annot' : undefined}>
+      <svg viewBox={`0 0 ${size} ${size}`} role={onPick ? 'group' : 'img'} aria-label={`${title}. ${desc}`}>
         <rect x={m} y={8} width={size - 8 - m} height={size - m - 8} className="lv-region-neg" />
         <Regions grid={grid} level={level} sx={sx} sy={sy} />
         {ticks.map((t) => (
@@ -134,13 +150,45 @@ export function DecisionBoundary({
             className="lv-boundary-line"
           />
         ))}
+        {regions &&
+          (['pos', 'neg'] as const).map((k) =>
+            regions[k] ? (
+              <g key={k} aria-hidden="true" className="lv-db-region-label">
+                <rect x={sx(regions[k]![0]) - 42} y={sy(regions[k]![1]) - 12} width={84} height={22} rx={5} />
+                <text x={sx(regions[k]![0])} y={sy(regions[k]![1]) + 4} textAnchor="middle">
+                  output {k === 'pos' ? 1 : 0}
+                </text>
+              </g>
+            ) : null,
+          )}
         {points.map((p, i) => {
           const cx = sx(p.x[0]);
           const cy = sy(p.x[1]);
           const judgedHere = p.predicted !== undefined;
           const ok = p.predicted === p.target;
+          const pick = onPick
+            ? {
+                role: 'button',
+                tabIndex: 0,
+                'aria-label': `${pointText(p)}. Show its calculation.`,
+                'aria-pressed': selected === i,
+                onClick: () => onPick(i),
+                onKeyDown: (e: KeyboardEvent) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onPick(i);
+                  }
+                },
+                className: 'lv-db-pick',
+                'data-point': p.x.join(','),
+              }
+            : {};
           return (
-            <g key={i}>
+            <g key={i} {...pick}>
+              {annotate && <title>{pointText(p)}</title>}
+              {selected === i && (
+                <circle cx={cx} cy={cy} r={23} fill="none" stroke="var(--lv-focus)" strokeWidth={3} />
+              )}
               {judgedHere && (
                 <circle
                   cx={cx}
@@ -177,6 +225,11 @@ export function DecisionBoundary({
                   {ok ? '✓' : '✕'}
                 </text>
               )}
+              {annotate && (
+                <text x={cx} y={cy + 34} textAnchor="middle" className="lv-db-point-label">
+                  ({p.x.map((v) => fmt(v, 0)).join(', ')})
+                </text>
+              )}
             </g>
           );
         })}
@@ -184,6 +237,24 @@ export function DecisionBoundary({
       <figcaption className="lv-small lv-muted">{title}</figcaption>
     </figure>
   );
+}
+
+/** The centre of each region (output 1 and output 0) in input coordinates, for its label; null when too small. */
+function regionCentres(grid: Grid, level: number): Record<'pos' | 'neg', [number, number] | null> {
+  const { resolution: n, bounds, values } = grid;
+  const cw = (bounds[1] - bounds[0]) / n;
+  const ch = (bounds[3] - bounds[2]) / n;
+  const acc = { pos: [0, 0, 0], neg: [0, 0, 0] };
+  for (let r = 0; r < n; r++)
+    for (let c = 0; c < n; c++) {
+      const a = values[r * n + c] >= level ? acc.pos : acc.neg;
+      a[0] += bounds[0] + (c + 0.5) * cw;
+      a[1] += bounds[2] + (r + 0.5) * ch;
+      a[2] += 1;
+    }
+  const at = (a: number[]): [number, number] | null =>
+    a[2] < n * n * 0.06 ? null : [a[0] / a[2], a[1] / a[2]];
+  return { pos: at(acc.pos), neg: at(acc.neg) };
 }
 
 export function BoundaryLegend({

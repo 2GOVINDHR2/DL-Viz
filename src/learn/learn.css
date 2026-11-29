@@ -1797,3 +1797,112 @@ body:has(.lv-root) {
     grid-template-areas: 'diagram' 'controls' 'activation' 'graph';
   }
 }
+
+/* Level 1 Experiment 02 (ADR-106): `lv-p2-*`, and the opt-in annotations of the decision-boundary chart. */
+.lv-p2-big-eq {
+  font-family: var(--lv-mono);
+  font-size: clamp(1.05rem, 0.9rem + 0.8vw, 1.35rem);
+  font-weight: 700;
+  background: var(--lv-surface-2);
+  border-left: 4px solid var(--lv-accent);
+  border-radius: 0 var(--lv-radius-sm) var(--lv-radius-sm) 0;
+  padding: var(--lv-s2) var(--lv-s3);
+  overflow-wrap: anywhere;
+}
+.lv-p2-where {
+  margin: 0 0 var(--lv-s3);
+  padding-left: 1.2em;
+}
+.lv-p2-where > li + li {
+  margin-top: var(--lv-s1);
+}
+.lv-p2-bias {
+  border-bottom: 3px solid var(--lv-bias);
+}
+.lv-p2-rule {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lv-s2);
+}
+.lv-p2-rule .lv-n1-eq {
+  font-weight: 700;
+}
+.lv-p2-gate {
+  margin: var(--lv-s2) 0 0;
+  font-weight: 600;
+}
+.lv-p2-boundary-note {
+  margin-top: var(--lv-s3);
+  font-size: 0.95rem;
+}
+.lv-p2-boundary-note p {
+  margin: 0 0 var(--lv-s2);
+}
+.lv-p2-change {
+  margin-top: var(--lv-s3);
+  padding: var(--lv-s2) var(--lv-s3);
+  border-left: 4px solid var(--lv-focus);
+  background: var(--lv-surface-2);
+  border-radius: 0 var(--lv-radius-sm) var(--lv-radius-sm) 0;
+  font-size: 0.92rem;
+}
+.lv-p2-change p {
+  margin: 0;
+}
+.lv-p2-change p + p {
+  margin-top: var(--lv-s1);
+}
+.lv-p2-why {
+  padding: var(--lv-s2) var(--lv-s1);
+  font-size: 0.92rem;
+}
+.lv-p2-why p {
+  margin: 0 0 var(--lv-s1);
+}
+.lv-p2-why-row td {
+  background: var(--lv-surface-2);
+}
+.lv-p2-table tr[aria-selected='true'] td {
+  background: var(--lv-surface-2);
+}
+.lv-p2-summary {
+  margin: 0 0 var(--lv-s2);
+  padding-left: 1.2em;
+  font-family: var(--lv-mono);
+  font-size: 0.85rem;
+}
+.lv-db-annot .lv-svg-muted {
+  font-size: 13px;
+}
+.lv-db-annot text.lv-svg-muted:last-of-type {
+  font-weight: 600;
+}
+.lv-db-point-label {
+  font-family: var(--lv-mono);
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--lv-text);
+}
+.lv-db-axis {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--lv-text);
+}
+.lv-db-region-label rect {
+  fill: var(--lv-surface);
+  stroke: var(--lv-border);
+  opacity: 0.9;
+}
+.lv-db-region-label text {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--lv-text);
+}
+.lv-db-pick {
+  cursor: pointer;
+  outline: none;
+}
+.lv-db-pick:focus-visible circle:first-of-type {
+  stroke: var(--lv-focus);
+  stroke-width: 4px;
+}
