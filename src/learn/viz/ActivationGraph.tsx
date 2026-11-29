@@ -4,6 +4,7 @@
  * The curve is engine output: one probe evaluates the activation at 201 values of z, from −10 to 10. For Step,
  * the engine computes z and the step rule is applied (ADR-081). The vertical axis is fitted to the curve inside the
  * visible window, so ReLU and Linear are never clipped into looking saturated (the defect noted as Round 7).
+ * The window reaches z = ±10; a z beyond it is pinned to the edge, with an arrow and a note saying so.
  */
 import { scaleLinear } from 'd3-scale';
 import { line } from 'd3-shape';
@@ -53,6 +54,8 @@ export function ActivationGraph({
 }) {
   const curve = useMemo(() => activationCurve(act), [act]);
   const half = Math.min(10, Math.max(4, Math.ceil(Math.abs(z) + 1)));
+  const off = Math.abs(z) > half ? Math.sign(z) : 0;
+  const zc = off ? off * half : z;
   const visible = curve.filter((p) => p.z >= -half - 1e-9 && p.z <= half + 1e-9);
   const lo = Math.min(...visible.map((p) => p.a), a);
   const hi = Math.max(...visible.map((p) => p.a), a);
@@ -71,11 +74,13 @@ export function ActivationGraph({
   const yTicks = y.ticks(4);
   const xTicks = x.ticks(5);
   const name = ACTIVATION_NAMES[act];
+  /** Step's 0 or 1 as a whole number; otherwise three decimals, and an output too small for them reads 0.000. */
+  const aText = act === 'step' ? fmt(a, 0) : a !== 0 && Math.abs(a) < 5e-4 ? '0.000' : fmt(a, 3);
   return (
     <figure style={{ margin: 0 }}>
       <svg viewBox={`0 0 ${width} ${H}`} role="img" aria-labelledby="lv-act-t lv-act-d">
         <title id="lv-act-t">{`${name} activation function`}</title>
-        <desc id="lv-act-d">{`The curve of ${name} for z from ${-half} to ${half}. The current weighted sum z = ${fmt(z)} is marked; ${name} gives the output ${fmt(a, 3)}.`}</desc>
+        <desc id="lv-act-d">{`The curve of ${name} for z from ${-half} to ${half}. The current weighted sum z = ${fmt(z)} is marked; ${name} gives the output ${aText}.`}</desc>
         {yTicks.map((t) => (
           <g key={`y${t}`}>
             <line x1={m.l} x2={width - m.r} y1={y(t)} y2={y(t)} className="lv-svg-grid" />
@@ -97,8 +102,8 @@ export function ActivationGraph({
         </text>
         <path d={path ?? ''} className="lv-curve" />
         <line
-          x1={x(z)}
-          x2={x(z)}
+          x1={x(zc)}
+          x2={x(zc)}
           y1={H - m.b}
           y2={y(a)}
           stroke="var(--lv-bias)"
@@ -107,25 +112,37 @@ export function ActivationGraph({
         />
         <line
           x1={m.l}
-          x2={x(z)}
+          x2={x(zc)}
           y1={y(a)}
           y2={y(a)}
           stroke="var(--lv-text)"
           strokeWidth="1.5"
           strokeDasharray="4 3"
         />
-        <circle cx={x(z)} cy={y(a)} r="7" fill="var(--lv-surface)" stroke="var(--lv-bias)" strokeWidth="3" />
+        <circle cx={x(zc)} cy={y(a)} r="7" fill="var(--lv-surface)" stroke="var(--lv-bias)" strokeWidth="3" />
         <text
-          x={x(z) > width / 2 ? x(z) - 12 : x(z) + 12}
-          textAnchor={x(z) > width / 2 ? 'end' : 'start'}
+          x={x(zc) > width / 2 ? x(zc) - 12 : x(zc) + 12}
+          textAnchor={x(zc) > width / 2 ? 'end' : 'start'}
           y={Math.max(y(a) - 12, m.t + 12)}
           className="lv-svg-mono"
         >
-          z = {fmt(z)}, a = {fmt(a, 3)}
+          z = {fmt(z)}, a = {aText}
         </text>
+        {off !== 0 && (
+          <path
+            d={
+              off > 0
+                ? `M${width - m.r - 2},${H - m.b - 10} l-10,-6 v12 z`
+                : `M${m.l + 2},${H - m.b - 10} l10,-6 v12 z`
+            }
+            fill="var(--lv-bias)"
+          />
+        )}
       </svg>
       <figcaption className="lv-small lv-muted">
-        {name}: the orange marker is the current z. The output a is read off the curve.
+        {name}: the orange marker is the current weighted sum z, and the output a is read off the curve.
+        {off !== 0 &&
+          ` z = ${fmt(z)} is beyond the chart, so the marker is pinned to its ${off < 0 ? 'left' : 'right'} edge.`}
         {act === 'step' &&
           ' For Step the engine computes z, and the step rule (1 when z ≥ 0, else 0) is applied to it.'}
       </figcaption>

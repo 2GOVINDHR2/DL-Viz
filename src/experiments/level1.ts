@@ -43,8 +43,18 @@ export interface Challenge {
   prompt: string;
   /** What to look for afterwards. */
   notice: string;
-  /** Signal that marks the challenge as tried. */
+  /** Signal that marks the challenge as tried (or, with `hints`, as explored). */
   doneOn?: string;
+  /**
+   * Optional guided mode (Level 1 Experiment 01): three hints revealed one at a time (direction, concept,
+   * reasoning). With hints, the status reads Not explored / In progress / Explored, `notice` is the discovery shown
+   * with the explanation, and `doneOn` must be a signal for the intended interaction itself, not for any slider move.
+   */
+  hints?: [string, string, string];
+  /** Signal that marks a guided challenge as in progress: the learner has started on the relevant control. */
+  startedOn?: string;
+  /** A question to think about, shown once the challenge is explored. */
+  reflection?: string;
 }
 
 export interface QuestionOption {
@@ -76,6 +86,9 @@ export interface Level1Experiment {
   concept: string;
   objectives: string[];
   outcomes: string[];
+  /** Headings over the two lists; the shared ones ("In this experiment you will", …) when omitted. */
+  objectivesHeading?: string;
+  outcomesHeading?: string;
   primer: { intro: string; terms: PrimerTerm[] };
   tour: TourStep[];
   challenges: Challenge[];
@@ -170,33 +183,41 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
       'An artificial neuron takes a few numbers in and gives one number out. Change the inputs, the weights and the bias, and watch each step of the calculation change.',
     minutes: '10–15 min',
     concept: 'Weighted sum and activation',
+    objectivesHeading: 'What you will learn',
     objectives: [
-      'Describe the two stages of a neuron: first combine the inputs, then activate.',
-      'Predict how changing an input, a weight or the bias changes the weighted sum.',
-      'Compare how Step, Sigmoid, ReLU and Tanh turn the same weighted sum into an output.',
+      'How a neuron combines multiple inputs using weights and a bias to calculate a value.',
+      'How changing an input, weight, or bias affects the neuron’s calculation.',
+      'How activation functions such as Step and Sigmoid transform the calculated value into an output.',
     ],
+    outcomesHeading: 'By the end, you should understand',
     outcomes: [
-      'what a weight does to its input',
-      'what the bias adds',
-      'why the activation function matters',
+      'How weights influence the contribution of each input.',
+      'Why a neuron uses a bias and how it affects the calculation.',
+      'How activation functions influence the neuron’s output.',
     ],
     primer: {
       intro: 'Four words to start. Each one appears in the diagram below.',
       terms: [
-        { term: 'Input', meaning: 'A number the neuron receives, such as a measurement.', role: 'input' },
+        {
+          term: 'Input',
+          meaning: 'A number the neuron receives, such as a measurement or a value from another neuron.',
+          role: 'input',
+        },
         {
           term: 'Weight',
-          meaning: 'How strongly one input counts. The neuron multiplies each input by its weight.',
+          meaning:
+            'A value that determines how strongly an input influences the neuron’s calculation. The neuron multiplies each input by its corresponding weight.',
           role: 'weight',
         },
         {
           term: 'Bias',
-          meaning: 'A number the neuron adds on its own, whatever the inputs are.',
+          meaning:
+            'An additional value added to the weighted inputs before the activation function is applied. It allows the neuron to adjust its calculation independently of the input values.',
           role: 'bias',
         },
         {
           term: 'Activation function',
-          meaning: 'The rule that turns the combined number into the neuron’s output.',
+          meaning: 'A mathematical rule that transforms the weighted sum into the neuron’s final output.',
         },
       ],
     },
@@ -204,7 +225,7 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
       {
         target: 'neuron-diagram',
         title: 'One neuron, left to right',
-        text: 'Inputs on the left travel along weighted connections into the sum (Σ). The sum goes through the activation function (f), and the result on the right is the output.',
+        text: 'Inputs on the left are multiplied by their weights and added up with the bias in the combine step. The activation function turns that sum into the output on the right. Point at or tap any part to see what it does.',
       },
       {
         target: 'control-x1',
@@ -230,14 +251,14 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
       {
         target: 'activation-picker',
         title: 'Choose how the neuron responds',
-        text: 'The same z can give very different outputs. Watch the marker move on the graph.',
-        doThis: 'Choose ReLU.',
-        waitFor: 'activation:relu',
+        text: 'The same z can give a different output. Step gives only 0 or 1; Sigmoid gives a value in between. Watch the marker move on the graph.',
+        doThis: 'Choose Step.',
+        waitFor: 'activation:step',
       },
       {
         target: 'breakdown',
         title: 'Every number, step by step',
-        text: 'The breakdown lists each multiplication and addition the engine performed, and the steps it recorded while doing them.',
+        text: 'The calculation shows each multiplication and addition the engine performed, then the activation, with your current values.',
         doThis: 'Open “Show the calculation”.',
         waitFor: 'breakdown-open',
       },
@@ -247,36 +268,73 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
         id: 'raise',
         title: 'Raise one input',
         prompt: 'Increase x₂ while its weight is negative.',
-        notice: 'Does the output go up or down? Why?',
-        doneOn: 'input-changed',
+        notice: 'Increasing an input with a negative weight decreases the weighted sum.',
+        startedOn: 'x2-changed',
+        doneOn: 'x2-raised-negative-weight',
+        hints: [
+          'Look at the sign of the weight connected to x₂.',
+          'A negative weight means that increasing its input makes its contribution to the weighted sum more negative.',
+          'Calculate how x₂ × w₂ changes when x₂ increases. What happens to the total weighted sum?',
+        ],
+        reflection: 'Did increasing the input increase or decrease the weighted sum?',
       },
       {
         id: 'zero',
         title: 'Silence a connection',
         prompt: 'Set a weight to 0, then move its input.',
-        notice: 'The output does not move at all. The input has no effect.',
-        doneOn: 'weight-zero',
+        notice:
+          'An input with a zero weight contributes nothing to the weighted sum, regardless of its value.',
+        startedOn: 'weight-zero',
+        doneOn: 'zero-weight-input-moved',
+        hints: [
+          'Look at how the input contributes to the weighted sum.',
+          'Every input is multiplied by its corresponding weight.',
+          'What happens to a multiplication result when one of its values is zero?',
+        ],
+        reflection: 'When you moved the input, did the weighted sum change at all?',
       },
       {
         id: 'flip',
         title: 'Flip a weight',
         prompt: 'Make a positive weight negative.',
-        notice: 'The input now pulls z the other way. The line becomes dashed.',
+        notice: 'Changing the sign of a weight reverses how its input influences the weighted sum.',
+        startedOn: 'weight-changed',
         doneOn: 'weight-flipped',
+        hints: [
+          'Compare the contribution of the same input before and after changing the weight.',
+          'A positive weight and a negative weight influence the weighted sum in opposite directions.',
+          'Calculate the input-weight product using both signs and compare the results.',
+        ],
+        reflection: 'Before the flip, did this input push the weighted sum up or down? And after?',
       },
       {
         id: 'bias',
         title: 'Push with the bias',
         prompt: 'With Step selected, change only the bias until the output changes from 0 to 1.',
-        notice: 'The bias decides how large the inputs must be before the neuron fires.',
-        doneOn: 'step-flipped',
+        notice: 'The bias shifts the weighted sum and can change whether the neuron activates.',
+        startedOn: 'step-bias-changed',
+        doneOn: 'step-bias-0-to-1',
+        hints: [
+          'Keep the inputs and weights unchanged. Only the bias should change.',
+          'The bias is added to the weighted sum before the activation function is applied.',
+          'For the Step function used here, the output changes when the weighted sum reaches or exceeds zero.',
+        ],
+        reflection: 'What was the weighted sum z at the moment the output changed from 0 to 1?',
       },
       {
         id: 'compare',
-        title: 'Sigmoid against ReLU',
-        prompt: 'Make z negative, then switch between Sigmoid and ReLU.',
-        notice: 'Sigmoid gives a small positive number. ReLU gives exactly 0.',
+        title: 'Step against Sigmoid',
+        prompt: 'Make z negative, then switch between Step and Sigmoid.',
+        notice: 'Different activation functions can produce different outputs from the same weighted sum.',
+        startedOn: 'z-negative',
         doneOn: 'activation:compare',
+        hints: [
+          'Observe the output while keeping the weighted sum negative.',
+          'Different activation functions handle negative inputs differently.',
+          'Step gives exactly 0 for any negative weighted sum. Sigmoid gives a value greater than 0 but less than 0.5.',
+        ],
+        reflection:
+          'With the same negative z, why does Sigmoid give a small positive number while Step gives 0?',
       },
     ],
     questions: [
@@ -338,8 +396,9 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
               'Sigmoid gives any value between 0 and 1, such as 0.73. It never reaches exactly 0 or 1.',
           },
           {
-            text: 'ReLU',
-            feedback: 'ReLU gives 0 for negative z and z itself for positive z, so it can exceed 1.',
+            text: 'Both of them',
+            feedback:
+              'Only Step. Sigmoid can come very close to 0 or 1, but its output is always strictly between them.',
           },
         ],
       },

@@ -1014,3 +1014,28 @@ Also clarified:
 - **Diagram kept.** The nested regions are unchanged. Each definition's left edge takes its region's colour and line style (grey AI, blue ML, dashed purple DL), so text and picture point at each other. The DL label now reads "multiple layers", matching the definition.
 - **Guarding the subset reading.** A one-sentence caption under the diagram says that some AI follows rules written by people instead of learning from examples, and that some machine learning does not use deep neural networks. Without it, the nesting could be read as "all AI is ML". No other theory, quiz or objective was added. Neurons, weights, activations, loss and training are left to Experiments 01–05.
 - **Scope.** Only `Orientation.tsx` and new `lv-or-*` rules at the end of `learn.css` changed. The term headings keep their previous 1.1rem size (the new rule needed `.lv-root` specificity to override the shared h2 size).
+
+## ADR-105 — 2026-11-29 — Level 1 Experiment 01 (Inside a Neuron) refined for beginners
+- **Engine and trace unchanged.** The same probe (`neuronProbe`: the learner's inputs, then (x₁, 0) and (0, x₂)) re-runs on every change of an input, weight, bias or activation. It is cached by its exact specification, so a cache hit is the engine's own result for identical settings, never a stale one. The diagram, the two stage results, the graph, "Show the calculation" and the explore explanations all read that one run. The badge now reads "Live engine calculation · N steps recorded", where N is that run's record length.
+  - The written calculation (`src/learn/level1/exp01/calc.tsx`) only formats engine values: each product is the engine's weighted sum of a single-input run, and z and a are the engine's.
+  - Step is still the step rule applied to the engine's z (ADR-081), and the page says so wherever Step's output is shown.
+- **Beginner notation.** z = (x₁ × w₁) + (x₂ × w₂) + b and a = f(z). Sigmoid is written f(z) = 1 / (1 + e^(−z)) and Step as "1 when z ≥ 0, and 0 when z < 0". The Σ-notation MathNote was removed. Values show two decimals, or four when a typed value needs them. A Sigmoid output too small for three decimals reads 0.000 with "very close to 0, but not exactly 0" instead of e-notation, and Step's output is a whole number.
+- **Step and Sigmoid only.** ReLU and Tanh were removed from the picker, the tour, the live question and the explore activity (Activity 5 is now "Step against Sigmoid"). They are mentioned once, in an optional disclosure that points to Experiment 03. The engine keeps them, and `ActivationGraph` still supports them.
+- **Diagram.** It is a new component, `NeuronExplainer`, because Level 2 Experiment 01 keeps the plain `NeuronDiagram`.
+  - Labels are larger, and a narrower layout below 600 px keeps them readable on phones.
+  - Every part explains itself on hover, keyboard focus or click/tap. A row of part buttons does the same, so no explanation needs hover. Explanations use the brief's text.
+  - The two stage cards beneath ("Before activation: weighted sum z" and "After activation: neuron output a") replace the separate result card. They carry the live combine calculation and a = f(z) with the selected rule.
+  - On phones the controls follow the diagram, before the graph.
+- **Shared components: opt-in only.**
+  - `ExperimentLayout` gained `intro` (replaces the lede), `explain` (challenge explanations) and per-experiment objective headings.
+  - `Challenge` gained `hints`, `startedOn` and `reflection`. A challenge without hints renders exactly as before ("Not tried yet" / "Tried").
+  - The larger sliders (22 px thumb, 44 px hit area, hover/active/focus states) are scoped by `.lv-sliders-lg`. All `lv-n1-*` styles are Experiment 01's.
+  - `ActivationGraph` (used only here) pins a z beyond its ±10 window to the edge and says so. That case is reachable now, because the ranges are −5 to 5 and z can reach ±30.
+- **Exploration progress means the intended interaction.**
+  - Raise one input: x₂ increases while w₂ < 0.
+  - Silence a connection: an input moves while its weight is 0.
+  - Flip a weight: + to −, tracked through 0 by each weight's last non-zero sign.
+  - Push with the bias: a bias change under Step takes the output from 0 to 1.
+  - Step against Sigmoid: the activation is switched while z < 0.
+  - Each has a separate "started" signal for "In progress".
+- **Vocabulary.** The brief requires "threshold" (Step) and "nonlinear" (why activation functions are needed) in Experiment 01, although Level 1 otherwise introduces them in Experiments 02 and 03. The vocabulary test allows exactly those two words on Experiment 01, and says why.

@@ -48,8 +48,8 @@ test('Experiment 01: the guided tour advances on the learner’s actions, and th
   page,
 }) => {
   await page.goto('/#/level-1/experiment-01');
-  const z = page.locator('.lv-kv dd').first();
-  await expect(z).toHaveText('0.700');
+  const z = page.locator('[data-value="z"]');
+  await expect(z).toHaveText('0.70');
   await page.locator('[data-control="tour:start"]').click();
   const tour = page.getByRole('dialog', { name: 'One neuron, left to right' });
   await expect(tour).toBeVisible();
@@ -59,21 +59,21 @@ test('Experiment 01: the guided tour advances on the learner’s actions, and th
   await set(page, 'x1', '2');
   // The action completes the step: the tour moves on by itself.
   await expect(page.getByText('step 3 of 6')).toBeVisible();
-  await expect(z).toHaveText('1.500');
+  await expect(z).toHaveText('1.50');
   await set(page, 'w1', '0');
   await expect(page.getByText('step 4 of 6')).toBeVisible();
-  await expect(z).toHaveText('−0.100');
+  await expect(z).toHaveText('−0.10');
   await expect(page.locator('.lv-control-was').filter({ hasText: 'was' }).first()).toBeVisible();
   await page.getByRole('button', { name: '← Previous' }).click();
   await expect(page.getByText('step 3 of 6')).toBeVisible();
   await page.getByRole('button', { name: 'Skip tour' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   // The live question follows the settings on screen, not the defaults.
-  await expect(page.locator('[data-question="n-live-relu"] legend')).toContainText('z = −0.10');
-  await page.locator('[data-control="activation:relu"]').check({ force: true });
-  await expect(page.locator('.lv-kv dd').nth(1)).toHaveText('0.000');
+  await expect(page.locator('[data-question="n-live-sigmoid"] legend')).toContainText('z = −0.10');
+  await page.locator('[data-control="activation:step"]').check({ force: true });
+  await expect(page.locator('[data-value="a"]')).toHaveText('0');
   await page.locator('[data-control="reset"]').click();
-  await expect(z).toHaveText('0.700');
+  await expect(z).toHaveText('0.70');
 });
 
 test('Experiment 02: the gates can be built, and XOR cannot', async ({ page }) => {

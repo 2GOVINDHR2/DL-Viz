@@ -1447,3 +1447,353 @@ body:has(.lv-root) {
 .lv-or-caption {
   margin-top: var(--lv-s2);
 }
+
+/* Level 1 Experiment 01, refined for beginners (ADR-105). Everything is scoped to `lv-n1-*` or `lv-sliders-lg`. */
+.lv-n1-intro {
+  margin-top: var(--lv-s4);
+  max-width: 72ch;
+}
+.lv-n1-intro h2 {
+  font-size: 1.25rem;
+}
+.lv-n1-two {
+  list-style: none;
+  padding: 0;
+  margin: var(--lv-s4) 0 0;
+  display: grid;
+  gap: var(--lv-s3);
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+.lv-n1-two > li {
+  background: var(--lv-surface);
+  border: 1px solid var(--lv-border);
+  border-left: 4px solid var(--lv-bias);
+  border-radius: var(--lv-radius-sm);
+  padding: var(--lv-s3) var(--lv-s4);
+}
+.lv-n1-two > li + li {
+  border-left-color: var(--lv-text);
+}
+.lv-n1-two p {
+  margin: 0 0 var(--lv-s2);
+}
+.lv-n1-kicker {
+  font-weight: 700;
+  font-size: 0.95rem;
+  margin: 0 0 var(--lv-s1);
+}
+.lv-n1-eq {
+  font-family: var(--lv-mono);
+  font-size: 1rem;
+  background: var(--lv-surface-2);
+  border-radius: var(--lv-radius-sm);
+  padding: var(--lv-s1) var(--lv-s2);
+  margin: var(--lv-s1) 0;
+  overflow-wrap: anywhere;
+}
+.lv-n1-eq sup {
+  font-size: 0.75em;
+}
+.lv-n1-input {
+  border-bottom: 3px solid var(--lv-input);
+}
+.lv-n1-weight {
+  border-bottom: 3px solid var(--lv-weight);
+}
+.lv-n1-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lv-s2) var(--lv-s4);
+  margin: var(--lv-s2) 0;
+  font-size: 0.9rem;
+}
+.lv-n1-legend > div {
+  display: flex;
+  gap: var(--lv-s1);
+  align-items: baseline;
+}
+.lv-n1-legend dt {
+  font-family: var(--lv-mono);
+  font-weight: 700;
+}
+.lv-n1-legend dd {
+  margin: 0;
+}
+.lv-n1-legend dd::before {
+  content: '= ';
+}
+.lv-n1-preview {
+  margin-top: var(--lv-s4);
+  border-top: 1px solid var(--lv-border);
+  padding-top: var(--lv-s3);
+}
+.lv-n1-preview p {
+  margin: 0 0 var(--lv-s2);
+}
+
+/* Larger, easier sliders (Experiment 01 only): a 22 px thumb, a 6 px track and a 44 px hit area. */
+.lv-sliders-lg .lv-control input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  min-height: 44px;
+  cursor: pointer;
+}
+.lv-sliders-lg .lv-control input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--lv-border);
+}
+.lv-sliders-lg .lv-control input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--lv-border);
+}
+.lv-sliders-lg .lv-control input[type='range']::-moz-range-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--role, var(--lv-accent));
+}
+.lv-sliders-lg .lv-control input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background: var(--role, var(--lv-accent));
+  border: 3px solid var(--lv-surface);
+  box-shadow: 0 0 0 1.5px var(--lv-text);
+  transition: transform 0.1s ease;
+}
+.lv-sliders-lg .lv-control input[type='range']::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--role, var(--lv-accent));
+  border: 3px solid var(--lv-surface);
+  box-shadow: 0 0 0 1.5px var(--lv-text);
+}
+.lv-sliders-lg .lv-control input[type='range']:hover::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+.lv-sliders-lg .lv-control input[type='range']:active::-webkit-slider-thumb {
+  transform: scale(1.2);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--role, var(--lv-accent)) 25%, transparent);
+}
+.lv-sliders-lg .lv-control input[type='range']:focus-visible {
+  outline: 3px solid var(--lv-focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lv-sliders-lg .lv-control input[type='range']::-webkit-slider-thumb {
+    transition: none;
+  }
+}
+
+/* The neuron diagram, its parts and the two stages beneath it */
+.lv-n1-svg text {
+  fill: var(--lv-text);
+}
+.lv-n1-stage {
+  font-size: 15px;
+  font-weight: 600;
+  fill: var(--lv-muted) !important;
+}
+.lv-n1-label {
+  font-size: 20px;
+  font-weight: 700;
+}
+.lv-n1-value {
+  font-family: var(--lv-mono);
+  font-size: 16px;
+  font-weight: 600;
+}
+.lv-n1-small {
+  font-size: 14px;
+  fill: var(--lv-muted) !important;
+}
+.lv-part-hit {
+  cursor: pointer;
+  outline: none;
+}
+.lv-part-hit:focus-visible .lv-node,
+.lv-part-hit:focus-visible .lv-label-bg,
+.lv-part-hit[data-active='true'] .lv-node,
+.lv-part-hit[data-active='true'] .lv-label-bg {
+  stroke: var(--lv-focus);
+  stroke-width: 3.5px;
+}
+.lv-n1-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lv-s2);
+  margin-top: var(--lv-s3);
+}
+.lv-n1-part {
+  font: inherit;
+  font-size: 0.9rem;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--lv-border);
+  border-left: 5px solid var(--part, var(--lv-text));
+  background: var(--lv-surface);
+  color: var(--lv-text);
+  cursor: pointer;
+}
+.lv-n1-part[aria-pressed='true'] {
+  background: var(--lv-surface-2);
+  border-color: var(--lv-focus);
+  border-left-color: var(--part, var(--lv-text));
+  font-weight: 600;
+}
+.lv-n1-part-input {
+  --part: var(--lv-input);
+}
+.lv-n1-part-weight {
+  --part: var(--lv-weight);
+}
+.lv-n1-part-bias,
+.lv-n1-part-combine {
+  --part: var(--lv-bias);
+}
+.lv-n1-explain {
+  margin-top: var(--lv-s2);
+  min-height: 3.2em;
+  padding: var(--lv-s2) var(--lv-s3);
+  border-left: 4px solid var(--lv-focus);
+  background: var(--lv-surface-2);
+  border-radius: 0 var(--lv-radius-sm) var(--lv-radius-sm) 0;
+  font-size: 0.95rem;
+}
+.lv-n1-stages {
+  display: grid;
+  gap: var(--lv-s3);
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  margin-top: var(--lv-s4);
+}
+.lv-n1-stage-card {
+  border: 1px solid var(--lv-border);
+  border-top: 4px solid var(--lv-bias);
+  border-radius: var(--lv-radius-sm);
+  padding: var(--lv-s3);
+  display: flex;
+  flex-direction: column;
+}
+.lv-n1-stage-card + .lv-n1-stage-card {
+  border-top-color: var(--lv-text);
+}
+.lv-n1-stage-card .lv-n1-eq {
+  font-size: 0.9rem;
+}
+.lv-n1-result {
+  margin: auto 0 0;
+  padding-top: var(--lv-s2);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--lv-s2);
+  font-weight: 600;
+}
+.lv-n1-result-value {
+  font-family: var(--lv-mono);
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+.lv-n1-calc h4 {
+  margin: var(--lv-s3) 0 var(--lv-s2);
+}
+.lv-n1-steps {
+  margin: 0;
+  padding-left: 1.4em;
+}
+.lv-n1-steps > li + li {
+  margin-top: var(--lv-s2);
+}
+.lv-n1-steps p {
+  margin: 0;
+}
+
+/* Guided exploration (hints, reflection, explanation) */
+.lv-challenge-guided {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lv-s2);
+}
+.lv-challenge-guided > * {
+  margin: 0;
+}
+.lv-challenge-guided > .lv-btn {
+  align-self: flex-start;
+}
+.lv-challenge[data-progress='started'] {
+  border-color: var(--lv-input);
+}
+.lv-challenge[data-progress='started'] .lv-challenge-state::before {
+  content: '◐ ';
+  color: var(--lv-input);
+  font-weight: 700;
+}
+.lv-hints {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: 0.9rem;
+}
+.lv-hints > li + li {
+  margin-top: var(--lv-s1);
+}
+.lv-reflection {
+  background: var(--lv-surface-2);
+  border-radius: var(--lv-radius-sm);
+  padding: var(--lv-s2) var(--lv-s3);
+  font-size: 0.95rem;
+}
+.lv-challenge-explain-body {
+  margin-top: var(--lv-s2);
+  font-size: 0.9rem;
+}
+.lv-challenge-explain-body > p {
+  margin: 0 0 var(--lv-s2);
+}
+.lv-challenge-explain-body .lv-n1-eq {
+  font-size: 0.85rem;
+}
+.lv-n1-compact .lv-n1-label {
+  font-size: 19px;
+}
+.lv-n1-compact .lv-n1-value {
+  font-size: 15px;
+}
+.lv-n1-compact .lv-n1-stage {
+  font-size: 14px;
+}
+/* On a phone: diagram, then the controls, then the activation choice, then the graph. */
+.lv-n1-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+  grid-template-areas:
+    'diagram controls'
+    'graph activation';
+  gap: var(--lv-s5);
+  align-items: start;
+}
+.lv-n1-main > .lv-n1-a-diagram {
+  grid-area: diagram;
+}
+.lv-n1-main > .lv-n1-a-graph {
+  grid-area: graph;
+}
+.lv-n1-main > .lv-n1-a-controls {
+  grid-area: controls;
+}
+.lv-n1-main > .lv-n1-a-activation {
+  grid-area: activation;
+}
+@media (max-width: 860px) {
+  .lv-n1-main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'diagram' 'controls' 'activation' 'graph';
+  }
+}

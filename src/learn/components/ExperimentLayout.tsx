@@ -27,6 +27,8 @@ export function ExperimentLayout({
   level = LEVEL_1,
   primerDemo,
   liveQuestions = [],
+  intro,
+  explain,
   children,
 }: {
   exp: LessonExperiment;
@@ -34,6 +36,10 @@ export function ExperimentLayout({
   level?: LevelDescriptor;
   primerDemo?: ReactNode;
   liveQuestions?: LiveQuestion[];
+  /** Replaces the one-line description under the title with a fuller introduction (Level 1 Experiment 01). */
+  intro?: ReactNode;
+  /** For guided challenges: the explanation of one challenge, built from the learner's current engine values. */
+  explain?: (challengeId: string) => ReactNode;
   children: ReactNode;
 }) {
   const key = level.statusKey(exp.id);
@@ -55,11 +61,11 @@ export function ExperimentLayout({
           <span className="lv-chip">⏱ {exp.minutes}</span>
           <span className="lv-chip">Main idea: {exp.concept}</span>
         </div>
-        <p className="lv-lede">{exp.description}</p>
+        {intro ?? <p className="lv-lede">{exp.description}</p>}
         <div className="lv-grid-2" style={{ marginTop: 'var(--lv-s5)' }}>
           <section aria-label="Learning objectives" className="lv-panel-quiet">
             <h2 className="lv-small" style={{ fontSize: '1rem' }}>
-              In this experiment you will
+              {exp.objectivesHeading ?? 'In this experiment you will'}
             </h2>
             <ul className="lv-objectives">
               {exp.objectives.map((o) => (
@@ -69,7 +75,7 @@ export function ExperimentLayout({
           </section>
           <section aria-label="What you will understand" className="lv-panel-quiet">
             <h2 className="lv-small" style={{ fontSize: '1rem' }}>
-              Afterwards you will understand
+              {exp.outcomesHeading ?? 'Afterwards you will understand'}
             </h2>
             <ul className="lv-objectives">
               {exp.outcomes.map((o) => (
@@ -122,8 +128,12 @@ export function ExperimentLayout({
       <section className="lv-section" id="explore" aria-labelledby="lv-explore-h">
         <p className="lv-section-label">On your own</p>
         <h2 id="lv-explore-h">Explore</h2>
-        <p className="lv-muted">No instructions. Try these and see what you discover.</p>
-        <ExplorationChallenges challenges={exp.challenges} />
+        <p className="lv-muted">
+          {exp.challenges.some((c) => c.hints)
+            ? 'Try these on your own first. Each one has hints if you want them, revealed one at a time.'
+            : 'No instructions. Try these and see what you discover.'}
+        </p>
+        <ExplorationChallenges challenges={exp.challenges} explain={explain} />
       </section>
 
       <section className="lv-section" id="check" aria-labelledby="lv-check-h">

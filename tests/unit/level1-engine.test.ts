@@ -108,26 +108,34 @@ describe('engine probes', () => {
 });
 
 describe('Experiment 01', () => {
-  it('per-input contributions come from the engine and add up to the weighted sum', () => {
-    const s = { x: [1.3, -0.7], w: [0.9, 1.1], b: -0.4, activation: 'relu' as const };
+  it('per-input contributions come from the engine and add up to the weighted sum; Sigmoid is σ(z)', () => {
+    const s = { x: [1.3, -0.7], w: [0.9, 1.1], b: -0.4, activation: 'sigmoid' as const };
     const v = neuronValues(s, neuronProbe(s));
     expect(v.contributions[0] + v.contributions[1]).toBeCloseTo(v.u, 14);
     expect(v.z).toBeCloseTo(v.u - 0.4, 14);
-    expect(v.a).toBe(Math.max(0, v.z));
+    expect(v.a).toBeCloseTo(1 / (1 + Math.exp(-v.z)), 14);
+  });
+  it('Step is the step rule applied to the engine’s z', () => {
+    for (const b of [-2, -0.1, 0, 0.1]) {
+      const s = { x: [0, 0], w: [1, 1], b, activation: 'step' as const };
+      const v = neuronValues(s, neuronProbe(s));
+      expect(v.z).toBe(b);
+      expect(v.a).toBe(b >= 0 ? 1 : 0);
+    }
   });
   it('the live questions describe the current settings, not the defaults (the self-check defect)', () => {
     for (const s of [
       { x: [1, 0.5], w: [0.8, -0.4], b: 0.1, activation: 'sigmoid' as const },
-      { x: [-2, 1], w: [1.5, 0.2], b: -0.3, activation: 'tanh' as const },
+      { x: [-2, 1], w: [1.5, 0.2], b: -0.3, activation: 'step' as const },
     ]) {
       const z = neuronValues(s, neuronProbe(s)).z;
-      const [relu, step] = neuronQuestions(s);
-      expect(relu.prompt).toContain(fmt(z));
-      const right = relu.options.filter((o) => o.correct);
+      const [sig, step] = neuronQuestions(s);
+      expect(sig.prompt).toContain(fmt(z));
+      const right = sig.options.filter((o) => o.correct);
       expect(right).toHaveLength(1);
-      expect(right[0].text).toBe(fmt(Math.max(0, z)));
+      expect(right[0].text).toBe(z > 0 ? 'Above 0.5' : z < 0 ? 'Below 0.5' : 'Exactly 0.5');
       expect(step.options.find((o) => o.correct)!.text).toBe(String(stepRule(z)));
-      for (const o of [...relu.options, ...step.options]) expect(o.feedback).toContain(fmt(z));
+      for (const o of [...sig.options, ...step.options]) expect(o.feedback).toContain(fmt(z));
     }
   });
 });

@@ -40,8 +40,15 @@ const text = (html: string): string =>
     .replace(/\b[A-Z][A-Z0-9]*(_[A-Z0-9]+)+\b/g, ' ')
     .replace(/&[a-z#0-9]+;/g, ' ');
 
+/**
+ * Words a brief required on a page before the experiment that teaches them (ADR-105): Experiment 01 names Step's
+ * threshold and says why activation functions are needed ("introduce nonlinear behaviour"), in the approved wording.
+ */
+const REQUIRED_EARLY: Record<string, string[]> = { '01': ['threshold', 'nonlinear'] };
+
 function violations(id: string, t: string): string[] {
   return LEVEL1_TERMS.filter((term) => term.from === 'later' || ORDER.indexOf(term.from) > ORDER.indexOf(id))
+    .filter((term) => !(REQUIRED_EARLY[id] ?? []).includes(term.label))
     .filter((term) => term.pattern.test(t))
     .map(
       (term) =>
@@ -110,7 +117,7 @@ describe('Level 1 shows engine values', () => {
   it('every page marks engine values, and Experiment 04’s idea-only loop is labelled as an illustration', () => {
     for (const id of ORDER)
       expect(renderToStaticMarkup(createElement(PAGES[id as '01']))).toMatch(
-        /Computed by the engine|computed by the engine/,
+        /Computed by the engine|computed by the engine|Live engine calculation/,
       );
     expect(renderToStaticMarkup(createElement(Experiment04))).toContain(
       'Idea only: the numbers are examples',
