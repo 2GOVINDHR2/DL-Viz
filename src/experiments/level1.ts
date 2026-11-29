@@ -827,56 +827,74 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
     title: 'Multilayer Perceptron: From Architecture to Training Trace',
     short: 'Build a network, train it for real, and inspect what happened.',
     description:
-      'Neurons connected in layers form a network. Build one, let it learn XOR from examples, and then step through the record of that training, forwards and backwards, down to single operations.',
-    minutes: '15–20 min',
+      'Neurons connected in layers form a network. Build one, let it learn XOR from examples, and then step through the record of that training, forwards and backwards, down to single calculations.',
+    minutes: '20–30 min',
     concept: 'Training and the execution trace',
+    objectivesHeading: 'What you will learn',
     objectives: [
-      'Describe a network’s architecture: its input, hidden and output layers, and how many parameters it has.',
-      'Explain training as adjusting parameters, using examples, so that predictions improve.',
-      'Tell an epoch from a batch, and say what the loss and the learning rate are.',
-      'Inspect a real recorded training run, from epochs down to single operations, and move backwards and forwards through it.',
+      'How neurons are connected to form a network.',
+      'How a network uses examples to make predictions.',
+      'How the network measures its prediction errors.',
+      'How training adjusts the numbers inside the network.',
+      'How to inspect the actual calculations performed during training.',
     ],
+    outcomesHeading: 'By the end, you should understand',
     outcomes: [
-      'how a network is put together',
-      'what happens in one step of training',
-      'how to read the record of a real run',
+      'What happens when information passes through a network.',
+      'Why weights and biases need to change during training.',
+      'What loss, learning rate, batch, and epoch mean.',
+      'How a real training run can be inspected from its overall progress down to individual operations.',
     ],
     primer: {
-      intro: 'You already know neurons. Three words for putting them together.',
+      intro: 'Four ideas, each shown in the network below.',
       terms: [
-        { term: 'Layer', meaning: 'A group of neurons that all receive the same inputs.', role: 'input' },
         {
-          term: 'Hidden layer',
+          term: 'Layer',
           meaning:
-            'A layer between the input and the output. Its values are internal: you never see them directly unless you inspect them.',
-          role: 'weight',
+            'A layer is a group of neurons that process information together. The output of one layer becomes the input to the next layer.',
+          role: 'input',
         },
         {
           term: 'Parameters',
-          meaning: 'All the weights and biases of the network: the numbers training adjusts.',
+          meaning:
+            'Parameters are the weights and biases inside a network. They are the numbers that determine how the network processes information. Training changes these numbers to improve predictions.',
           role: 'bias',
+        },
+        {
+          term: 'Training',
+          meaning:
+            'Training is the process of showing a network examples, checking its predictions against the correct answers, and adjusting its parameters so that future predictions become more accurate.',
+        },
+        {
+          term: 'Prediction',
+          meaning: 'A prediction is the answer produced by the network for a given input.',
         },
       ],
     },
     tour: [
       {
-        target: 'architecture',
-        title: 'Build the network',
-        text: 'This changes the real model the engine will train. The parameter count updates with it.',
-        doThis: 'Change the number of neurons.',
-        waitFor: 'arch-changed',
+        target: 'key-network',
+        title: 'One network, start to finish',
+        text: 'Inputs (blue) flow through the hidden layer (purple) to the output (grey). The amber connections carry the weights.',
       },
       {
-        target: 'loss-demo',
-        title: 'How wrong is a prediction?',
-        text: 'The loss is one number that says how far a prediction is from the target.',
-        doThis: 'Move the prediction slider.',
-        waitFor: 'loss-moved',
+        target: 'architecture',
+        title: 'The network you will train',
+        text: 'Choose a layer to see what it does, or a connection to see its weight.',
+        doThis: 'Choose a connection.',
+        waitFor: 'edge-picked',
+      },
+      {
+        target: 'learning-loop',
+        title: 'One learning step, for real',
+        text: 'The engine runs one real training step on (0, 1). Step through it.',
+        doThis: 'Press “Next step” until the end of the loop.',
+        waitFor: 'loop-complete',
       },
       {
         target: 'train-button',
         title: 'Train it for real',
-        text: 'The engine runs every example, works out the adjustments and applies them, and records each operation as it goes.',
+        text: 'The engine trains on all four examples, epoch after epoch, and records every calculation.',
         doThis: 'Press “Train the network”.',
         waitFor: 'trained',
       },
@@ -899,38 +917,81 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
       {
         id: 'tiny',
         title: 'Too small a network',
-        prompt: 'Train with 1 hidden neuron.',
-        notice: 'Compare the final accuracy with the default run in “Runs so far”.',
-        doneOn: 'trained:units-1',
+        prompt:
+          'Objective: train a network with one hidden neuron and compare it with the recommended network. Why: to see whether the network’s size limits what it can learn.',
+        notice:
+          'Network architecture and capacity can affect which patterns a network can learn. Compare the two rows of “Runs so far”: the result is whatever the engine recorded, not a rule.',
+        startedOn: 'arch:units-1',
+        doneOn: 'small-compared',
+        hints: [
+          'Open “Change the network” in Part 1 and choose 1 neuron, then train. Also train the recommended network.',
+          'One hidden neuron can only build one new value from the two inputs. XOR needs the network to combine the inputs in more than one way.',
+          'Compare the final loss and the number correct in “Runs so far”. If the small network does worse, think about why one hidden value may not be enough to separate the XOR examples.',
+        ],
+        reflection: 'Did one hidden neuron learn XOR as well as four? What might limit it?',
       },
       {
         id: 'lr',
         title: 'Too large a step',
-        prompt: 'Train with learning rate 10.',
-        notice: 'Watch the loss curve: it does not settle the way the default run does.',
+        prompt:
+          'Objective: train with learning rate 10 and look at the loss curve. Why: to see what overly large updates do.',
+        notice: 'Excessively large parameter updates can make training unstable.',
+        startedOn: 'train:lr-10',
         doneOn: 'trained:lr-10',
+        hints: [
+          'In Part 3, set the learning rate to 10, then train in Part 4.',
+          'The learning rate multiplies every step. A large rate means large jumps in every weight and bias.',
+          'Compare the loss curve with the recommended run. Look for a curve that jumps, rises, or flattens high instead of falling steadily.',
+        ],
+        reflection: 'Why does a larger learning rate not make the network learn faster here?',
       },
       {
         id: 'batch',
         title: 'One example at a time',
-        prompt: 'Train with batch size 1 and open one epoch.',
-        notice: 'Now each epoch holds four batches and four updates.',
-        doneOn: 'trained:batch-1',
+        prompt:
+          'Objective: train with batch size 1 and open one epoch in the record. Why: to see how batch size changes the number of updates.',
+        notice:
+          'Each example causes an individual parameter update: four updates per epoch instead of one or two.',
+        startedOn: 'trained:batch-1',
+        doneOn: 'batch1-epoch-opened',
+        hints: [
+          'Set the batch size to 1 in Part 3, train, then select an epoch bar in the record.',
+          'There is one parameter update per batch.',
+          'Count the batches inside the epoch. With batch size 1, how many updates happen before the epoch ends? Compare with batch size 4.',
+        ],
+        reflection: 'How many updates did one epoch contain, and why?',
       },
       {
         id: 'compare',
         title: 'Watch a weight change',
-        prompt: 'In the trace explorer, pin a weight, then step forward through an update.',
-        notice: 'The difference shown is exactly the step the engine applied.',
-        doneOn: 'pinned',
+        prompt:
+          'Objective: in “Follow one weight”, choose a connection and go to its next update. Why: to see training change a real number.',
+        notice:
+          'Training changes the network’s parameters: the record shows the exact value before and after.',
+        startedOn: 'weight-followed',
+        doneOn: 'weight-update-seen',
+        hints: [
+          'After training, find “Follow one weight through an update” in Part 4 and choose a connection.',
+          'Each update moves a weight by − learning rate × its average gradient.',
+          'Check that “after” equals “before” plus the step, and notice which way the weight moved.',
+        ],
+        reflection: 'Which way did the weight move, and what decided that direction?',
       },
       {
         id: 'ops',
         title: 'Down to the operations',
-        prompt: 'Set the detail to “Operations” and step through one forward stage.',
+        prompt:
+          'Objective: set the detail to “Individual calculations” and step to one forward or backward calculation. Why: to see what a network really does.',
         notice:
-          'Each operation is one instruction the engine recorded: a multiplication, an addition, an activation.',
-        doneOn: 'detail:operation',
+          'The network’s behaviour is produced by a sequence of individual calculations, not by an unexplained black box.',
+        startedOn: 'detail:operation',
+        doneOn: 'op-inspected',
+        hints: [
+          'In the record, choose “Individual calculations”, set the step size to “Calculation”, and press Next a few times.',
+          'Forward calculations multiply, add a bias and apply an activation; backward ones work out gradients.',
+          'Read “What is happening” and “Where this happens in your network” for one step, and match its inputs to its result.',
+        ],
+        reflection: 'Which calculation did you inspect, and what did it use as its inputs?',
       },
     ],
     questions: [
@@ -942,36 +1003,41 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
           {
             text: 'One complete pass through all the training examples',
             correct: true,
-            feedback: 'Right. Within one epoch every example is used once.',
+            feedback: 'Right. Within one epoch every training example is used once (four XOR examples here).',
           },
           {
             text: 'One group of examples processed together',
-            feedback: 'That is a batch. An epoch contains one or more batches.',
+            feedback:
+              'Not quite: that is a batch. An epoch is one complete pass through all the training examples, and it can contain several batches.',
           },
           {
             text: 'One adjustment of the parameters',
-            feedback: 'That is an update. There is one update per batch, so an epoch can contain several.',
+            feedback:
+              'Not quite: that is an update, and there is one per batch. An epoch is one complete pass through all the training examples, so it can contain several updates.',
           },
         ],
       },
       {
         id: 'm-lr',
-        kind: 'choice',
-        prompt: 'What does the learning rate control?',
+        kind: 'scenario',
+        prompt:
+          'Two runs are identical except for the learning rate. With 1 the loss falls steadily; with 10 it jumps up and then stays high. What is the best explanation?',
         options: [
           {
-            text: 'How large each adjustment of the parameters is',
+            text: 'With 10 each update is so large that the network overshoots instead of settling',
             correct: true,
             feedback:
-              'Right. Too small and learning is slow. Too large and each step overshoots, so the loss jumps around.',
+              'Right. The learning rate sets the size of every update. Too large, and the parameters jump past good values (as in Part 3’s comparison).',
           },
           {
-            text: 'How many examples are processed together',
-            feedback: 'That is the batch size.',
+            text: 'With 10 the network processes ten times as many examples',
+            feedback:
+              'Not quite: the number of examples per update is the batch size. The learning rate only sets how large each update is, and too large an update overshoots.',
           },
           {
-            text: 'How many neurons each layer has',
-            feedback: 'That is part of the architecture, not the training.',
+            text: 'A larger learning rate always learns faster, so this must be a bug',
+            feedback:
+              'Not quite: a larger learning rate is not automatically better. Each update gets larger, and past a point the network overshoots, which is what this curve shows.',
           },
         ],
       },
@@ -979,22 +1045,70 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
         id: 'm-loss',
         kind: 'scenario',
         prompt:
-          'A network predicts 0.9 for an example whose target is 0. Another predicts 0.1 for the same example. Which has the larger loss?',
+          'For an example whose correct answer is 0, network A predicts 0.9 and network B predicts 0.1. Which has the larger loss for this example?',
         options: [
           {
-            text: 'The one that predicts 0.9',
+            text: 'Network A, which predicts 0.9',
             correct: true,
             feedback:
-              'Right. Its prediction is further from the target, and the loss measures that distance.',
+              'Right. 0.9 is further from the target 0, and the loss measures how far the prediction is from the correct answer.',
           },
           {
-            text: 'The one that predicts 0.1',
-            feedback: 'No. 0.1 is closer to the target 0, so its loss is smaller.',
-          },
-          {
-            text: 'They are equal',
+            text: 'Network B, which predicts 0.1',
             feedback:
-              'No. The loss grows with the distance between prediction and target, and these distances differ.',
+              'Not quite: 0.1 is closer to the correct answer 0, so its loss is smaller. Network A, at 0.9, is further away and has the larger loss.',
+          },
+          {
+            text: 'They are equal, because both are 0.1 away from 0 or 1',
+            feedback:
+              'Not quite: the loss compares the prediction with this example’s correct answer, 0. Network B is 0.1 away from it and network A is 0.9 away, so A’s loss is larger.',
+          },
+        ],
+      },
+      {
+        id: 'm-curve',
+        kind: 'scenario',
+        prompt:
+          'A training chart shows the loss after each epoch: it starts at 0.69, falls quickly over the first 40 epochs, then flattens out near 0.01. What does this tell you?',
+        options: [
+          {
+            text: 'The network’s predictions improved quickly at first, then it was already close to the correct answers',
+            correct: true,
+            feedback:
+              'Right. A falling loss means predictions moved closer to the targets; once it is near 0, there is little left to improve.',
+          },
+          {
+            text: 'Training stopped working after epoch 40',
+            feedback:
+              'Not quite: the loss is near 0.01, so the predictions are already very close to the correct answers. A flat curve near zero means little is left to improve, not that training broke.',
+          },
+          {
+            text: 'The loss going down means the network is getting worse',
+            feedback:
+              'Not quite: a smaller loss means the predictions are closer to the correct answers. This curve shows the network improving and then settling.',
+          },
+        ],
+      },
+      {
+        id: 'm-loop',
+        kind: 'choice',
+        prompt: 'Which order describes one step of training?',
+        options: [
+          {
+            text: 'Predict → measure the loss → work out the gradients (backward) → update the parameters',
+            correct: true,
+            feedback:
+              'Right. The forward pass gives a prediction, the loss measures its error, backpropagation finds each parameter’s gradient, and the update changes the parameters, as in Part 2’s step.',
+          },
+          {
+            text: 'Update the parameters → predict → measure the loss',
+            feedback:
+              'Not quite: the network needs a prediction and its loss first, to know how to change. The order is predict, measure the loss, work out the gradients, then update.',
+          },
+          {
+            text: 'Measure the loss → predict → update the parameters',
+            feedback:
+              'Not quite: the loss compares a prediction with the correct answer, so the prediction must come first. The order is predict, measure the loss, work out the gradients, then update.',
           },
         ],
       },
@@ -1162,9 +1276,9 @@ export const LEVEL1_TERMS: { label: string; pattern: RegExp; from: Level1Id | 'l
   { label: 'parameter', pattern: /\bparameters?\b/i, from: '04' },
   { label: 'trace', pattern: /\btraces?\b/i, from: '04' },
   { label: 'cross-entropy', pattern: /\bcross-entropy\b/i, from: '04' },
-  { label: 'gradient', pattern: /\bgradients?\b/i, from: 'later' },
+  { label: 'gradient', pattern: /\bgradients?\b/i, from: '04' },
   { label: 'derivative', pattern: /\bderivatives?\b/i, from: 'later' },
-  { label: 'back-propagation', pattern: /\bback-?propagat/i, from: 'later' },
+  { label: 'back-propagation', pattern: /\bback-?propagat/i, from: '04' },
   { label: 'chain rule', pattern: /\bchain rule\b/i, from: 'later' },
   { label: 'tensor', pattern: /\btensors?\b/i, from: 'later' },
   { label: 'softmax', pattern: /\bsoftmax\b/i, from: 'later' },

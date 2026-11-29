@@ -114,13 +114,13 @@ describe('Level 1 shows engine values', () => {
     ])
       expect(html, shown).toContain(shown);
   });
-  it('every page marks engine values, and Experiment 04’s idea-only loop is labelled as an illustration', () => {
+  it('every page marks engine values, and Experiment 04’s learning loop is a real recorded step (ADR-108)', () => {
     for (const id of ORDER)
       expect(renderToStaticMarkup(createElement(PAGES[id as '01']))).toMatch(
         /Computed by the engine|computed by the engine|Live engine calculation/,
       );
-    expect(renderToStaticMarkup(createElement(Experiment04))).toContain(
-      'Idea only: the numbers are examples',
-    );
+    const four = renderToStaticMarkup(createElement(Experiment04));
+    expect(four).toContain('A real training step, recorded by the engine');
+    expect(four).not.toContain('Idea only');
   });
 });

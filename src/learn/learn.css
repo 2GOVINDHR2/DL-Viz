@@ -1962,3 +1962,345 @@ body:has(.lv-root) {
 .lv-p3-output h4 {
   margin: 0 0 var(--lv-s1);
 }
+
+/* Level 1 Experiment 04 (ADR-108): one colour mapping throughout — inputs blue, hidden purple, output light grey,
+   weights and biases amber, loss red, correct green. Everything is scoped to `lv-x4-*`. */
+.lv-x4-in {
+  --x4: var(--lv-input);
+}
+.lv-x4-hid {
+  --x4: var(--lv-weight);
+}
+.lv-x4-out {
+  --x4: var(--lv-inactive);
+}
+.lv-x4-node {
+  fill: color-mix(in srgb, var(--x4) 18%, var(--lv-surface));
+  stroke: var(--x4);
+  stroke-width: 2.5px;
+}
+.lv-x4-out.lv-x4-node {
+  fill: var(--lv-surface-2);
+  stroke: var(--lv-text);
+}
+.lv-x4-node-on {
+  stroke-width: 5px;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--x4) 60%, transparent));
+}
+.lv-x4-edge {
+  stroke: var(--lv-border);
+  stroke-width: 1.4px;
+}
+.lv-x4-edge-on {
+  stroke: var(--lv-bias);
+  stroke-width: 3px;
+}
+.lv-x4-edge-hit {
+  cursor: pointer;
+  outline: none;
+}
+.lv-x4-edge-hit:hover .lv-x4-edge,
+.lv-x4-edge-hit:focus-visible .lv-x4-edge {
+  stroke: var(--lv-bias);
+  stroke-width: 3.5px;
+}
+.lv-x4-bias-ring {
+  fill: none;
+  stroke: var(--lv-bias);
+  stroke-width: 3px;
+  stroke-dasharray: 4 3;
+}
+.lv-x4-val {
+  font-family: var(--lv-mono);
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--lv-text);
+}
+.lv-x4-label {
+  font-size: 14px;
+  font-weight: 700;
+  fill: var(--lv-text);
+}
+.lv-x4-flow {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--lv-muted);
+}
+.lv-x4-net[data-flow='backward'] .lv-x4-flow {
+  fill: var(--lv-incorrect);
+}
+.lv-x4-key {
+  margin-top: var(--lv-s2);
+}
+.lv-x4-dot,
+.lv-x4-bar {
+  display: inline-block;
+  vertical-align: middle;
+}
+.lv-x4-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2.5px solid var(--x4);
+  background: color-mix(in srgb, var(--x4) 18%, var(--lv-surface));
+}
+.lv-x4-dot.lv-x4-out {
+  border-color: var(--lv-text);
+  background: var(--lv-surface-2);
+}
+.lv-x4-bar {
+  width: 18px;
+  height: 5px;
+  border-radius: 3px;
+}
+.lv-x4-amber {
+  background: var(--lv-bias);
+}
+.lv-x4-red {
+  background: var(--lv-incorrect);
+}
+.lv-x4-green {
+  background: var(--lv-correct);
+}
+.lv-x4-amber-text,
+.lv-x4-red-text,
+.lv-x4-out-text {
+  justify-self: start;
+}
+.lv-x4-amber-text {
+  border-bottom: 3px solid var(--lv-bias);
+}
+.lv-x4-red-text {
+  border-bottom: 3px solid var(--lv-incorrect);
+}
+.lv-x4-out-text {
+  border-bottom: 3px solid var(--lv-text);
+}
+.lv-x4-flowsteps,
+.lv-x4-layers {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lv-s2);
+}
+.lv-x4-flowsteps li[aria-current='step'] .lv-btn {
+  border-color: var(--lv-focus);
+  font-weight: 700;
+}
+.lv-x4-example,
+.lv-x4-amberbox {
+  background: var(--lv-surface-2);
+  border-radius: var(--lv-radius-sm);
+  padding: var(--lv-s2) var(--lv-s3);
+}
+.lv-x4-amberbox {
+  border-left: 4px solid var(--lv-bias);
+}
+.lv-x4-example p,
+.lv-x4-example dl {
+  margin: 0 0 var(--lv-s2);
+}
+.lv-x4-layerbtn {
+  font: inherit;
+  font-size: 0.9rem;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--lv-border);
+  border-left: 5px solid var(--x4c, var(--lv-text));
+  background: var(--lv-surface);
+  color: var(--lv-text);
+  cursor: pointer;
+}
+.lv-x4-layerbtn[aria-pressed='true'] {
+  background: var(--lv-surface-2);
+  border-color: var(--lv-focus);
+  border-left-color: var(--x4c, var(--lv-text));
+  font-weight: 700;
+}
+.lv-x4-layerbtn-input {
+  --x4c: var(--lv-input);
+}
+.lv-x4-layerbtn-hidden {
+  --x4c: var(--lv-weight);
+}
+.lv-x4-calc {
+  margin: 0 0 var(--lv-s2);
+  padding-left: 1.3em;
+  font-size: 0.92rem;
+}
+.lv-x4-calc > li + li {
+  margin-top: var(--lv-s1);
+}
+.lv-x4-params {
+  margin: 0 0 var(--lv-s2);
+  padding-left: 1.2em;
+  font-size: 0.92rem;
+}
+.lv-x4-acts > li[aria-current='true'] {
+  font-weight: 600;
+}
+.lv-x4-loop {
+  display: grid;
+  gap: var(--lv-s3);
+  grid-template-columns: minmax(0, 1.4fr) minmax(220px, 1fr);
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .lv-x4-loop {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.lv-x4-loopsteps {
+  margin: 0;
+  padding-left: 1.4em;
+  font-size: 0.92rem;
+}
+.lv-x4-loopsteps button {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  color: var(--lv-text);
+  text-align: left;
+  cursor: pointer;
+}
+.lv-x4-loopsteps li[aria-current='step'] button {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--lv-focus);
+  text-underline-offset: 3px;
+}
+.lv-x4-loopsteps li[data-done='true'] {
+  color: var(--lv-muted);
+}
+.lv-x4-loopbody {
+  margin: var(--lv-s3) 0;
+  padding: var(--lv-s3);
+  background: var(--lv-surface-2);
+  border-radius: var(--lv-radius-sm);
+  min-height: 6em;
+}
+.lv-x4-loopbody p {
+  margin: 0 0 var(--lv-s2);
+}
+.lv-x4-loopbody > :last-child {
+  margin-bottom: 0;
+}
+.lv-x4-update {
+  margin: var(--lv-s2) 0;
+}
+.lv-x4-gap {
+  position: relative;
+  height: 34px;
+  margin: var(--lv-s3) 10px var(--lv-s1);
+  border-bottom: 2px solid var(--lv-border);
+}
+.lv-x4-gap-bar {
+  position: absolute;
+  bottom: -4px;
+  height: 6px;
+  background: var(--lv-incorrect);
+  border-radius: 3px;
+}
+.lv-x4-gap-pred,
+.lv-x4-gap-target {
+  position: absolute;
+  bottom: -9px;
+  width: 16px;
+  height: 16px;
+  transform: translateX(-50%);
+  border: 2px solid var(--lv-text);
+}
+.lv-x4-gap-pred {
+  border-radius: 50%;
+  background: var(--lv-surface-2);
+}
+.lv-x4-gap-target {
+  background: var(--lv-surface);
+}
+.lv-x4-stepbar {
+  display: inline-block;
+  vertical-align: middle;
+  height: 8px;
+  min-width: 2px;
+  background: var(--lv-bias);
+  border-radius: 3px;
+  max-width: 70%;
+}
+.lv-x4-examples {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--lv-s3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lv-s2);
+}
+.lv-x4-examples > li {
+  font-family: var(--lv-mono);
+  padding: 4px 10px;
+  border: 2px solid var(--lv-border);
+  border-radius: var(--lv-radius-sm);
+}
+.lv-x4-examples > li[data-state='now'] {
+  border-color: var(--lv-input);
+  background: color-mix(in srgb, var(--lv-input) 14%, var(--lv-surface));
+}
+.lv-x4-examples > li[data-state='done'] {
+  border-color: var(--lv-correct);
+}
+.lv-x4-examples > li[data-state='done']::after {
+  content: ' ✓';
+}
+.lv-x4-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lv-s2);
+  margin: var(--lv-s3) 0;
+}
+.lv-x4-flowitem {
+  display: flex;
+  align-items: center;
+  gap: var(--lv-s2);
+}
+.lv-x4-update-mark {
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 2px solid var(--lv-bias);
+}
+.lv-x4-levels {
+  margin: 0;
+  padding-left: 1.4em;
+}
+.lv-x4-levels > li + li {
+  margin-top: var(--lv-s1);
+}
+.lv-x4-explain {
+  border-left: 4px solid var(--lv-focus);
+  background: var(--lv-surface-2);
+  padding: var(--lv-s2) var(--lv-s3);
+  border-radius: 0 var(--lv-radius-sm) var(--lv-radius-sm) 0;
+}
+.lv-x4-operand {
+  display: block;
+}
+.lv-x4-refl {
+  display: grid;
+  gap: var(--lv-s1);
+  font-weight: 600;
+}
+.lv-x4-refl textarea {
+  font: inherit;
+  font-weight: 400;
+  padding: var(--lv-s2);
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius-sm);
+  background: var(--lv-surface);
+  color: var(--lv-text);
+  resize: vertical;
+}

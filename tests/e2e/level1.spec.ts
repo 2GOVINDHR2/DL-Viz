@@ -101,12 +101,14 @@ test('Experiment 03: two linear layers equal one, and ReLU solves XOR', async ({
 
 test('Experiment 04: trains through the engine, and the record steps both ways', async ({ page }) => {
   await page.goto('/#/level-1/experiment-04');
+  await expect(page.locator('[data-value="param-total"]')).toHaveText('17 parameters');
+  await page.getByText('Change the network (optional)').click();
   await page.locator('[data-control="arch:units:0:8"]').check({ force: true });
-  await expect(page.getByText('33 parameters')).toBeVisible();
+  await expect(page.locator('[data-value="param-total"]')).toHaveText('33 parameters');
   await page.locator('[data-control="arch:units:0:4"]').check({ force: true });
-  await expect(page.getByText('17 parameters')).toBeVisible();
+  await expect(page.locator('[data-value="param-total"]')).toHaveText('17 parameters');
   await page.locator('[data-control="lr:compare"]').click();
-  await expect(page.getByText('Learning rate 10', { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('figcaption', { hasText: 'Learning rate 10' })).toBeVisible({ timeout: 60_000 });
   await page.locator('[data-control="train"]').click();
   await expect(page.getByText('The record of run 1')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText('Before the run')).toBeVisible();

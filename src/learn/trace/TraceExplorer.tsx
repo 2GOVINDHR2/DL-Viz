@@ -9,7 +9,7 @@
  */
 import { scaleLinear } from 'd3-scale';
 import { line } from 'd3-shape';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Granularity } from '../../core/npm/stats';
 import type { Tensor } from '../../core/tensor/tensor';
 import { Disclosure, EngineBadge, ErrorNote, Segmented } from '../components/ui';
@@ -40,6 +40,7 @@ const vec = (t: Tensor | undefined, d = 3, max = Infinity): string => {
 };
 
 function Timeline() {
+  const words = useTraceWording();
   const epochs = useRun((s) => s.epochs);
   const header = useRun((s) => s.header);
   const exec = useRun((s) => s.exec);
@@ -79,7 +80,7 @@ function Timeline() {
         ))}
       </div>
       <label className="lv-small lv-row" style={{ marginTop: 'var(--lv-s2)' }}>
-        <span>Position in the record</span>
+        <span>{words.positionLabel ?? 'Position in the record'}</span>
         <input
           type="range"
           min={-1}
@@ -99,6 +100,8 @@ function Timeline() {
 }
 
 function Stepper({ detail }: { detail: Detail }) {
+  const words = useTraceWording();
+  const STEP = { ...STEP_WORDS, ...words.stepWords };
   const step = useRun((s) => s.step);
   const jump = useRun((s) => s.jump);
   const cursor = useRun((s) => s.cursor);
@@ -123,7 +126,7 @@ function Stepper({ detail }: { detail: Detail }) {
     <div className="lv-stack" data-tour="trace-stepper">
       <Segmented
         legend="Step size"
-        options={offered.map((v) => ({ value: v, label: STEP_WORDS[v] }))}
+        options={offered.map((v) => ({ value: v, label: STEP[v] }))}
         value={size}
         onChange={setG}
         control="trace:size"
@@ -146,7 +149,7 @@ function Stepper({ detail }: { detail: Detail }) {
           disabled={cursor < 0}
           data-control="trace:back"
         >
-          ◀ Previous {STEP_WORDS[size].toLowerCase()}
+          ◀ Previous {STEP[size].toLowerCase()}
         </button>
         <button
           type="button"
@@ -155,7 +158,7 @@ function Stepper({ detail }: { detail: Detail }) {
           disabled={atEnd}
           data-control="trace:next"
         >
-          Next {STEP_WORDS[size].toLowerCase()} ▶
+          Next {STEP[size].toLowerCase()} ▶
         </button>
         <button
           type="button"
@@ -179,8 +182,8 @@ function Stepper({ detail }: { detail: Detail }) {
         </button>
       </div>
       <p className="lv-small lv-muted" style={{ margin: 0 }}>
-        “Watch” steps through the record one {STEP_WORDS[size].toLowerCase()} at a time. Each frame is a
-        recorded state of the run, not an animation.
+        “Watch” steps through the record one {STEP[size].toLowerCase()} at a time. Each frame is a recorded
+        state of the run, not an animation.
       </p>
     </div>
   );
@@ -646,8 +649,12 @@ function DetailPanel({ detail }: { detail: Detail }) {
           <span className="lv-mono">{fmt(exec.batchLoss, 4)}</span>
         </p>
       )}
+      {detail === 'operations' && words.explain && <Explained cur={cur} operands={operands} words={words} />}
       {detail === 'operations' && (
-        <Disclosure summary={`The recorded instruction #${cur.id}: ${cur.kind}`} defaultOpen>
+        <Disclosure
+          summary={`${words.explain ? 'Advanced: ' : ''}The recorded instruction #${cur.id}: ${cur.kind}`}
+          defaultOpen={!words.explain}
+        >
           <dl className="lv-kv">
             <dt>Kind</dt>
             <dd>
@@ -682,7 +689,84 @@ function DetailPanel({ detail }: { detail: Detail }) {
   );
 }
 
-export function TraceExplorer({ stale }: { stale: boolean }) {
+/** Plain names for the inputs of a recorded step (operand roles). */
+const OPERAND_WORDS: Record<string, string> = {
+  input: 'Incoming values',
+  weight: 'Weights',
+  bias: 'Biases',
+  preactivation: 'Values before the activation',
+  activation: 'Values after the activation',
+  prediction: 'Prediction',
+  target: 'Target (correct answer)',
+  loss: 'Loss',
+  upstream: 'Gradient arriving from the next step',
+  'mean gradient': 'Average gradient over the batch',
+  'sample gradient': 'One example’s gradient',
+  'sample loss': 'One example’s loss',
+  parameter: 'Current value',
+  step: 'Step',
+  gradient: 'Gradient',
+  'layer output': 'Layer output',
+};
+const operandWords = (role: string): string => OPERAND_WORDS[role] ?? role[0].toUpperCase() + role.slice(1);
+
+/** The current recorded step in plain words: what, why, its inputs, the calculation, its result, what comes next. */
+function Explained({
+  cur,
+  operands,
+  words,
+}: {
+  cur: import('../../core/npm/ir').Instruction;
+  operands: Record<string, Tensor>;
+  words: ReturnType<typeof useTraceWording>;
+}) {
+  const e = words.explain!(cur);
+  if (!e) return null;
+  const results = Object.entries(cur.results);
+  return (
+    <section className="lv-x4-explain" aria-label="This calculation, explained" data-explain-kind={cur.kind}>
+      <h4 style={{ margin: 0 }}>{words.kind(cur.kind)}</h4>
+      <dl className="lv-kv">
+        <dt>What is happening</dt>
+        <dd>{e.what}</dd>
+        <dt>Why</dt>
+        <dd>{e.why}</dd>
+        {cur.operands.length > 0 && (
+          <>
+            <dt>Inputs</dt>
+            <dd>
+              {cur.operands.map((o) => (
+                <span key={`${o.ref}.${o.slot}`} className="lv-x4-operand">
+                  {operandWords(o.role)}:{' '}
+                  <span className="lv-mono">
+                    {operands[`${o.ref}.${o.slot}`] ? vec(operands[`${o.ref}.${o.slot}`], 3, 4) : '…'}
+                  </span>
+                </span>
+              ))}
+            </dd>
+          </>
+        )}
+        {cur.symbolic && (
+          <>
+            <dt>Calculation</dt>
+            <dd className="lv-mono">{cur.symbolic}</dd>
+          </>
+        )}
+        {results.length > 0 && (
+          <>
+            <dt>Result</dt>
+            <dd className="lv-mono">{results.map(([k, t]) => `${k} = ${vec(t, 4, 6)}`).join('; ')}</dd>
+          </>
+        )}
+        <dt>Used next</dt>
+        <dd>{e.next}</dd>
+      </dl>
+    </section>
+  );
+}
+
+export function TraceExplorer({ stale, aside }: { stale: boolean; aside?: ReactNode }) {
+  const words = useTraceWording();
   const header = useRun((s) => s.header);
   const run = useRun((s) => s.run);
   const config = useRun((s) => s.config);
@@ -743,9 +827,9 @@ export function TraceExplorer({ stale }: { stale: boolean }) {
         <Segmented
           legend="Detail"
           options={[
-            { value: 'stages', label: 'Stages' },
-            { value: 'layers', label: 'Layers' },
-            { value: 'operations', label: 'Operations' },
+            { value: 'stages', label: words.detailLabels?.stages ?? 'Stages' },
+            { value: 'layers', label: words.detailLabels?.layers ?? 'Layers' },
+            { value: 'operations', label: words.detailLabels?.operations ?? 'Operations' },
           ]}
           value={detail}
           onChange={(d) => {
@@ -761,6 +845,7 @@ export function TraceExplorer({ stale }: { stale: boolean }) {
           <Hierarchy detail={detail} />
         </div>
         <div className="lv-stack">
+          {aside}
           <DetailPanel detail={detail} />
           {exec && exec.cursor >= 0 && (
             <Disclosure summary="Inspect and compare parameters">

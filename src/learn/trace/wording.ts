@@ -7,6 +7,8 @@
  * configuration and renders exactly as before.
  */
 import { createContext, useContext } from 'react';
+import type { Instruction } from '../../core/npm/ir';
+import type { Granularity } from '../../core/npm/stats';
 import { kindWords } from '../components/ui';
 
 export interface TraceWording {
@@ -30,6 +32,18 @@ export interface TraceWording {
    */
   batchLabel?(batch: number, of: number | null, indices: string): string;
   batchLoss?: string;
+  /**
+   * Optional learner-facing labels (Level 1 Experiment 04, ADR-108): the three detail levels, the step sizes, and
+   * the position slider. Absent, the explorer's original words are used.
+   */
+  detailLabels?: { stages: string; layers: string; operations: string };
+  stepWords?: Partial<Record<Granularity, string>>;
+  positionLabel?: string;
+  /**
+   * Optional plain-language account of the current recorded step, shown at the operations detail: what the network
+   * is doing, why, and where the result is used next. The step's inputs, formula and result are read from the record.
+   */
+  explain?(cur: Instruction): { what: string; why: string; next: string } | null;
 }
 
 export const LEVEL1_WORDING: TraceWording = {
