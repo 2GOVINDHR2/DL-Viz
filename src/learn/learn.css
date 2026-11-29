@@ -1872,19 +1872,19 @@ body:has(.lv-root) {
   font-size: 0.85rem;
 }
 .lv-db-annot .lv-svg-muted {
-  font-size: 13px;
+  font-size: 10px;
 }
 .lv-db-annot text.lv-svg-muted:last-of-type {
   font-weight: 600;
 }
 .lv-db-point-label {
   font-family: var(--lv-mono);
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 600;
   fill: var(--lv-text);
 }
 .lv-db-axis {
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 600;
   fill: var(--lv-text);
 }
@@ -1894,7 +1894,7 @@ body:has(.lv-root) {
   opacity: 0.9;
 }
 .lv-db-region-label text {
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 600;
   fill: var(--lv-text);
 }
@@ -1905,4 +1905,60 @@ body:has(.lv-root) {
 .lv-db-pick:focus-visible circle:first-of-type {
   stroke: var(--lv-focus);
   stroke-width: 4px;
+}
+
+/* Level 1 Experiment 03 (ADR-107): `lv-p3-*` and the transform plots (used only there). */
+.lv-tp-title {
+  font-weight: 700;
+  font-size: 0.95rem;
+  margin-bottom: var(--lv-s1);
+}
+.lv-tp-axis {
+  font-size: 10px;
+  font-weight: 700;
+  fill: var(--lv-text);
+}
+.lv-tp-tick {
+  font-size: 9px;
+}
+.lv-p3-eq {
+  margin: var(--lv-s3) 0;
+}
+.lv-p3-eq p {
+  margin: 0 0 var(--lv-s1);
+}
+.lv-p3-row {
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius-sm);
+  padding: var(--lv-s2) var(--lv-s3);
+  margin: 0;
+  min-width: 0;
+}
+.lv-p3-row legend {
+  font-weight: 700;
+  padding: 0 var(--lv-s1);
+}
+.lv-p3-flow {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--lv-s4);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+.lv-p3-flow > li {
+  position: relative;
+}
+.lv-p3-flow > li p {
+  margin: var(--lv-s1) 0 0;
+}
+.lv-p3-equiv {
+  outline: 3px solid var(--lv-correct);
+  outline-offset: -3px;
+}
+.lv-p3-output {
+  margin-top: var(--lv-s4);
+}
+.lv-p3-output h4 {
+  margin: 0 0 var(--lv-s1);
 }

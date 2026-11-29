@@ -65,6 +65,7 @@ export function DecisionBoundary({
   axes = ['x₁', 'x₂'],
   annotate = false,
   onPick,
+  onHover,
   selected,
 }: {
   grid: Grid;
@@ -75,6 +76,8 @@ export function DecisionBoundary({
   axes?: [string, string];
   annotate?: boolean;
   onPick?: (index: number) => void;
+  /** Pointing at a point (or leaving it, null): lets a page highlight the same example elsewhere. */
+  onHover?: (index: number | null) => void;
   selected?: number | null;
 }) {
   const m = 34;
@@ -111,9 +114,14 @@ export function DecisionBoundary({
       .join(' ') +
     (judged.length ? ` ${right} of ${judged.length} correct.` : '');
   const ticks = sx.ticks(4);
-  const regions = annotate ? regionCentres(grid, level) : null;
+  const regions = annotate ? regionCentres(grid, level, points, size) : null;
+  const name = (p: BoundaryPoint): string => p.label ?? `(${p.x.map((v) => fmt(v, 0)).join(', ')})`;
+  /** Points drawn at the same place (as ReLU can make them) get their labels stacked, not overprinted. */
+  const stackAt = points.map(
+    (p, i) => points.slice(0, i).filter((q) => q.x[0] === p.x[0] && q.x[1] === p.x[1]).length,
+  );
   const pointText = (p: BoundaryPoint): string =>
-    `Input (${p.x.map((v) => fmt(v, 0)).join(', ')})` +
+    `Input ${name(p)}` +
     (p.predicted === undefined
       ? `: target ${p.target}`
       : `: perceptron output ${p.predicted}, target ${p.target}, ${p.predicted === p.target ? 'correct' : 'wrong'}`);
@@ -166,6 +174,14 @@ export function DecisionBoundary({
           const cy = sy(p.x[1]);
           const judgedHere = p.predicted !== undefined;
           const ok = p.predicted === p.target;
+          const hover = onHover
+            ? {
+                onMouseEnter: () => onHover(i),
+                onMouseLeave: () => onHover(null),
+                onFocus: () => onHover(i),
+                onBlur: () => onHover(null),
+              }
+            : {};
           const pick = onPick
             ? {
                 role: 'button',
@@ -184,7 +200,7 @@ export function DecisionBoundary({
               }
             : {};
           return (
-            <g key={i} {...pick}>
+            <g key={i} {...pick} {...hover}>
               {annotate && <title>{pointText(p)}</title>}
               {selected === i && (
                 <circle cx={cx} cy={cy} r={23} fill="none" stroke="var(--lv-focus)" strokeWidth={3} />
@@ -226,8 +242,8 @@ export function DecisionBoundary({
                 </text>
               )}
               {annotate && (
-                <text x={cx} y={cy + 34} textAnchor="middle" className="lv-db-point-label">
-                  ({p.x.map((v) => fmt(v, 0)).join(', ')})
+                <text x={cx} y={cy + 34 + 15 * stackAt[i]} textAnchor="middle" className="lv-db-point-label">
+                  {name(p)}
                 </text>
               )}
             </g>
@@ -239,22 +255,46 @@ export function DecisionBoundary({
   );
 }
 
-/** The centre of each region (output 1 and output 0) in input coordinates, for its label; null when too small. */
-function regionCentres(grid: Grid, level: number): Record<'pos' | 'neg', [number, number] | null> {
+/**
+ * Where to label each region (output 1 and output 0), in input coordinates: the cell of that region farthest from
+ * every data point, so a label never covers one; null when the region has no cell clear of the points.
+ */
+function regionCentres(
+  grid: Grid,
+  level: number,
+  points: BoundaryPoint[],
+  size: number,
+): Record<'pos' | 'neg', [number, number] | null> {
   const { resolution: n, bounds, values } = grid;
+  // The label box is 84 × 22 px; keep it whole inside the plot (about size − 42 px across n cells).
+  const cell = (size - 42) / n;
+  const hx = Math.ceil(46 / cell);
+  const hy = Math.ceil(13 / cell);
   const cw = (bounds[1] - bounds[0]) / n;
   const ch = (bounds[3] - bounds[2]) / n;
-  const acc = { pos: [0, 0, 0], neg: [0, 0, 0] };
-  for (let r = 0; r < n; r++)
-    for (let c = 0; c < n; c++) {
-      const a = values[r * n + c] >= level ? acc.pos : acc.neg;
-      a[0] += bounds[0] + (c + 0.5) * cw;
-      a[1] += bounds[2] + (r + 0.5) * ch;
-      a[2] += 1;
+  const span = Math.max(bounds[1] - bounds[0], bounds[3] - bounds[2]);
+  const best = {
+    pos: { d: -1, at: null as [number, number] | null },
+    neg: { d: -1, at: null as [number, number] | null },
+  };
+  for (let r = hy; r < n - hy; r++)
+    for (let c = hx; c < n - hx; c++) {
+      const x = bounds[0] + (c + 0.5) * cw;
+      const y = bounds[2] + (r + 0.5) * ch;
+      const k = values[r * n + c] >= level ? 'pos' : 'neg';
+      // The label (about 0.24 × 0.06 of the square) must lie wholly inside its region.
+      const ok = [-3, 3].every((dc) =>
+        [-1, 1].every((dr) => (values[(r + dr) * n + c + dc] >= level ? 'pos' : 'neg') === k),
+      );
+      if (!ok) continue;
+      const d = Math.min(...points.map((p) => Math.hypot((p.x[0] - x) / 1.6, (p.x[1] - y) * 1.6)));
+      if (d > best[k].d) best[k] = { d, at: [x, y] };
     }
-  const at = (a: number[]): [number, number] | null =>
-    a[2] < n * n * 0.06 ? null : [a[0] / a[2], a[1] / a[2]];
-  return { pos: at(acc.pos), neg: at(acc.neg) };
+  const clear = 0.16 * span;
+  return {
+    pos: best.pos.d >= clear ? best.pos.at : null,
+    neg: best.neg.d >= clear ? best.neg.at : null,
+  };
 }
 
 export function BoundaryLegend({

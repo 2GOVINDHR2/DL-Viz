@@ -1039,3 +1039,45 @@ Also clarified:
   - Step against Sigmoid: the activation is switched while z < 0.
   - Each has a separate "started" signal for "In progress".
 - **Vocabulary.** The brief requires "threshold" (Step) and "nonlinear" (why activation functions are needed) in Experiment 01, although Level 1 otherwise introduces them in Experiments 02 and 03. The vocabulary test allows exactly those two words on Experiment 01, and says why.
+
+## ADR-106 — 2026-11-29 — Level 1 Experiment 02 (Perceptrons and Logic Gates) refined
+- **Threshold convention, end to end.** Output 1 when z ≥ 0, so z = 0 gives 1. This holds in the step rule, the grid shading (the region is drawn where the grid value reaches level 0), the table, the row explanations and the live question. It is tested at z = 0 exactly.
+- **Engine values only.**
+  - Each row's z comes from the probe over the gate's inputs.
+  - Each row's products x × w come from a second probe of single-input runs, as in Experiment 01.
+  - The shading comes from the engine's evaluation grid.
+  - The table, graph, score, row explanations, change feedback, explore explanations and live question all read these runs.
+- **The decision boundary chart.** `DecisionBoundary` gained opt-in `annotate` (point labels, region labels placed clear of the points and inside the plot, point tooltips, larger axis names), `onPick`/`selected` (points as buttons that open their truth-table row) and `onHover`. Other pages are unchanged. The legend says in words which encoding is the target (shape) and which is the prediction (shading and ring).
+- **Feedback for each change.** The note matches the change: bias, one weight, or both weights in a row (or the one-setting button). It also lists which input combinations changed output. It does not appear before the first change.
+- **NOT is one-dimensional.** The existing number line is kept, with a single input x and one weight w. The controls say there is no x₂ or w₂, and the table has one input column. Gate choice keeps the settings; it never sets weights. Only "Show me one setting that works" does, and that does not count as building the gate (`built:<gate>` fires only for slider-made solutions).
+- **XOR.** The attempt counter and best score are kept. Opening XOR counts the setting on screen as attempt 1. The approved explanation, and the statement that 3 of 4 is the expected result, appear only after five different settings.
+- **Exploration.**
+  - Build OR: explored on OR built by hand.
+  - Build NOT: explored on NOT built by hand.
+  - Turn the line: explored when one weight changes with the bias fixed, the boundary's direction changes, and the boundary is in view.
+  - Fight XOR: explored after five settings; 4 of 4 is never required.
+- **Knowledge check.** Every wrong option's feedback now also says why the right answer is right. The live prediction states the rule, the settings and the input, and its feedback works the calculation step by step.
+- **Ranges.** Weights and bias are −5 to 5 in steps of 0.1, with the large sliders of ADR-105.
+
+## ADR-107 — 2026-11-29 — Level 1 Experiment 03 (Linear vs Nonlinear Transformations) refined
+- **The network was checked first.** Part 4 has hidden weights all 1, hidden biases (0, −1), output weights (1, −2) and output bias −0.5. So hidden = (s, s − 1) with s = x₁ + x₂, and z = hidden 1 − 2 × hidden 2 − 0.5.
+  - **With ReLU:** the hidden points are (0, 0), (1, 0), (1, 0) and (2, 1), giving z = −0.5, 0.5, 0.5 and −0.5, so 4 of 4.
+  - **Without an activation:** z = −(x₁ + x₂) + 1.5, so (0, 0) gives 1 and the network gets 3 of 4.
+  - `tests/unit/level1-exp03.test.ts` asserts every one of these values from the engine.
+- **Equations are the engine's layout.** A layer computes x′ = (x₁ × W[0]) + (x₂ × W[2]) + b[0] and y′ = (x₁ × W[1]) + (x₂ × W[3]) + b[1]. Part 1 shows the general rule and the live equations; Part 1's controls are grouped by output row.
+- **The formula behind Part 2** is now written in the engine's row-vector form: f(x) = (x W₁ + b₁) W₂ + b₂ = x (W₁W₂) + (b₁W₂ + b₂). The old column form, with W₂W₁, described the transpose. The unit test checks that the equivalent layer equals W₁W₂ and b₁W₂ + b₂.
+- **Part 2's match.** The equivalent layer is compared on all points and grid lines. A difference below 10⁻⁹ is reported as "match within numerical precision", and no raw e-notation is shown.
+- **Preset descriptions** state the actual numbers: ×1.6 / ×0.6 stretch, 30° turn, sideways shear of 0.8 × height, mirror across the vertical axis, and a shift of (0.8, −0.6). A unit test checks each one.
+- **Affine versus linear.** The pages say "linear" in the accessible text. The distinction is made in the Part 1 term tooltip, in Part 2's main text ("linear or affine") and in the mathematical explanation.
+- **Part 3** states that 4 of 4 is impossible. After the first change it shows the approved feedback, and "Try once more" is gone.
+- **Part 4.**
+  - The approved explanations are shown for each activation, with the ReLU rule.
+  - Both graphs label points by their original input and highlight the same example on hover or choice. When ReLU puts (0, 1) and (1, 0) on one spot, their labels are stacked.
+  - An output-neuron panel and "Show the calculation" use the engine's hidden values, pre-activation sums and products.
+- **Exploration.**
+  - Squash the plane: explored when the two weight rows become proportional, so the points lie on a line.
+  - Compose two layers: explored when two different presets are combined.
+  - Look inside: explored when, with ReLU on, a point is inspected or the calculation opened.
+  - Break the solution: explored when, with ReLU on, a hidden-bias change changes the number classified correctly.
+- **`TransformPlot`** (used only here) got darker axes, tick labels, named axes, a visible title, and clip ids from `useId`, since titles can repeat.
+- **Shared helper.** A negative value added as a term is written "+ (−0.70)" in Experiments 01–03 (`plus` in `exp01/calc.tsx`).

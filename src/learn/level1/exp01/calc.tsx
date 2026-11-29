@@ -40,6 +40,9 @@ export function digitsFor(values: number[]): number {
   return values.every((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-9) ? 2 : 4;
 }
 
+/** "+ 0.10", or "+ (−0.70)" for a negative value added as it is (a bias, or a substituted weight). */
+export const plus = (v: number, d = 2): string => (v < 0 ? `+ (${fmt(v, d)})` : `+ ${fmt(v, d)}`);
+
 /** "+ 0.10" or "− 0.20": a term after the first in a written sum. */
 const term = (v: number, d: number): string => `${v < 0 ? '−' : '+'} ${fmt(Math.abs(v), d)}`;
 
@@ -49,7 +52,7 @@ export function combineLines(v: Exp01Values): string[] {
   const [c1, c2] = v.contributions;
   return [
     'z = (x₁ × w₁) + (x₂ × w₂) + b',
-    `z = (${fmt(v.x[0], d)} × ${fmt(v.w[0], d)}) + (${fmt(v.x[1], d)} × ${fmt(v.w[1], d)}) + ${fmt(v.b, d)}`,
+    `z = (${fmt(v.x[0], d)} × ${fmt(v.w[0], d)}) + (${fmt(v.x[1], d)} × ${fmt(v.w[1], d)}) ${plus(v.b, d)}`,
     `z = ${fmt(c1, d)} ${term(c2, d)} ${term(v.b, d)}`,
     `z = ${fmt(v.z, d)}`,
   ];

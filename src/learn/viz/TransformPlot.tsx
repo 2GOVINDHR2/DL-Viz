@@ -3,7 +3,7 @@
  * The plot draws them and computes nothing.
  */
 import { scaleLinear } from 'd3-scale';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { fmt } from '../format';
 
 export interface PlotPoint {
@@ -37,10 +37,11 @@ export function TransformPlot({
   const sy = scaleLinear()
     .domain([frame[2], frame[3]])
     .range([size - m, 6]);
-  const clip = `lv-clip-${title.replace(/\W+/g, '')}`;
+  const clip = `lv-clip-${useId().replace(/:/g, '')}`;
   const desc = points.map((p) => `${p.label ?? 'point'} at (${fmt(p.x)}, ${fmt(p.y)})`).join('; ');
   return (
     <figure style={{ margin: 0 }}>
+      <figcaption className="lv-tp-title">{title}</figcaption>
       <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${title}. ${desc}.`}>
         <defs>
           <clipPath id={clip}>
@@ -55,13 +56,23 @@ export function TransformPlot({
           fill="var(--lv-surface)"
           stroke="var(--lv-border)"
         />
-        <line x1={sx(0)} x2={sx(0)} y1={6} y2={size - m} stroke="var(--lv-border)" strokeWidth={1.5} />
-        <line x1={m} x2={size - 6} y1={sy(0)} y2={sy(0)} stroke="var(--lv-border)" strokeWidth={1.5} />
-        <text x={size - 6} y={size - 8} textAnchor="end" className="lv-svg-muted">
-          {axes[0]}
+        <line x1={sx(0)} x2={sx(0)} y1={6} y2={size - m} stroke="var(--lv-muted)" strokeWidth={1.5} />
+        <line x1={m} x2={size - 6} y1={sy(0)} y2={sy(0)} stroke="var(--lv-muted)" strokeWidth={1.5} />
+        {[-2, 2].map((t) => (
+          <g key={t} aria-hidden="true">
+            <text x={sx(t)} y={size - m + 12} textAnchor="middle" className="lv-svg-muted lv-tp-tick">
+              {t}
+            </text>
+            <text x={m - 4} y={sy(t) + 4} textAnchor="end" className="lv-svg-muted lv-tp-tick">
+              {t}
+            </text>
+          </g>
+        ))}
+        <text x={size - 6} y={size - 4} textAnchor="end" className="lv-tp-axis">
+          {axes[0]} →
         </text>
-        <text x={2} y={14} className="lv-svg-muted">
-          {axes[1]}
+        <text x={2} y={14} className="lv-tp-axis">
+          {axes[1]} ↑
         </text>
         <g clipPath={`url(#${clip})`}>
           {lines.map((l, i) => (
@@ -101,7 +112,6 @@ export function TransformPlot({
           )}
         </g>
       </svg>
-      <figcaption className="lv-small lv-muted">{title}</figcaption>
     </figure>
   );
 }

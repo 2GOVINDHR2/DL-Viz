@@ -1,14 +1,18 @@
 /**
- * Experiment 03 — Linear vs Nonlinear Transformations.
+ * Experiment 03 — Linear vs Nonlinear Transformations (refined: ADR-107).
  *
- * Every coordinate drawn is an engine output (ADR-082):
- *  - Part 1: one dense layer with linear activation moves the points and the grid lines;
- *  - Part 2: two such layers in a row; the single layer that does the same is read off the network's outputs for
- *    (0,0), (1,0) and (0,1), then run by the engine on the same points;
- *  - Part 3: a linear classifier on XOR (the perceptron of Experiment 02);
- *  - Part 4: a 2-2-1 network with fixed weights whose hidden activation is switched between linear and ReLU.
+ * Every coordinate drawn and every number in an equation is an engine output or a weight the engine was given
+ * (ADR-082):
+ *  - Part 1: one dense layer with linear activation moves the points and the grid lines. The engine computes
+ *    x′ = (x₁ × W[0]) + (x₂ × W[2]) + b[0] and y′ = (x₁ × W[1]) + (x₂ × W[3]) + b[1] (W input-major, row-major).
+ *  - Part 2: two such layers in a row; the single equivalent layer is read off the network's outputs for (0,0),
+ *    (1,0) and (0,1), then run by the engine on the same points and compared.
+ *  - Part 3: a linear classifier on XOR (the perceptron of Experiment 02).
+ *  - Part 4: a 2-2-1 network with fixed weights (hidden: all 1; output: 1 and −2, bias −0.5) whose hidden activation
+ *    is none or ReLU. Checked by hand and by tests/unit/level1-exp03.test.ts: with the default hidden biases (0, −1)
+ *    ReLU gets 4 of 4 and no activation 3 of 4, because without it the network is z = −(x₁ + x₂) + 1.5.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { EXP03_XOR_NET, GATES, level1ById } from '../../experiments/level1';
 import type { Activation, ModelConfig } from '../../core/layers/model';
 import { ExperimentLayout } from '../components/ExperimentLayout';
@@ -21,6 +25,7 @@ import { signal } from '../signals';
 import { BoundaryLegend, DecisionBoundary } from '../viz/DecisionBoundary';
 import { TransformPlot, type PlotPoint } from '../viz/TransformPlot';
 import { perceptronRows } from './Experiment02';
+import { plus } from './exp01/calc';
 
 const EXP = level1ById('03')!;
 
@@ -35,6 +40,8 @@ const POINTS: PlotPoint[] = [
   { x: 0.9, y: 1.5, cls: 1 },
   { x: 1.6, y: 1.2, cls: 1 },
 ];
+/** The point used for Part 1's worked example. */
+const EXAMPLE = 4;
 const TICKS = [-2, -1, 0, 1, 2];
 const LINES: [number, number][][] = [
   ...TICKS.map((c) => TICKS.map((t) => [c, t] as [number, number])),
@@ -43,15 +50,45 @@ const LINES: [number, number][][] = [
 
 /**
  * Presets in the engine's weight layout: W[i][j] connects input i to output j, row-major, so
- * x′ = x₁·W[0] + x₂·W[2] + b[0] and y′ = x₁·W[1] + x₂·W[3] + b[1].
+ * x′ = x₁·W[0] + x₂·W[2] + b[0] and y′ = x₁·W[1] + x₂·W[3] + b[1]. Each description says what these numbers do.
  */
-const PRESETS: Record<string, { label: string; W: number[]; b: number[] }> = {
-  identity: { label: 'Leave as is', W: [1, 0, 0, 1], b: [0, 0] },
-  stretch: { label: 'Stretch', W: [1.6, 0, 0, 0.6], b: [0, 0] },
-  rotate: { label: 'Turn', W: [0.866, 0.5, -0.5, 0.866], b: [0, 0] },
-  shear: { label: 'Shear', W: [1, 0, 0.8, 1], b: [0, 0] },
-  flip: { label: 'Mirror', W: [-1, 0, 0, 1], b: [0, 0] },
-  shift: { label: 'Shift', W: [1, 0, 0, 1], b: [0.8, -0.6] },
+export const PRESETS: Record<string, { label: string; W: number[]; b: number[]; text: string }> = {
+  identity: {
+    label: 'Leave as is',
+    W: [1, 0, 0, 1],
+    b: [0, 0],
+    text: 'x′ = x₁ and y′ = x₂: every point stays where it is.',
+  },
+  stretch: {
+    label: 'Stretch',
+    W: [1.6, 0, 0, 0.6],
+    b: [0, 0],
+    text: 'Stretching increases or decreases the distance between points. Here every horizontal distance is multiplied by 1.6 (points move farther apart) and every vertical distance by 0.6 (closer together), but straight grid lines remain straight.',
+  },
+  rotate: {
+    label: 'Turn',
+    W: [0.866, 0.5, -0.5, 0.866],
+    b: [0, 0],
+    text: 'Turning changes the orientation of the points. Here everything turns 30° anticlockwise about the origin; their relative arrangement is preserved, but their direction changes.',
+  },
+  shear: {
+    label: 'Shear',
+    W: [1, 0, 0.8, 1],
+    b: [0, 0],
+    text: 'Shearing slants the arrangement of points. Here each point moves sideways by 0.8 times its height (x′ = x₁ + 0.8 × x₂). A square grid becomes slanted, but straight and parallel lines remain straight and parallel.',
+  },
+  flip: {
+    label: 'Mirror',
+    W: [-1, 0, 0, 1],
+    b: [0, 0],
+    text: 'Mirroring flips the arrangement of points across an axis. Here x′ = −x₁, so the points flip across the vertical axis; y′ = x₂ is unchanged.',
+  },
+  shift: {
+    label: 'Shift',
+    W: [1, 0, 0, 1],
+    b: [0.8, -0.6],
+    text: 'Shifting moves all the points by a fixed amount: here 0.8 to the right and 0.6 down (the two biases). Their relative positions remain the same.',
+  },
 };
 type PresetId = keyof typeof PRESETS;
 
@@ -84,6 +121,18 @@ function transformed(params: Record<string, number[]>, layers: 1 | 2) {
 
 const ORIGINAL = { pts: POINTS, lines: LINES.map((l) => l.map(([x, y]) => ({ x, y }))) };
 
+/** The two output rows of a 2-unit layer, in the engine's layout: x′ uses W[0], W[2], b[0]; y′ uses W[1], W[3], b[1]. */
+export const rowsOf = (W: number[], b: number[]) => [
+  { out: 'x′', w: [W[0], W[2]], b: b[0] },
+  { out: 'y′', w: [W[1], W[3]], b: b[1] },
+];
+/** "x′ = (x₁ × 1.00) + (x₂ × 0.80) + 0.00", for each row. */
+export function layerEquations(W: number[], b: number[]): string[] {
+  return rowsOf(W, b).map((r) => `${r.out} = (x₁ × ${fmt(r.w[0])}) + (x₂ × ${fmt(r.w[1])}) ${plus(r.b)}`);
+}
+/** The layer squashes the plane onto a line (or a point) when its two rows are proportional. */
+export const squashes = (W: number[]): boolean => Math.abs(W[0] * W[3] - W[1] * W[2]) < 1e-9;
+
 function PresetPicker({
   legend,
   value,
@@ -92,7 +141,7 @@ function PresetPicker({
   control,
 }: {
   legend: string;
-  value: PresetId;
+  value: PresetId | null;
   onChange: (p: PresetId) => void;
   tour?: string;
   control: string;
@@ -101,7 +150,7 @@ function PresetPicker({
     <Segmented
       legend={legend}
       options={(Object.keys(PRESETS) as PresetId[]).map((k) => ({ value: k, label: PRESETS[k].label }))}
-      value={value}
+      value={value as PresetId}
       onChange={onChange}
       tour={tour}
       control={control}
@@ -109,10 +158,18 @@ function PresetPicker({
   );
 }
 
+type P1Change =
+  | { kind: 'preset'; id: PresetId }
+  | { kind: 'weight'; row: number; input: number }
+  | { kind: 'bias'; row: number }
+  | { kind: 'rows' };
+
 function Part1() {
-  const [preset, setPreset] = useState<PresetId>('shear');
+  const [preset, setPreset] = useState<PresetId | null>('shear');
   const [W, setW] = useState(PRESETS.shear.W);
   const [b, setB] = useState(PRESETS.shear.b);
+  const [change, setChange] = useState<P1Change>({ kind: 'preset', id: 'shear' });
+  const touched = useRef(new Set<number>());
   const result = useMemo(() => {
     try {
       return { t: transformed({ 'L1.W': W, 'L1.b': b }, 1), error: null };
@@ -120,25 +177,66 @@ function Part1() {
       return { t: null, error: e instanceof Error ? e.message : String(e) };
     }
   }, [W, b]);
+  const squashed = squashes(W);
+  useEffect(() => {
+    if (squashed && preset === null) signal('plane-squashed');
+  }, [squashed, preset]);
   const choose = (p: PresetId): void => {
     setPreset(p);
     setW(PRESETS[p].W);
     setB(PRESETS[p].b);
+    setChange({ kind: 'preset', id: p });
+    touched.current.clear();
     signal('transform-preset');
   };
-  const LABELS = ['x′ from x₁', 'y′ from x₁', 'x′ from x₂', 'y′ from x₂'];
+  /** Engine index of the weight from input `input` to output `row` (W input-major). */
+  const wIndex = (row: number, input: number) => input * 2 + row;
+  const setWeight = (row: number, input: number, v: number): void => {
+    const k = wIndex(row, input);
+    setW(W.map((q, i) => (i === k ? v : q)));
+    setPreset(null);
+    touched.current.add(row);
+    setChange(touched.current.size > 1 ? { kind: 'rows' } : { kind: 'weight', row, input });
+    signal('transform-custom');
+  };
+  const setBias = (row: number, v: number): void => {
+    setB(b.map((p, i) => (i === row ? v : p)));
+    setPreset(null);
+    setChange({ kind: 'bias', row });
+    signal('transform-custom');
+  };
+  const out = ['x′', 'y′'];
+  const feedback =
+    change.kind === 'preset'
+      ? PRESETS[change.id].text
+      : change.kind === 'weight'
+        ? `You changed how strongly x${'₁₂'[change.input]} influences ${out[change.row]}. Every point’s ${out[change.row]} changes by its x${'₁₂'[change.input]} times the change in that weight, so points move ${change.row === 0 ? 'sideways' : 'up or down'} by different amounts and the grid is stretched or slanted.`
+        : change.kind === 'bias'
+          ? `You changed the bias of ${out[change.row]}. Every point’s ${out[change.row]} shifts by the same amount, so the whole picture moves ${change.row === 0 ? 'sideways' : 'up or down'} without changing shape.`
+          : 'You have changed weights in both rows. Together they decide how both new coordinates are made, so the overall arrangement of the points can change: stretched, turned, slanted or flipped.';
+  const ex = result.t?.at('L1').pts[EXAMPLE];
   return (
     <section className="lv-part" aria-labelledby="lv-p1">
       <p className="lv-part-kicker">Part 1</p>
       <h3 id="lv-p1">What one linear layer does</h3>
       <p className="lv-muted">
         A layer of two neurons, with no activation, takes each point (x₁, x₂) to a new point (x′, y′). Each
-        new coordinate is a weighted sum plus a bias, exactly like the neuron in Experiment 01. This is a{' '}
-        <Term meaning="Multiply by weights and add a bias. Strictly this is an affine transformation; ‘linear’ is the everyday name.">
+        new coordinate is a weighted sum plus a bias, exactly like the neuron in Experiment 01. This is called
+        a{' '}
+        <Term meaning="Multiply by weights and add a bias. Strictly, adding a bias makes it an affine transformation; a purely linear one has no bias and always keeps the origin in place. ‘Linear’ is the everyday name.">
           linear transformation
         </Term>
         .
       </p>
+      <div className="lv-p3-eq" data-value="layer-equation">
+        <p className="lv-n1-eq">x′ = (x₁ × weight) + (x₂ × weight) + bias</p>
+        <p className="lv-n1-eq">y′ = (x₁ × weight) + (x₂ × weight) + bias</p>
+        <p className="lv-small">
+          <strong>x₁, x₂</strong>: a point’s original coordinates. <strong>x′, y′</strong>: its new
+          coordinates. <strong>Weights</strong> decide how much each original coordinate contributes to each
+          new coordinate. <strong>Biases</strong> shift the resulting coordinates.
+        </p>
+      </div>
       <PresetPicker
         legend="Choose a transformation"
         value={preset}
@@ -146,111 +244,150 @@ function Part1() {
         tour="transform-presets"
         control="preset"
       />
+      <div
+        className="lv-p2-change"
+        aria-live="polite"
+        data-value="p1-feedback"
+        style={{ marginTop: 'var(--lv-s3)' }}
+      >
+        <p>{feedback}</p>
+        {squashed && (
+          <p className="lv-small" data-value="squashed">
+            The two rows of weights are proportional, so x′ and y′ always move together: every point lands on
+            one line, and the original two-dimensional arrangement is lost.
+          </p>
+        )}
+      </div>
       {result.error && <ErrorNote title="The engine could not run this setting.">{result.error}</ErrorNote>}
       {result.t && (
         <div className="lv-grid-2" style={{ marginTop: 'var(--lv-s4)' }}>
           <div className="lv-viz">
-            <TransformPlot points={ORIGINAL.pts} lines={ORIGINAL.lines} title="Before: the original points" />
+            <TransformPlot
+              points={ORIGINAL.pts}
+              lines={ORIGINAL.lines}
+              title="Before: the original points (x₁, x₂)"
+            />
           </div>
           <div className="lv-viz">
             <div className="lv-viz-title">
               <span />
-              <EngineBadge instructions={result.t.r.length} />
+              <EngineBadge text="Live engine calculation" instructions={result.t.r.length} />
             </div>
             <TransformPlot
               {...(() => {
                 const a = result.t!.at('L1');
                 return { points: a.pts, lines: a.lines };
               })()}
-              title="After the layer"
+              title="After the layer: the same points at (x′, y′)"
               axes={['x′', 'y′']}
             />
           </div>
         </div>
       )}
+      <div className="lv-p3-eq" data-value="layer-now">
+        <p className="lv-small">
+          <strong>The layer the engine is running now:</strong>
+        </p>
+        {layerEquations(W, b).map((l) => (
+          <p key={l} className="lv-n1-eq">
+            {l}
+          </p>
+        ))}
+        {ex && (
+          <p className="lv-small">
+            For example, the point ({fmt(POINTS[EXAMPLE].x)}, {fmt(POINTS[EXAMPLE].y)}) moves to ({fmt(ex.x)},{' '}
+            {fmt(ex.y)}).
+          </p>
+        )}
+      </div>
       <p className="lv-small lv-muted">
         Notice that the grid lines are still straight, and lines that were parallel are still parallel.
       </p>
-      <Disclosure summary="Set the weights and bias yourself">
-        <div className="lv-grid-2">
-          <div>
-            {W.map((w, i) => (
+      <Disclosure summary="Set the weights and biases yourself">
+        <div className="lv-grid-2 lv-sliders-lg">
+          {rowsOf(W, b).map((r, row) => (
+            <fieldset key={row} className="lv-p3-row" data-row={r.out}>
+              <legend>Row for {r.out}</legend>
+              {r.w.map((w, input) => (
+                <ValueSlider
+                  key={input}
+                  label={`Weight: x${'₁₂'[input]} → ${r.out}`}
+                  role="weight"
+                  value={w}
+                  min={-2}
+                  max={2}
+                  step={0.1}
+                  onChange={(v) => setWeight(row, input, v)}
+                  control={`p1:w${wIndex(row, input)}`}
+                />
+              ))}
               <ValueSlider
-                key={i}
-                label={`Weight: ${LABELS[i]}`}
-                role="weight"
-                value={w}
-                min={-2}
-                max={2}
-                step={0.1}
-                onChange={(v) => {
-                  setW(W.map((q, k) => (k === i ? v : q)));
-                  signal('transform-custom');
-                }}
-                control={`p1:w${i}`}
-              />
-            ))}
-          </div>
-          <div>
-            {b.map((v, i) => (
-              <ValueSlider
-                key={i}
-                label={`Bias: shift ${i === 0 ? 'x′' : 'y′'}`}
+                label={`Bias: shift ${r.out}`}
                 role="bias"
-                value={v}
+                value={r.b}
                 min={-2}
                 max={2}
                 step={0.1}
-                onChange={(q) => {
-                  setB(b.map((p, k) => (k === i ? q : p)));
-                  signal('transform-custom');
-                }}
-                control={`p1:b${i}`}
+                onChange={(v) => setBias(row, v)}
+                control={`p1:b${row}`}
               />
-            ))}
-          </div>
+            </fieldset>
+          ))}
         </div>
       </Disclosure>
     </section>
   );
 }
 
-function Part2() {
-  const [p1, setP1] = useState<PresetId>('rotate');
-  const [p2, setP2] = useState<PresetId>('stretch');
-  const [combined, setCombined] = useState(false);
+/** Part 2's equivalent layer, read off the two-layer network's engine outputs, and the two pictures compared. */
+export function equivalentLayer(p1: PresetId, p2: PresetId) {
   const params = {
     'L1.W': PRESETS[p1].W,
     'L1.b': PRESETS[p1].b,
     'L2.W': PRESETS[p2].W,
     'L2.b': PRESETS[p2].b,
   };
+  const t = transformed(params, 2);
+  const basis = probe({
+    model: linear2(2),
+    params,
+    xs: [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+    ],
+  }).examples.map((e) => e.layers.L2.a!);
+  const [o, e1, e2] = basis;
+  const single = {
+    'L1.W': [e1[0] - o[0], e1[1] - o[1], e2[0] - o[0], e2[1] - o[1]],
+    'L1.b': [o[0], o[1]],
+  };
+  const one = transformed(single, 1);
+  const a = t.at('L2');
+  const s = one.at('L1');
+  let maxDiff = 0;
+  a.pts.forEach(
+    (p, i) => (maxDiff = Math.max(maxDiff, Math.abs(p.x - s.pts[i].x), Math.abs(p.y - s.pts[i].y))),
+  );
+  a.lines.forEach((l, k) =>
+    l.forEach(
+      (p, j) =>
+        (maxDiff = Math.max(maxDiff, Math.abs(p.x - s.lines[k][j].x), Math.abs(p.y - s.lines[k][j].y))),
+    ),
+  );
+  return { t, one, single, maxDiff };
+}
+
+/** Differences this small are the computer's rounding, not a real difference. */
+export const PRECISION = 1e-9;
+
+function Part2() {
+  const [p1, setP1] = useState<PresetId>('rotate');
+  const [p2, setP2] = useState<PresetId>('stretch');
+  const [combined, setCombined] = useState(false);
   const result = useMemo(() => {
     try {
-      const t = transformed(params, 2);
-      // The single equivalent layer, read off the two-layer network's outputs for (0,0), (1,0) and (0,1).
-      const basis = probe({
-        model: linear2(2),
-        params,
-        xs: [
-          [0, 0],
-          [1, 0],
-          [0, 1],
-        ],
-      }).examples.map((e) => e.layers.L2.a!);
-      const [o, e1, e2] = basis;
-      const single = {
-        'L1.W': [e1[0] - o[0], e1[1] - o[1], e2[0] - o[0], e2[1] - o[1]],
-        'L1.b': [o[0], o[1]],
-      };
-      const one = transformed(single, 1);
-      const a = t.at('L2');
-      const s = one.at('L1');
-      let maxDiff = 0;
-      a.pts.forEach(
-        (p, i) => (maxDiff = Math.max(maxDiff, Math.abs(p.x - s.pts[i].x), Math.abs(p.y - s.pts[i].y))),
-      );
-      return { t, one, single, maxDiff, error: null };
+      return { ...equivalentLayer(p1, p2), error: null };
     } catch (e) {
       return {
         t: null,
@@ -260,71 +397,70 @@ function Part2() {
         error: e instanceof Error ? e.message : String(e),
       };
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p1, p2]);
+  const pickLayer = (which: 1 | 2, p: PresetId): void => {
+    (which === 1 ? setP1 : setP2)(p);
+    setCombined(false);
+    signal('layer-preset-changed');
+  };
   return (
-    <section className="lv-part" aria-labelledby="lv-p2" data-tour="two-layers">
+    <section className="lv-part" aria-labelledby="lv-p2h" data-tour="two-layers">
       <p className="lv-part-kicker">Part 2</p>
-      <h3 id="lv-p2">Two linear layers in a row</h3>
+      <h3 id="lv-p2h">Two linear layers in a row</h3>
       <p className="lv-muted">
-        Layer 2 transforms whatever layer 1 produced. Does the second layer add anything new?
+        Layer 1 transforms the original points. Layer 2 then takes those transformed points and changes them
+        again. But because both layers perform only linear or affine transformations, their combined effect
+        can be reproduced by one equivalent layer.
       </p>
       <div className="lv-grid-2">
-        <PresetPicker
-          legend="Layer 1"
-          value={p1}
-          onChange={(p) => {
-            setP1(p);
-            setCombined(false);
-          }}
-          control="layer1"
-        />
-        <PresetPicker
-          legend="Layer 2"
-          value={p2}
-          onChange={(p) => {
-            setP2(p);
-            setCombined(false);
-          }}
-          control="layer2"
-        />
+        <PresetPicker legend="Layer 1" value={p1} onChange={(p) => pickLayer(1, p)} control="layer1" />
+        <PresetPicker legend="Layer 2" value={p2} onChange={(p) => pickLayer(2, p)} control="layer2" />
       </div>
       {result.error && <ErrorNote title="The engine could not run this setting.">{result.error}</ErrorNote>}
       {result.t && (
-        <div
-          className="lv-grid-2"
-          style={{ marginTop: 'var(--lv-s4)', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}
-        >
-          <div className="lv-viz">
-            <TransformPlot points={ORIGINAL.pts} lines={ORIGINAL.lines} title="Original" size={240} />
-          </div>
-          <div className="lv-viz">
+        <ol className="lv-p3-flow" style={{ marginTop: 'var(--lv-s4)' }}>
+          <li className="lv-viz">
+            <TransformPlot
+              points={ORIGINAL.pts}
+              lines={ORIGINAL.lines}
+              title="① Original points"
+              size={240}
+            />
+            <p className="lv-small lv-muted">These enter Layer 1.</p>
+          </li>
+          <li className="lv-viz">
             <TransformPlot
               points={result.t.at('L1').pts}
               lines={result.t.at('L1').lines}
-              title="After layer 1"
+              title={`② After Layer 1 (${PRESETS[p1].label})`}
+              axes={['x′', 'y′']}
               size={240}
             />
-          </div>
-          <div className="lv-viz">
+            <p className="lv-small lv-muted">Layer 2 receives these transformed points.</p>
+          </li>
+          <li className="lv-viz">
             <TransformPlot
               points={result.t.at('L2').pts}
               lines={result.t.at('L2').lines}
-              title="After layer 2"
+              title={`③ After Layer 2 (${PRESETS[p2].label})`}
+              axes={['x′', 'y′']}
               size={240}
             />
-          </div>
+            <p className="lv-small lv-muted">Layer 2 has transformed them again.</p>
+          </li>
           {combined && result.one && (
-            <div className="lv-viz">
+            <li className="lv-viz lv-p3-equiv">
               <TransformPlot
                 points={result.one.at('L1').pts}
                 lines={result.one.at('L1').lines}
-                title="One single layer instead"
+                title="④ One equivalent layer instead"
+                axes={['x′', 'y′']}
                 size={240}
               />
-            </div>
+              <p className="lv-small lv-muted">One layer, applied to the original points.</p>
+            </li>
           )}
-        </div>
+        </ol>
       )}
       <div className="lv-row" style={{ marginTop: 'var(--lv-s3)' }}>
         <button
@@ -333,6 +469,7 @@ function Part2() {
           onClick={() => {
             setCombined(true);
             signal('layers-combined');
+            if (p1 !== p2) signal('layers-combined-different');
           }}
           data-control="combine"
         >
@@ -340,28 +477,54 @@ function Part2() {
         </button>
       </div>
       {combined && result.single && (
-        <div className="lv-callout" style={{ marginTop: 'var(--lv-s3)' }} aria-live="polite">
+        <div
+          className="lv-callout"
+          style={{ marginTop: 'var(--lv-s3)' }}
+          aria-live="polite"
+          data-value="equivalent"
+        >
           <p>
-            <strong>One layer is enough.</strong> A single linear layer, with weights{' '}
-            <span className="lv-mono">[{result.single['L1.W'].map((v) => fmt(v)).join(', ')}]</span> and bias{' '}
-            <span className="lv-mono">[{result.single['L1.b'].map((v) => fmt(v)).join(', ')}]</span>, produces
-            the same picture. The engine ran both. The largest difference between them is{' '}
-            <span className="lv-mono">{fmt(result.maxDiff, 2)}</span>, which is rounding in the last digits.
+            <strong>One layer is enough.</strong> This single layer produces the same final arrangement:
           </p>
-          <p className="lv-small lv-muted">
-            How the single layer was found: the two-layer network was run on (0,0), (1,0) and (0,1). Its
-            output for (0,0) is the bias, and the change from (0,0) to each of the other two inputs gives the
-            weights.
+          {layerEquations(result.single['L1.W'], result.single['L1.b']).map((l) => (
+            <p key={l} className="lv-n1-eq">
+              {l}
+            </p>
+          ))}
+          <p data-value="match">
+            {result.maxDiff < PRECISION ? (
+              <>
+                <strong>✓ The results match.</strong> The engine ran both versions on all 8 points and every
+                grid line. Any difference left is far smaller than 0.000000001: tiny leftovers like that come
+                from rounding in the computer’s arithmetic, not from a real difference.
+              </>
+            ) : (
+              <>✕ The two versions differ by up to {fmt(result.maxDiff, 3)}.</>
+            )}
+          </p>
+          <p className="lv-small">
+            <strong>How it was found:</strong> the two-layer network was run on (0, 0), (1, 0) and (0, 1). Its
+            output for (0, 0) gives the biases, and the change from (0, 0) to (1, 0) and to (0, 1) gives the
+            weights for x₁ and x₂.
           </p>
         </div>
       )}
+      <p style={{ marginTop: 'var(--lv-s3)' }}>
+        Each layer changes the coordinates using weights and biases. When two such transformations are
+        combined, their effects can be combined into a new set of weights and biases. This means one
+        equivalent layer can produce the same result as both layers together.
+      </p>
       <MathNote
-        summary="Why: the formula"
-        tex={'f(x) = W_2(W_1x + b_1) + b_2 = (W_2W_1)\\,x + (W_2b_1 + b_2)'}
-        label="f of x equals W 2 times W 1 x plus b 1, plus b 2, which equals W 2 W 1 times x, plus W 2 b 1 plus b 2"
+        summary="See the mathematical explanation"
+        tex={'f(x) = (x\\,W_1 + b_1)\\,W_2 + b_2 = x\\,(W_1 W_2) + (b_1 W_2 + b_2)'}
+        label="f of x equals x W 1 plus b 1, times W 2, plus b 2, which equals x times W 1 W 2, plus b 1 W 2 plus b 2"
       >
         <p className="lv-small lv-muted">
-          The right-hand side has the same form as one layer: some weights times x, plus a bias.
+          Here x = (x₁, x₂) is a point written as a row of two numbers, as the engine stores it. W₁ and W₂ are
+          each a 2 × 2 table of weights (row i holds input i’s weights), and b₁, b₂ are each a row of two
+          biases. The right side has the same form as one layer: x times one 2 × 2 table of weights (W₁W₂),
+          plus one row of biases (b₁W₂ + b₂). Strictly, a layer with a bias is an affine transformation, and
+          combining two affine transformations always gives another affine one.
         </p>
       </MathNote>
     </section>
@@ -372,6 +535,7 @@ function Part3() {
   const [w, setW] = useState([1, 1]);
   const [b, setB] = useState(-0.5);
   const [best, setBest] = useState(0);
+  const [moved, setMoved] = useState(false);
   const result = useMemo(() => {
     try {
       const { rows, run } = perceptronRows({ gate: 'XOR', w, b });
@@ -388,13 +552,27 @@ function Part3() {
   }, [w, b]);
   const correct = result.rows.filter((r) => r.output === r.target).length;
   if (correct > best) setBest(correct);
+  const changed = (): void => {
+    setMoved(true);
+    signal('xor-linear-changed');
+  };
   return (
-    <section className="lv-part" aria-labelledby="lv-p3" data-tour="xor-linear">
+    <section className="lv-part" aria-labelledby="lv-p3h" data-tour="xor-linear">
       <p className="lv-part-kicker">Part 3</p>
-      <h3 id="lv-p3">XOR, with one straight line</h3>
+      <h3 id="lv-p3h">XOR, with one straight line</h3>
       <p className="lv-muted">
-        This is XOR from Experiment 02. A linear classifier draws one straight line, so its two groups must be{' '}
-        <Term meaning="Two groups that one straight line can split.">linearly separable</Term>. Try once more.
+        In Experiment 02, you saw that a single perceptron cannot correctly classify XOR. Here, you will
+        investigate whether changing the weights and bias of a linear classifier can overcome that limitation.
+      </p>
+      <p>
+        The decision boundary is the straight line that separates the two output classes. Changing the weights
+        changes its orientation, while changing the bias shifts its position.
+      </p>
+      <p>
+        <strong>
+          Try different settings and observe how the decision boundary changes. Can any single straight line
+          correctly separate all four XOR combinations?
+        </strong>
       </p>
       {result.error && <ErrorNote title="The engine could not run this setting.">{result.error}</ErrorNote>}
       {result.grid && (
@@ -404,23 +582,25 @@ function Part3() {
               grid={result.grid}
               level={0}
               points={result.rows.map((r) => ({ x: r.x, target: r.target, predicted: r.output }))}
-              title="XOR with a linear classifier"
+              title="XOR with a linear classifier: inputs in the shaded region give output 1."
+              axes={['input x₁', 'input x₂']}
+              annotate
             />
             <BoundaryLegend />
           </div>
-          <div className="lv-panel">
+          <div className="lv-panel lv-sliders-lg">
             {w.map((v, i) => (
               <ValueSlider
                 key={i}
                 label={`Weight w${'₁₂'[i]}`}
                 role="weight"
                 value={v}
-                min={-2}
-                max={2}
+                min={-5}
+                max={5}
                 step={0.1}
                 onChange={(q) => {
                   setW(w.map((p, k) => (k === i ? q : p)));
-                  signal('xor-linear-changed');
+                  changed();
                 }}
                 control={`p3:w${i}`}
               />
@@ -429,18 +609,28 @@ function Part3() {
               label="Bias b"
               role="bias"
               value={b}
-              min={-2}
-              max={2}
+              min={-5}
+              max={5}
               step={0.1}
               onChange={(q) => {
                 setB(q);
-                signal('xor-linear-changed');
+                changed();
               }}
               control="p3:b"
             />
-            <p aria-live="polite" style={{ marginTop: 'var(--lv-s3)' }}>
+            <p aria-live="polite" style={{ marginTop: 'var(--lv-s3)' }} data-value="p3-score">
               <strong className="lv-mono">{correct} of 4</strong> correct now · best{' '}
               <strong className="lv-mono">{best} of 4</strong>
+            </p>
+            {moved && (
+              <p className="lv-p2-change" aria-live="polite" data-value="p3-feedback">
+                Changing the weights and bias moves or rotates the decision boundary. However, one straight
+                line cannot correctly separate all four XOR combinations.
+              </p>
+            )}
+            <p className="lv-small lv-muted" data-value="p3-expected">
+              4 of 4 is impossible here: (0, 1) and (1, 0) need output 1 and sit on opposite corners from (0,
+              0) and (1, 1). Reaching at most 3 of 4 is the expected result, not a mistake.
             </p>
           </div>
         </div>
@@ -462,7 +652,33 @@ const xorNet = (act: Activation): ModelConfig => ({
   ],
 });
 
-/** The XOR network's outputs and decision regions, from the engine. */
+/** Products x × w for one dense layer and one input, each from an engine run with only that input (Experiment 01). */
+function productsOf(W: number[], b: number[], units: number, x: number[]): number[][] {
+  const r = probe({
+    model: { inputShape: [x.length], layers: [{ type: 'dense', units, activation: 'linear' }] },
+    params: { 'L1.W': W, 'L1.b': b },
+    xs: x.map((v, i) => x.map((_, k) => (k === i ? v : 0))),
+  });
+  // products[j][i]: input i's contribution to unit j.
+  return Array.from({ length: units }, (_, j) => r.examples.map((e) => e.layers.L1.u![j]));
+}
+
+export interface XorRow {
+  x: number[];
+  /** Each hidden neuron's weighted sum before the activation (engine). */
+  hiddenZ: number[];
+  /** After the activation: the hidden-space point (engine). */
+  hidden: number[];
+  /** hiddenProducts[j][i] = xᵢ × w (input i into hidden neuron j), engine. */
+  hiddenProducts: number[][];
+  /** The output neuron's products hiddenⱼ × wⱼ, engine. */
+  outputProducts: number[];
+  z: number;
+  output: 0 | 1;
+  target: number;
+}
+
+/** The XOR network's rows, decision regions and hidden-space boundary, from the engine. */
 export function xorNetRun(s: XorNetSetting) {
   const params = {
     'L1.W': EXP03_XOR_NET.hidden.W,
@@ -472,9 +688,19 @@ export function xorNetRun(s: XorNetSetting) {
   };
   const g = GATES.XOR;
   const r = probe({ model: xorNet(s.activation), params, xs: g.xs, ys: g.ys.map((y) => [y]) });
-  const rows = r.examples.map((e, i) => {
+  const rows: XorRow[] = r.examples.map((e, i) => {
     const z = e.layers.L2.z![0];
-    return { x: e.x, hidden: e.layers.L1.a!, z, output: stepRule(z), target: g.ys[i] };
+    const hidden = e.layers.L1.a!;
+    return {
+      x: e.x,
+      hiddenZ: e.layers.L1.z!,
+      hidden,
+      hiddenProducts: productsOf(EXP03_XOR_NET.hidden.W, s.hiddenBias, 2, e.x),
+      outputProducts: productsOf(EXP03_XOR_NET.output.W, EXP03_XOR_NET.output.b, 1, hidden)[0],
+      z,
+      output: stepRule(z),
+      target: g.ys[i],
+    };
   });
   const grid = probeGrid(xorNet(s.activation), params, [-0.5, 1.5, -0.5, 1.5], 48);
   const hiddenGrid = probeGrid(
@@ -486,23 +712,95 @@ export function xorNetRun(s: XorNetSetting) {
   return { r, rows, grid, hiddenGrid };
 }
 
+/** The output neuron's rule, from the weights the engine is given: z = (hidden 1 × 1) + (hidden 2 × −2) + (−0.5). */
+export const OUTPUT_RULE = `z = (hidden 1 × ${fmt(EXP03_XOR_NET.output.W[0], 0)}) + (hidden 2 × ${fmt(EXP03_XOR_NET.output.W[1], 0)}) + (${fmt(EXP03_XOR_NET.output.b[0], 1)})`;
+
 export function xorQuestions(s: XorNetSetting): LiveQuestion[] {
   const { rows } = xorNetRun(s);
   const n = rows.filter((r) => r.output === r.target).length;
   const opts = [...new Set([2, 3, 4, n])].sort();
+  const act = s.activation === 'relu' ? 'ReLU' : 'none (linear)';
+  const each = rows
+    .map(
+      (r) =>
+        `(${r.x.join(', ')}): z = ${fmt(r.z)} → ${r.output} (target ${r.target}${r.output === r.target ? ', right' : ', wrong'})`,
+    )
+    .join('; ');
+  const why =
+    s.activation === 'relu'
+      ? n === 4
+        ? 'With ReLU the hidden layer rearranges the points so that the output neuron’s straight line can split them.'
+        : 'ReLU can make XOR separable, but with these hidden biases the hidden points are not arranged so that the output neuron’s line splits them.'
+      : 'Without a nonlinear step the whole network acts as one linear classifier, so at most 3 of 4 can be right.';
   return [
     {
       id: 'l-live',
       live: true,
       kind: 'predict',
-      prompt: `With the hidden activation set to ${s.activation === 'relu' ? 'ReLU' : 'none (linear)'} and the hidden biases on screen, how many of the four XOR examples does the network get right?`,
+      prompt: `Prediction for your current settings: with the hidden activation set to ${act} and hidden biases ${s.hiddenBias.map((v) => fmt(v)).join(' and ')}, how many of the four XOR examples does the network classify correctly?`,
       options: opts.map((k) => ({
         text: String(k),
         correct: k === n,
-        feedback: `The engine’s run gets ${n} of 4 right with these settings. ${s.activation === 'relu' ? 'With ReLU the hidden layer can fold the inputs, so the output layer’s straight line can split them.' : 'Without a nonlinear step the whole network is one linear classifier, so at most 3 of 4 can be right.'}`,
+        feedback: `${k === n ? 'Right.' : `Not this one: it is ${n}.`} The engine’s run with these settings: ${each}. ${why}`,
       })),
     },
   ];
+}
+
+const ACT_TEXT = {
+  linear: {
+    what: 'The hidden neurons pass their calculated values forward without applying a nonlinear change. The network still behaves like a combination of linear or affine transformations.',
+    compare:
+      'Both layers perform linear or affine transformations. Their combined effect is still equivalent to one transformation, so the XOR points cannot be separated by a single straight line.',
+  },
+  relu: {
+    what: 'ReLU changes every negative value to zero and leaves positive values unchanged. This changes the arrangement of the points, allowing the output neuron to separate groups that could not be separated before.',
+    compare:
+      'The hidden layer now applies a nonlinear change. This alters the arrangement of the points, allowing the output neuron to separate the two classes.',
+  },
+};
+
+function XorCalculation({ row, s }: { row: XorRow; s: XorNetSetting }) {
+  const hw = EXP03_XOR_NET.hidden.W;
+  const ow = EXP03_XOR_NET.output.W;
+  const relu = s.activation === 'relu';
+  return (
+    <div className="lv-n1-calc" data-calc={row.x.join(',')}>
+      <p>
+        <strong>Input:</strong> x₁ = {row.x[0]}, x₂ = {row.x[1]}
+      </p>
+      <h4>1–2 · Each hidden neuron’s weighted sum</h4>
+      {[0, 1].map((j) => (
+        <div key={j}>
+          <p className="lv-n1-eq">
+            hidden {j + 1}: z = (x₁ × {fmt(hw[j], 0)}) + (x₂ × {fmt(hw[2 + j], 0)}) {plus(s.hiddenBias[j])} ={' '}
+            {fmt(row.hiddenProducts[j][0])} + {fmt(row.hiddenProducts[j][1])} {plus(s.hiddenBias[j])} ={' '}
+            {fmt(row.hiddenZ[j])}
+          </p>
+        </div>
+      ))}
+      <h4>3 · The activation ({relu ? 'ReLU' : 'none'})</h4>
+      {[0, 1].map((j) => (
+        <p key={j} className="lv-n1-eq">
+          hidden {j + 1} = {relu ? `ReLU(${fmt(row.hiddenZ[j])})` : fmt(row.hiddenZ[j])} ={' '}
+          {fmt(row.hidden[j])}
+          {relu && (row.hiddenZ[j] < 0 ? '   (negative → 0)' : '   (not negative → unchanged)')}
+        </p>
+      ))}
+      <h4>4 · The output neuron combines the hidden values</h4>
+      <p className="lv-n1-eq">
+        z = ({fmt(row.hidden[0])} × {fmt(ow[0], 0)}) + ({fmt(row.hidden[1])} × {fmt(ow[1], 0)}) + (
+        {fmt(EXP03_XOR_NET.output.b[0], 1)}) = {fmt(row.outputProducts[0])} + ({fmt(row.outputProducts[1])}) +
+        ({fmt(EXP03_XOR_NET.output.b[0], 1)}) = {fmt(row.z)}
+      </p>
+      <h4>5 · The decision</h4>
+      <p>
+        z = {fmt(row.z)} is{' '}
+        {row.z >= 0 ? 'at least 0, so the network outputs 1' : 'below 0, so the network outputs 0'}. XOR
+        expects {row.target}: {row.output === row.target ? '✓ correct' : '✕ wrong'}.
+      </p>
+    </div>
+  );
 }
 
 function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void }) {
@@ -512,25 +810,41 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
     } catch (e) {
       return {
         r: null,
-        rows: [],
+        rows: [] as XorRow[],
         grid: null,
         hiddenGrid: null,
         error: e instanceof Error ? e.message : String(e),
       };
     }
   }, [s]);
+  const [hover, setHover] = useState<number | null>(null);
+  const [picked, setPicked] = useState(1);
+  const focus = hover ?? picked;
   const correct = result.rows.filter((r) => r.output === r.target).length;
+  const inspect = (i: number | null): void => {
+    setHover(i);
+    if (i !== null && s.activation === 'relu') signal('hidden-inspected');
+  };
+  const pick = (i: number): void => {
+    setPicked(i);
+    if (s.activation === 'relu') signal('hidden-inspected');
+  };
+  const label = (x: number[]) => `(${x.join(', ')})`;
+  const row = result.rows[focus];
   return (
-    <section className="lv-part" aria-labelledby="lv-p4">
+    <section className="lv-part" aria-labelledby="lv-p4h">
       <p className="lv-part-kicker">Part 4</p>
-      <h3 id="lv-p4">Add a nonlinear step</h3>
+      <h3 id="lv-p4h">Add a nonlinear step</h3>
       <p className="lv-muted">
-        A network with a hidden layer of two neurons and one output neuron. Its weights are fixed. Only the
-        hidden layer’s activation changes: none (linear), or the{' '}
-        <Term meaning="A nonlinear activation: it keeps positive values and sets negative values to 0.">
-          nonlinear activation
-        </Term>{' '}
-        ReLU.
+        Now we introduce a nonlinear activation between the hidden layer and the output neuron. The hidden
+        layer transforms the four XOR input combinations into a new representation. You can switch between no
+        activation and ReLU to see how this changes the arrangement of the points and whether the output
+        neuron can separate them.
+      </p>
+      <p>
+        The hidden layer receives the original inputs and creates two new values. These values form a new
+        representation of the original point. The output neuron uses these new values to make its final
+        decision.
       </p>
       <Segmented
         legend="Hidden-layer activation"
@@ -546,67 +860,168 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
         tour="nonlinear-toggle"
         control="nonlinear"
       />
+      <div
+        className="lv-p2-change"
+        aria-live="polite"
+        data-value="activation-explanation"
+        style={{ marginTop: 'var(--lv-s3)' }}
+      >
+        <p>{ACT_TEXT[s.activation].what}</p>
+        {s.activation === 'relu' && (
+          <div className="lv-p2-rule" style={{ marginTop: 'var(--lv-s2)' }}>
+            <p className="lv-n1-eq">Negative value → 0</p>
+            <p className="lv-n1-eq">Positive value → unchanged</p>
+          </div>
+        )}
+        <p className="lv-small" style={{ marginTop: 'var(--lv-s2)' }} data-value="activation-compare">
+          {ACT_TEXT[s.activation].compare}
+        </p>
+      </div>
       {result.error && <ErrorNote title="The engine could not run this setting.">{result.error}</ErrorNote>}
       {result.grid && result.hiddenGrid && (
         <>
           <div className="lv-grid-2" style={{ marginTop: 'var(--lv-s4)' }}>
             <div className="lv-viz">
               <div className="lv-viz-title">
-                <h4 style={{ margin: 0 }}>The network’s decision</h4>
-                {result.r && <EngineBadge instructions={result.r.length} />}
+                <h4 style={{ margin: 0 }}>Original inputs: the network’s decision</h4>
+                {result.r && <EngineBadge text="Live engine calculation" instructions={result.r.length} />}
               </div>
               <DecisionBoundary
                 grid={result.grid}
                 level={0}
-                points={result.rows.map((r) => ({ x: r.x, target: r.target, predicted: r.output }))}
+                points={result.rows.map((r) => ({
+                  x: r.x,
+                  target: r.target,
+                  predicted: r.output,
+                  label: label(r.x),
+                }))}
                 title={
                   s.activation === 'relu'
-                    ? 'With ReLU: the boundary bends, and all four can be right.'
-                    : 'Linear only: one straight boundary.'
+                    ? 'With ReLU: the decision boundary in the original inputs is no longer one straight line.'
+                    : 'No activation: the decision is one straight boundary.'
                 }
+                axes={['input x₁', 'input x₂']}
+                annotate
+                selected={focus}
+                onPick={pick}
+                onHover={inspect}
               />
-              <p className="lv-bigvalue" aria-live="polite" style={{ fontSize: '1.2rem' }}>
+              <p
+                className="lv-bigvalue"
+                aria-live="polite"
+                style={{ fontSize: '1.2rem' }}
+                data-value="p4-score"
+              >
                 {correct} of 4 correct
               </p>
             </div>
             <div className="lv-viz">
-              <h4>Inside: where the hidden layer puts the four points</h4>
+              <h4>Inside: where the hidden layer puts the same four points</h4>
               <DecisionBoundary
                 grid={result.hiddenGrid}
                 level={0}
-                points={result.rows.map((r) => ({ x: r.hidden, target: r.target, predicted: r.output }))}
-                title="The output neuron draws one straight line in this hidden space."
+                points={result.rows.map((r) => ({
+                  x: r.hidden,
+                  target: r.target,
+                  predicted: r.output,
+                  label: label(r.x),
+                }))}
+                title="Hidden space: the output neuron’s straight line (z = 0) and the four examples."
                 axes={['hidden 1', 'hidden 2']}
                 size={320}
+                annotate
+                selected={focus}
+                onPick={pick}
+                onHover={inspect}
               />
-              <p className="lv-small lv-muted">
+              <p className="lv-small" data-value="hidden-explanation">
+                These are the same four XOR examples, but shown using the values produced by the hidden layer.
+                The activation function changes where these points are placed. The output neuron then attempts
+                to separate the two groups using a straight decision boundary.{' '}
                 {s.activation === 'relu'
-                  ? `ReLU folds the plane: (0,1) and (1,0) land on the same spot. ${correct === 4 ? 'Now the output neuron’s straight line separates the classes.' : 'With these biases the output neuron’s line does not separate them yet. Try the default biases (0 and −1).'}`
-                  : 'Without the fold, the hidden layer only moves the points along one straight line, with the two 1s between the two 0s, so no straight line can split them.'}
+                  ? `With ReLU, (0, 1) and (1, 0) land on the same spot, and (1, 1) moves away from the line of the others. ${correct === 4 ? 'Now the output neuron’s straight line separates the classes.' : 'With these biases the output neuron’s line does not separate them yet. Try the default biases (0 and −1).'}`
+                  : 'Without an activation, the hidden layer only moves the points along one straight line, with the two 1s between the two 0s, so no straight line can split them.'}
               </p>
             </div>
           </div>
           <BoundaryLegend />
+          {row && (
+            <section
+              className="lv-panel lv-p3-output"
+              aria-label="The output neuron"
+              data-value="output-neuron"
+            >
+              <h4>The output neuron, for input {label(row.x)}</h4>
+              <p className="lv-small lv-muted">
+                Choose or point at a point in either graph to follow another input.
+              </p>
+              <p className="lv-n1-eq">{OUTPUT_RULE}</p>
+              <dl className="lv-kv">
+                <dt>Its inputs (from the hidden layer)</dt>
+                <dd className="lv-mono" data-value="output-inputs">
+                  hidden 1 = {fmt(row.hidden[0])}, hidden 2 = {fmt(row.hidden[1])}
+                </dd>
+                <dt>Its weights and bias</dt>
+                <dd className="lv-mono">
+                  {fmt(EXP03_XOR_NET.output.W[0], 0)} and {fmt(EXP03_XOR_NET.output.W[1], 0)}; bias{' '}
+                  {fmt(EXP03_XOR_NET.output.b[0], 1)}
+                </dd>
+                <dt>Weighted sum z</dt>
+                <dd className="lv-mono" data-value="output-z">
+                  {fmt(row.z)}
+                </dd>
+                <dt>Output (1 when z ≥ 0)</dt>
+                <dd className="lv-mono" data-value="output-a">
+                  {row.output} · XOR expects {row.target} {row.output === row.target ? '✓' : '✕'}
+                </dd>
+              </dl>
+            </section>
+          )}
+          {row && (
+            <Disclosure
+              summary="Show the calculation"
+              onOpen={() => s.activation === 'relu' && signal('hidden-inspected')}
+            >
+              <XorCalculation row={row} s={s} />
+            </Disclosure>
+          )}
           <Disclosure summary="Change the hidden biases">
-            <p className="lv-small lv-muted">
-              The hidden weights are all 1. The output neuron computes hidden 1 − 2 × hidden 2 − 0.5.
+            <p className="lv-small">
+              Changing a hidden neuron’s bias changes the values it produces for the same inputs. This changes
+              the arrangement of points in hidden space and can affect whether the output neuron classifies
+              them correctly.
             </p>
-            {s.hiddenBias.map((v, i) => (
-              <ValueSlider
-                key={i}
-                label={`Hidden bias ${i + 1}`}
-                role="bias"
-                value={v}
-                min={-2}
-                max={2}
-                step={0.1}
-                onChange={(q) => {
-                  setS({ ...s, hiddenBias: s.hiddenBias.map((p, k) => (k === i ? q : p)) });
-                  signal('hidden-changed');
-                }}
-                control={`p4:b${i}`}
-              />
-            ))}
+            <p className="lv-small lv-muted">
+              The hidden weights are all 1, so each hidden neuron computes (x₁ × 1) + (x₂ × 1) + its bias.
+            </p>
+            <div className="lv-sliders-lg">
+              {s.hiddenBias.map((v, i) => (
+                <ValueSlider
+                  key={i}
+                  label={`Hidden bias ${i + 1}`}
+                  role="bias"
+                  value={v}
+                  min={-2}
+                  max={2}
+                  step={0.1}
+                  onChange={(q) => {
+                    const next = { ...s, hiddenBias: s.hiddenBias.map((p, k) => (k === i ? q : p)) };
+                    setS(next);
+                    signal('hidden-changed');
+                    if (s.activation === 'relu') {
+                      signal('hidden-changed-relu');
+                      try {
+                        const after = xorNetRun(next).rows.filter((r) => r.output === r.target).length;
+                        if (after !== correct) signal('xor-solution-broken');
+                      } catch {
+                        // An invalid setting is reported by the main render.
+                      }
+                    }
+                  }}
+                  control={`p4:b${i}`}
+                />
+              ))}
+            </div>
           </Disclosure>
         </>
       )}
@@ -627,8 +1042,99 @@ export function Experiment03() {
     hiddenBias: [...EXP03_XOR_NET.hidden.b],
   });
   const live = useMemo(() => xorQuestions(xor), [xor]);
+  const explain = (id: string) => {
+    switch (id) {
+      case 'flatten':
+        return (
+          <p>
+            Each row of weights makes one new coordinate. When the two rows are equal (or one is a multiple of
+            the other), x′ and y′ are always tied together, so every point ends up on one line. Two different
+            points can then land on the same spot: the layer has thrown away information.
+          </p>
+        );
+      case 'compose': {
+        const r = equivalentLayer('rotate', 'stretch');
+        return (
+          <>
+            <p>
+              Each layer is weights times the coordinates plus biases. Putting one such rule inside another
+              still gives weights times the coordinates plus biases. For example, Turn then Stretch equals one
+              layer:
+            </p>
+            {layerEquations(r.single['L1.W'], r.single['L1.b']).map((l) => (
+              <p key={l} className="lv-n1-eq">
+                {l}
+              </p>
+            ))}
+          </>
+        );
+      }
+      case 'hidden': {
+        const { rows } = xorNetRun(xor);
+        return (
+          <>
+            <p>
+              Where the hidden layer puts each example right now (
+              {xor.activation === 'relu' ? 'ReLU' : 'no activation'}):
+            </p>
+            <ul className="lv-p2-summary">
+              {rows.map((r) => (
+                <li key={r.x.join(',')}>
+                  ({r.x.join(', ')}) → hidden ({r.hidden.map((v) => fmt(v)).join(', ')})
+                </li>
+              ))}
+            </ul>
+            <p>
+              ReLU turned every negative hidden value into 0, which moved (0, 0) and changed the shape of the
+              arrangement.
+            </p>
+          </>
+        );
+      }
+      case 'break': {
+        const { rows } = xorNetRun(xor);
+        const n = rows.filter((r) => r.output === r.target).length;
+        return (
+          <>
+            <p>
+              With hidden biases {xor.hiddenBias.map((v) => fmt(v)).join(' and ')}, the network gets {n} of 4
+              right:
+            </p>
+            <ul className="lv-p2-summary">
+              {rows.map((r) => (
+                <li key={r.x.join(',')}>
+                  ({r.x.join(', ')}) → hidden ({r.hidden.map((v) => fmt(v)).join(', ')}) → z = {fmt(r.z)} →{' '}
+                  {r.output} {r.output === r.target ? '✓' : '✕'}
+                </li>
+              ))}
+            </ul>
+            <p>
+              A bias moves a hidden neuron’s values, so the hidden points move, and some may cross the output
+              neuron’s line.
+            </p>
+          </>
+        );
+      }
+      default:
+        return null;
+    }
+  };
   return (
-    <ExperimentLayout exp={EXP} liveQuestions={live}>
+    <ExperimentLayout
+      exp={EXP}
+      intro={
+        <div className="lv-n1-intro">
+          <p className="lv-lede">
+            A neural network layer can change the position and shape of the data it receives. But simply
+            stacking more layers that perform these same kinds of transformations does not necessarily make a
+            network more powerful. In this experiment, you’ll see why, and discover how adding a nonlinear
+            activation allows a network to solve a problem that a single straight-line boundary cannot.
+          </p>
+        </div>
+      }
+      liveQuestions={live}
+      explain={explain}
+    >
       <Part1 />
       <Part2 />
       <Part3 />

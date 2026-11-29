@@ -625,15 +625,17 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
       'A layer of neurons moves, stretches and turns its inputs. Here you watch what one layer, then two, does to a set of points. Then you add one small nonlinear step and solve XOR.',
     minutes: '10–15 min',
     concept: 'Nonlinearity',
+    objectivesHeading: 'What you will learn',
     objectives: [
-      'Describe what a linear (affine) transformation does to points: it stretches, turns, shears and shifts, and keeps lines straight.',
-      'Show that two linear layers in a row act like a single linear layer.',
-      'Explain why a nonlinear activation between layers is what lets a network separate XOR.',
+      'How a layer changes the position and arrangement of points.',
+      'Why combining two linear or affine layers produces the same result as one equivalent layer.',
+      'How a nonlinear activation changes the arrangement of points and allows a network to separate XOR.',
     ],
+    outcomesHeading: 'By the end, you should understand',
     outcomes: [
-      'why more layers alone add no power',
-      'what a nonlinear activation changes',
-      'how XOR becomes separable',
+      'Why adding more linear layers alone does not make a network more powerful.',
+      'What a nonlinear activation does to the values inside a network.',
+      'How a network with a nonlinear hidden layer can solve XOR.',
     ],
     primer: {
       intro: 'Three ideas. You will see each one happen to real points.',
@@ -641,17 +643,19 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
         {
           term: 'Linear transformation',
           meaning:
-            'Multiply by weights and add a bias (strictly, an affine transformation). Straight lines stay straight and parallel lines stay parallel.',
+            'A transformation that changes the position, orientation, or scale of points using operations such as stretching, rotating, and shifting. Straight lines remain straight, and parallel lines remain parallel.',
           role: 'weight',
         },
         {
           term: 'Nonlinear transformation',
-          meaning: 'Anything that can bend or fold, such as ReLU, which sets every negative value to 0.',
+          meaning:
+            'A transformation that can change the arrangement of points in ways that a linear transformation cannot. ReLU is one example: it changes negative values to zero while leaving positive values unchanged.',
           role: 'bias',
         },
         {
           term: 'Linearly separable',
-          meaning: 'Two groups that one straight line can split.',
+          meaning:
+            'Two groups of points are linearly separable when a single straight line can divide them without placing points from one group on the wrong side.',
           role: 'input',
         },
       ],
@@ -660,14 +664,14 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
       {
         target: 'transform-presets',
         title: 'One linear layer',
-        text: 'Each preset sets the layer’s weights and bias. The engine moves every point and every grid line.',
+        text: 'Each preset sets the layer’s weights and biases. The engine moves every point and every grid line.',
         doThis: 'Pick a preset.',
         waitFor: 'transform-preset',
       },
       {
         target: 'two-layers',
         title: 'Two layers in a row',
-        text: 'The middle picture is after layer 1, the right one after layer 2. The grid lines are still straight and evenly spaced.',
+        text: 'The middle picture is after layer 1, the next one after layer 2. The grid lines are still straight and evenly spaced.',
         doThis: 'Press “Find the single layer that does the same”.',
         waitFor: 'layers-combined',
       },
@@ -691,29 +695,59 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
         id: 'flatten',
         title: 'Squash the plane',
         prompt: 'In Part 1, open the weight controls and make both rows of weights equal.',
-        notice: 'Every point lands on one line. Information is lost, but lines stay straight.',
-        doneOn: 'transform-custom',
+        notice:
+          'The points collapse onto a line, losing information about their original two-dimensional arrangement.',
+        startedOn: 'transform-custom',
+        doneOn: 'plane-squashed',
+        hints: [
+          'Look at the two rows of weights in the controls.',
+          'Each row determines how the original inputs contribute to a new coordinate.',
+          'Try making the corresponding weights in both rows equal and observe what happens to the point arrangement.',
+        ],
+        reflection: 'Why did the points collapse onto a line?',
       },
       {
         id: 'compose',
         title: 'Compose two layers',
-        prompt: 'In Part 2 choose two different presets, then combine them.',
-        notice: 'One layer reproduces the same result.',
-        doneOn: 'layers-combined',
+        prompt: 'In Part 2, choose two different transformations and combine them.',
+        notice: 'Two linear or affine layers can be represented by one equivalent layer.',
+        startedOn: 'layer-preset-changed',
+        doneOn: 'layers-combined-different',
+        hints: [
+          'Observe the output of Layer 1 before changing Layer 2.',
+          'Layer 2 receives the already transformed points.',
+          'Try finding one transformation that produces the same final result as both layers combined.',
+        ],
+        reflection: 'Why could one layer reproduce the combined result?',
       },
       {
         id: 'hidden',
         title: 'Look inside',
-        prompt: 'With ReLU on, look at where the four XOR points sit after the hidden layer.',
-        notice: 'Two of them land on the same spot. Now one straight line can split the classes.',
-        doneOn: 'nonlinear:on',
+        prompt:
+          'In Part 4, enable ReLU and observe where the four XOR points move. Point at a point in either graph to find it in the other.',
+        notice: 'The nonlinear activation changes the representation of the points.',
+        startedOn: 'nonlinear:on',
+        doneOn: 'hidden-inspected',
+        hints: [
+          'Compare the hidden-space graph before and after enabling ReLU.',
+          'ReLU treats negative and positive values differently.',
+          'Look for points that move to zero and observe how the overall arrangement changes.',
+        ],
+        reflection: 'What changed when ReLU was enabled?',
       },
       {
         id: 'break',
         title: 'Break the solution',
-        prompt: 'With ReLU on, change a hidden bias.',
-        notice: 'How far can you move it before a point is misclassified?',
-        doneOn: 'hidden-changed',
+        prompt: 'With ReLU enabled, change a hidden bias.',
+        notice: 'The hidden representation and final classification depend on the hidden neurons’ biases.',
+        startedOn: 'hidden-changed-relu',
+        doneOn: 'xor-solution-broken',
+        hints: [
+          'Observe the positions of the hidden-space points before changing the bias.',
+          'A bias changes the value produced by a hidden neuron.',
+          'Observe how changing it moves the hidden-space points and affects the output neuron’s classification.',
+        ],
+        reflection: 'How did changing the hidden bias affect the final classification?',
       },
     ],
     questions: [
@@ -726,16 +760,17 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
             text: 'exactly what one linear layer can do, and nothing more',
             correct: true,
             feedback:
-              'Right. A linear layer followed by a linear layer is again a linear layer. Part 2 finds that single layer for you.',
+              'Right. Combining two layers of weights and biases gives just another set of weights and biases. In Part 2, one equivalent layer produced the same picture as both layers together.',
           },
           {
             text: 'twice as much as one layer',
             feedback:
-              'No. The combination is itself one linear transformation, so it can only stretch, turn, shear and shift.',
+              'Not quite. The two layers combine into one set of weights and biases, so together they can only stretch, turn, shear and shift, like one layer. Part 2 found that single equivalent layer.',
           },
           {
             text: 'anything, if the layers are wide enough',
-            feedback: 'Width does not help either. Without a nonlinear step, the whole stack stays linear.',
+            feedback:
+              'Not quite. Width does not help either: without a nonlinear step between them, the layers still combine into one linear (affine) layer, as Part 2 showed.',
           },
         ],
       },
@@ -747,15 +782,18 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
           {
             text: 'They stay straight, and parallel lines stay parallel',
             correct: true,
-            feedback: 'Right, for every choice of weights and bias. That is what “linear” means here.',
+            feedback:
+              'Right, for every choice of weights and biases. In Part 1 every preset moved, stretched or slanted the grid, but never bent it.',
           },
           {
             text: 'They can bend into curves',
-            feedback: 'Not with a linear layer. Bending needs a nonlinear step such as ReLU.',
+            feedback:
+              'Not quite. A layer of weights and biases only stretches, turns, shears and shifts, so straight lines stay straight, as every preset in Part 1 showed. Bending needs a nonlinear step such as ReLU.',
           },
           {
             text: 'They always stay exactly the same',
-            feedback: 'No. They can be stretched, turned, sheared and shifted. They just stay straight.',
+            feedback:
+              'Not quite. The grid does change: it can be stretched, turned, sheared and shifted, as in Part 1. What stays the same is that lines remain straight and parallel lines remain parallel.',
           },
         ],
       },
@@ -768,16 +806,17 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
             text: 'Adding a nonlinear activation between the layers',
             correct: true,
             feedback:
-              'Right. The nonlinear step lets the hidden layer fold the inputs, so the output layer’s one straight line can split them.',
+              'Right. In Part 4, ReLU changed where the hidden layer put the four points, so the output neuron’s one straight line could split them.',
           },
           {
             text: 'Adding more linear layers',
             feedback:
-              'No. However many linear layers you stack, they act as one, and one straight line cannot split XOR.',
+              'Not quite. However many linear layers you stack, they act as one (Part 2), and one straight line cannot split XOR (Part 3). A nonlinear activation between the layers is what helps.',
           },
           {
             text: 'Using larger weights',
-            feedback: 'No. Larger weights in a linear network still give a straight boundary.',
+            feedback:
+              'Not quite. Larger weights in a linear network still give one straight boundary, which cannot split XOR (Part 3). A nonlinear activation between the layers is what helps.',
           },
         ],
       },

@@ -2438,5 +2438,150 @@
     "key": "learn: experiment 01|panel|Result",
     "adr": "ADR-105",
     "why": "the separate result card was replaced by the stage cards under the diagram (before/after activation)"
+  },
+  {
+    "key": "learn: experiment 02|control|check:p-rule:0 (radio): When its weighted sum plus bias, z, is at least #",
+    "adr": "ADR-106",
+    "why": "the option was reworded: \"When its weighted sum z is at least 0\""
+  },
+  {
+    "key": "learn: experiment 02|disclosure|See the engine’s record of these rows",
+    "adr": "ADR-106",
+    "why": "renamed \"View execution details\""
+  },
+  {
+    "key": "learn: experiment 02|information|caption: Truth table and the perceptron’s answers",
+    "adr": "ADR-106",
+    "why": "the caption now adds \"Choose a row to see its calculation\""
+  },
+  {
+    "key": "learn: experiment 02|information|figcaption: AND: inputs in the shaded region give output #.",
+    "adr": "ADR-106",
+    "why": "the caption now adds \"Choose a point to see its calculation\""
+  },
+  {
+    "key": "learn: experiment 02|information|h2: Afterwards you will understand",
+    "adr": "ADR-106",
+    "why": "the heading became \"By the end, you should understand\""
+  },
+  {
+    "key": "learn: experiment 02|information|h2: In this experiment you will",
+    "adr": "ADR-106",
+    "why": "the heading became \"What you will learn\""
+  },
+  {
+    "key": "learn: experiment 02|information|legend: Predict the output · uses your current settingsWith the weights and bias on screen (w₁ = #, w₂ = #, b = #), what does th",
+    "adr": "ADR-106",
+    "why": "the live prediction was reworded (stated rule, settings and input)"
+  },
+  {
+    "key": "learn: experiment 03|control|p1:w0 (range): Weight: x′ from x₁",
+    "adr": "ADR-107",
+    "why": "the same control (same data-control), relabelled by row: \"Weight: x₁ → x′\" etc."
+  },
+  {
+    "key": "learn: experiment 03|control|p1:w0:exact (input): Weight: x′ from x₁, exact value",
+    "adr": "ADR-107",
+    "why": "the same control (same data-control), relabelled by row: \"Weight: x₁ → x′\" etc."
+  },
+  {
+    "key": "learn: experiment 03|control|p1:w1 (range): Weight: y′ from x₁",
+    "adr": "ADR-107",
+    "why": "the same control (same data-control), relabelled by row: \"Weight: x₁ → x′\" etc."
+  },
+  {
+    "key": "learn: experiment 03|control|p1:w1:exact (input): Weight: y′ from x₁, exact value",
+    "adr": "ADR-107",
+    "why": "the same control (same data-control), relabelled by row: \"Weight: x₁ → x′\" etc."
+  },
+  {
+    "key": "learn: experiment 03|control|p1:w2 (range): Weight: x′ from x₂",
+    "adr": "ADR-107",
+    "why": "the same control (same data-control), relabelled by row: \"Weight: x₁ → x′\" etc."
+  },
+  {
+    "key": "learn: experiment 03|control|p1:w2:exact (input): Weight: x′ from x₂, exact value",
+    "adr": "ADR-107",
+    "why": "the same control (same data-control), relabelled by row: \"Weight: x₁ → x′\" etc."
+  },
+  {
+    "key": "learn: experiment 03|control|p1:w3 (range): Weight: y′ from x₂",
+    "adr": "ADR-107",
+    "why": "the same control (same data-control), relabelled by row: \"Weight: x₁ → x′\" etc."
+  },
+  {
+    "key": "learn: experiment 03|control|p1:w3:exact (input): Weight: y′ from x₂, exact value",
+    "adr": "ADR-107",
+    "why": "the same control (same data-control), relabelled by row: \"Weight: x₁ → x′\" etc."
+  },
+  {
+    "key": "learn: experiment 03|disclosure|Set the weights and bias yourself",
+    "adr": "ADR-107",
+    "why": "renamed \"Set the weights and biases yourself\""
+  },
+  {
+    "key": "learn: experiment 03|disclosure|Why: the formula",
+    "adr": "ADR-107",
+    "why": "renamed \"See the mathematical explanation\" (formula corrected to the engine’s row-vector layout)"
+  },
+  {
+    "key": "learn: experiment 03|information|figcaption: After layer #",
+    "adr": "ADR-107",
+    "why": "plot titles reworded to name the stages (before/after, original/hidden space)"
+  },
+  {
+    "key": "learn: experiment 03|information|figcaption: After the layer",
+    "adr": "ADR-107",
+    "why": "plot titles reworded to name the stages (before/after, original/hidden space)"
+  },
+  {
+    "key": "learn: experiment 03|information|figcaption: Before: the original points",
+    "adr": "ADR-107",
+    "why": "plot titles reworded to name the stages (before/after, original/hidden space)"
+  },
+  {
+    "key": "learn: experiment 03|information|figcaption: Linear only: one straight boundary.",
+    "adr": "ADR-107",
+    "why": "plot titles reworded to name the stages (before/after, original/hidden space)"
+  },
+  {
+    "key": "learn: experiment 03|information|figcaption: Original",
+    "adr": "ADR-107",
+    "why": "plot titles reworded to name the stages (before/after, original/hidden space)"
+  },
+  {
+    "key": "learn: experiment 03|information|figcaption: The output neuron draws one straight line in this hidden space.",
+    "adr": "ADR-107",
+    "why": "plot titles reworded to name the stages (before/after, original/hidden space)"
+  },
+  {
+    "key": "learn: experiment 03|information|figcaption: XOR with a linear classifier",
+    "adr": "ADR-107",
+    "why": "plot titles reworded to name the stages (before/after, original/hidden space)"
+  },
+  {
+    "key": "learn: experiment 03|information|h2: Afterwards you will understand",
+    "adr": "ADR-107",
+    "why": "the heading became \"By the end, you should understand\""
+  },
+  {
+    "key": "learn: experiment 03|information|h2: In this experiment you will",
+    "adr": "ADR-107",
+    "why": "the heading became \"What you will learn\""
+  },
+  {
+    "key": "learn: experiment 03|information|h4: Inside: where the hidden layer puts the four points",
+    "adr": "ADR-107",
+    "why": "plot titles reworded to name the stages (before/after, original/hidden space)"
+  },
+  {
+    "key": "learn: experiment 03|information|h4: The network’s decision",
+    "adr": "ADR-107",
+    "why": "plot titles reworded to name the stages (before/after, original/hidden space)"
+  },
+  {
+    "key": "learn: experiment 03|information|legend: Predict the output · uses your current settingsWith the hidden activation set to none (linear) and the hidden biases on ",
+    "adr": "ADR-107",
+    "why": "the live prediction was reworded (stated rule, settings and input)"
   }
 ]

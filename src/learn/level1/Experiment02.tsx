@@ -19,7 +19,7 @@ import { fmt } from '../format';
 import { signal } from '../signals';
 import { shareAbove } from '../viz/contour';
 import { DecisionBoundary } from '../viz/DecisionBoundary';
-import { digitsFor } from './exp01/calc';
+import { digitsFor, plus } from './exp01/calc';
 
 const EXP = level1ById('02')!;
 const GATE_NAMES: GateName[] = ['AND', 'OR', 'NOT', 'XOR'];
@@ -80,10 +80,7 @@ export function perceptronRows(s: PerceptronSetting): { rows: Row[]; run: ProbeR
 export function rowLines(row: Row, s: PerceptronSetting): string[] {
   const d = digitsFor([...s.w, s.b, ...row.products]);
   const one = row.x.length === 1;
-  const sub = row.x
-    .map((x, i) => `(${fmt(x, 0)} × ${fmt(s.w[i], d)})`)
-    .concat(fmt(s.b, d))
-    .join(' + ');
+  const sub = `${row.x.map((x, i) => `(${fmt(x, 0)} × ${fmt(s.w[i], d)})`).join(' + ')} ${plus(s.b, d)}`;
   const sum = [...row.products, s.b]
     .map((v, i) => (i === 0 ? fmt(v, d) : `${v < 0 ? '−' : '+'} ${fmt(Math.abs(v), d)}`))
     .join(' ');
@@ -407,9 +404,7 @@ function TruthTable({
             <th scope="col">Perceptron output</th>
             <th scope="col">Target output</th>
             <th scope="col">Result</th>
-            <th scope="col">
-              <span className="lv-visually-hidden">Calculation</span>
-            </th>
+            <th scope="col">Details</th>
           </tr>
         </thead>
         <tbody>
@@ -429,9 +424,9 @@ function TruthTable({
                 <td className="num">{r.target}</td>
                 <td>
                   {r.output === r.target ? (
-                    <span className="lv-mark-ok">✓ correct</span>
+                    <span className="lv-mark-ok">correct</span>
                   ) : (
-                    <span className="lv-mark-bad">✕ wrong</span>
+                    <span className="lv-mark-bad">wrong</span>
                   )}
                 </td>
                 <td>
@@ -624,8 +619,8 @@ export function Experiment02() {
   const d = digitsFor([...cur.w, cur.b]);
   const boundary =
     inputs === 1
-      ? `Boundary: (x × ${fmt(cur.w[0], d)}) + ${fmt(cur.b, d)} = 0`
-      : `Boundary: (x₁ × ${fmt(cur.w[0], d)}) + (x₂ × ${fmt(cur.w[1], d)}) + ${fmt(cur.b, d)} = 0`;
+      ? `Boundary: (x × ${fmt(cur.w[0], d)}) ${plus(cur.b, d)} = 0`
+      : `Boundary: (x₁ × ${fmt(cur.w[0], d)}) + (x₂ × ${fmt(cur.w[1], d)}) ${plus(cur.b, d)} = 0`;
 
   const explain = (id: string): ReactNode => {
     switch (id) {
@@ -657,7 +652,7 @@ export function Experiment02() {
         return (
           <>
             <p className="lv-n1-eq">
-              Boundary: (x₁ × {fmt(two.w[0])}) + (x₂ × {fmt(two.w[1])}) + {fmt(two.b)} = 0
+              Boundary: (x₁ × {fmt(two.w[0])}) + (x₂ × {fmt(two.w[1])}) {plus(two.b)} = 0
             </p>
             <p>
               The boundary is every input where z = 0. Changing one weight changes how much that input counts
