@@ -260,7 +260,7 @@
     "violations": []
   },
   "Level 1 /#/level-1/experiment-01 (light)": {
-    "passes": 32,
+    "passes": 33,
     "violations": []
   },
   "Level 1 /#/level-1/experiment-02 (light)": {
@@ -304,7 +304,7 @@
     "violations": []
   },
   "Level 1 experiment 01: tour open, a wrong answer's feedback (light)": {
-    "passes": 30,
+    "passes": 31,
     "violations": []
   },
   "Level 1 experiment 02: XOR (light)": {
@@ -352,7 +352,7 @@
     "violations": []
   },
   "Level 1 /#/level-1/experiment-01 (dark)": {
-    "passes": 32,
+    "passes": 33,
     "violations": []
   },
   "Level 1 /#/level-1/experiment-02 (dark)": {
@@ -396,7 +396,7 @@
     "violations": []
   },
   "Level 1 experiment 01: tour open, a wrong answer's feedback (dark)": {
-    "passes": 30,
+    "passes": 31,
     "violations": []
   },
   "Level 1 experiment 02: XOR (dark)": {

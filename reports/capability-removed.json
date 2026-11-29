@@ -2368,5 +2368,75 @@
     "key": "learn: levels|information|h2: Levels # and beyond",
     "adr": "ADR-099",
     "why": "Level 3 now has its own card; the placeholder card is renamed \"Beyond Level 3\""
+  },
+  {
+    "key": "learn: experiment 01|control|activation:relu (radio): ReLU",
+    "adr": "ADR-105",
+    "why": "ReLU removed from the Experiment 01 picker; Step and Sigmoid only (ReLU is met in Experiment 03)"
+  },
+  {
+    "key": "learn: experiment 01|control|activation:tanh (radio): Tanh",
+    "adr": "ADR-105",
+    "why": "Tanh removed from the Experiment 01 picker; Step and Sigmoid only"
+  },
+  {
+    "key": "learn: experiment 01|control|check:n-live-relu:0 (radio): #",
+    "adr": "ADR-105",
+    "why": "the live ReLU question was replaced by a Sigmoid question (n-live-sigmoid)"
+  },
+  {
+    "key": "learn: experiment 01|control|check:n-live-relu:1 (radio): #",
+    "adr": "ADR-105",
+    "why": "the live ReLU question was replaced by a Sigmoid question (n-live-sigmoid)"
+  },
+  {
+    "key": "learn: experiment 01|control|check:n-live-relu:2 (radio): #",
+    "adr": "ADR-105",
+    "why": "the live ReLU question was replaced by a Sigmoid question (n-live-sigmoid)"
+  },
+  {
+    "key": "learn: experiment 01|control|check:n-step:2 (radio): ReLU",
+    "adr": "ADR-105",
+    "why": "the n-step distractor \"ReLU\" was replaced by \"Both of them\" (ReLU not offered here)"
+  },
+  {
+    "key": "learn: experiment 01|disclosure|Show the formula",
+    "adr": "ADR-105",
+    "why": "the Σ-notation formula was removed; the calculation is written out in beginner notation"
+  },
+  {
+    "key": "learn: experiment 01|information|caption: Step by step, as the engine computed it",
+    "adr": "ADR-105",
+    "why": "the calculation table was replaced by the two-stage written calculation"
+  },
+  {
+    "key": "learn: experiment 01|information|figcaption: Sigmoid: the orange marker is the current z. The output a is read off the curve.",
+    "adr": "ADR-105",
+    "why": "the graph caption was reworded (weighted sum z)"
+  },
+  {
+    "key": "learn: experiment 01|information|h2: Afterwards you will understand",
+    "adr": "ADR-105",
+    "why": "the heading became \"By the end, you should understand\""
+  },
+  {
+    "key": "learn: experiment 01|information|h2: In this experiment you will",
+    "adr": "ADR-105",
+    "why": "the heading became \"What you will learn\""
+  },
+  {
+    "key": "learn: experiment 01|information|h3: Sigmoid against ReLU",
+    "adr": "ADR-105",
+    "why": "Activity 5 became \"Step against Sigmoid\""
+  },
+  {
+    "key": "learn: experiment 01|information|legend: Predict the output · uses your current settingsWith the settings on screen, the weighted sum is z = #. What would the ne",
+    "adr": "ADR-105",
+    "why": "the live ReLU question was replaced by a Sigmoid question"
+  },
+  {
+    "key": "learn: experiment 01|panel|Result",
+    "adr": "ADR-105",
+    "why": "the separate result card was replaced by the stage cards under the diagram (before/after activation)"
   }
 ]
