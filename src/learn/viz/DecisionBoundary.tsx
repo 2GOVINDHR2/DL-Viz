@@ -67,6 +67,8 @@ export function DecisionBoundary({
   onPick,
   onHover,
   selected,
+  previous,
+  explaining,
 }: {
   grid: Grid;
   level: number;
@@ -79,6 +81,13 @@ export function DecisionBoundary({
   /** Pointing at a point (or leaving it, null): lets a page highlight the same example elsewhere. */
   onHover?: (index: number | null) => void;
   selected?: number | null;
+  /**
+   * Opt-in (ADR-111): the state before the last change, drawn faintly: the old boundary as a dashed line, and each
+   * point's old position (null: not moved) with a trail to the new one.
+   */
+  previous?: { grid?: Grid; points?: (number[] | null)[] };
+  /** Opt-in: the part of the chart being explained, for highlighting ('points', 'boundary', 'regions', 'marks', 'axes'). */
+  explaining?: string | null;
 }) {
   const m = 34;
   const [x0, x1, y0, y1] = grid.bounds;
@@ -97,6 +106,10 @@ export function DecisionBoundary({
     [y0, y1, size],
   );
   const segs = useMemo(() => contourSegments(grid, level), [grid, level]);
+  const oldSegs = useMemo(
+    () => (previous?.grid ? contourSegments(previous.grid, level) : []),
+    [previous?.grid, level],
+  );
   const share = shareAbove(grid, level);
   const judged = points.filter((p) => p.predicted !== undefined);
   const right = judged.filter((p) => p.predicted === p.target).length;
@@ -126,7 +139,11 @@ export function DecisionBoundary({
       ? `: target ${p.target}`
       : `: perceptron output ${p.predicted}, target ${p.target}, ${p.predicted === p.target ? 'correct' : 'wrong'}`);
   return (
-    <figure style={{ margin: 0 }} className={annotate ? 'lv-db-annot' : undefined}>
+    <figure
+      style={{ margin: 0 }}
+      className={annotate ? 'lv-db-annot' : undefined}
+      data-explaining={explaining ?? undefined}
+    >
       <svg viewBox={`0 0 ${size} ${size}`} role={onPick ? 'group' : 'img'} aria-label={`${title}. ${desc}`}>
         <rect x={m} y={8} width={size - 8 - m} height={size - m - 8} className="lv-region-neg" />
         <Regions grid={grid} level={level} sx={sx} sy={sy} />
@@ -142,12 +159,35 @@ export function DecisionBoundary({
             </text>
           </g>
         ))}
-        <text x={size - 8} y={size - 4} textAnchor="end" className="lv-svg-muted">
+        <text
+          x={size - 8}
+          y={size - 4}
+          textAnchor="end"
+          className={explaining === undefined ? 'lv-svg-muted' : 'lv-svg-muted lv-db-axis-label'}
+        >
           {axes[0]} →
         </text>
-        <text x={4} y={14} className="lv-svg-muted">
+        <text
+          x={4}
+          y={14}
+          className={explaining === undefined ? 'lv-svg-muted' : 'lv-svg-muted lv-db-axis-label'}
+        >
           {axes[1]} ↑
         </text>
+        {/* The boundary before the last change (opt-in), only when it was drawn in the same frame. */}
+        {previous?.grid &&
+          previous.grid.bounds.every((v, k) => v === grid.bounds[k]) &&
+          oldSegs.map((s, i) => (
+            <line
+              key={`old${i}`}
+              x1={sx(s[0])}
+              y1={sy(s[1])}
+              x2={sx(s[2])}
+              y2={sy(s[3])}
+              className="lv-boundary-old"
+              data-old-boundary="true"
+            />
+          ))}
         {segs.map((s, i) => (
           <line
             key={i}
@@ -169,6 +209,29 @@ export function DecisionBoundary({
               </g>
             ) : null,
           )}
+        {previous?.points?.map((q, i) =>
+          q && points[i] && (q[0] !== points[i].x[0] || q[1] !== points[i].x[1]) ? (
+            <g key={`trail${i}`} className="lv-db-trail" data-trail={i} aria-hidden="true">
+              <line
+                x1={sx(q[0])}
+                y1={sy(q[1])}
+                x2={sx(points[i].x[0])}
+                y2={sy(points[i].x[1])}
+                stroke="var(--lv-muted)"
+                strokeWidth={2}
+                strokeDasharray="3 4"
+              />
+              <circle
+                cx={sx(q[0])}
+                cy={sy(q[1])}
+                r={8}
+                fill="none"
+                stroke="var(--lv-muted)"
+                strokeWidth={2}
+              />
+            </g>
+          ) : null,
+        )}
         {points.map((p, i) => {
           const cx = sx(p.x[0]);
           const cy = sy(p.x[1]);

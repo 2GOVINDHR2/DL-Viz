@@ -1173,3 +1173,56 @@ Also clarified:
   - that one arrow key visibly changes the graph while the whole control, value included, and at least half of the graph are on screen together (every screen except 320×568, where the site's 200 px header leaves 368 px);
   - number fields that are not clipped, 44 px sliders, and no horizontal overflow.
   - Screenshots, including the learner's view after a slider change, are in `reports/screenshots/exp03-stage3/`. The report is `reports/LEVEL1-EXP03-STAGE3.md`.
+
+## ADR-111 — 2026-11-29 — Level 1 Experiment 03, Stage 4: every visualisation answers the three questions
+- **The standard (Stage 1 audit, C.1).** Every visualisation must answer three questions:
+  - **A. What am I looking at?** Named elements, explained in words.
+  - **B. What can I interact with?** A visible affordance, reachable by mouse, touch and keyboard, never hover-only.
+  - **C. What changed?** Immediate visual feedback, plus a sentence derived from the engine's state before and after the change.
+  - Scope D1–D3, C3 (the follow-one-point part) and F1–F3. Stage 5 work (Part 4's guided steps and animation, Part 2's arrows and overlay) is not included.
+- **Shared, opt-in pieces.**
+  - `components/explain.tsx`: `useExplainable` (the part pointed at wins over the one chosen) and `ExplainParts` (a row of part buttons plus an explanation strip; class names are parameters).
+    - Extracted from Experiment 01's neuron diagram, which now uses it. Its markup, classes, `data-control` ids, wording and behaviour are unchanged, and Experiment 01's own tests pass unmodified.
+  - `changes.ts`: `useChangeBaseline` keeps the engine's state from just before the learner's current change.
+    - A drag of one slider counts as one change, measured from where it started.
+    - A different control, a new choice, or a pause of more than 1.5 s starts a new change.
+  - `TransformPlot` gains opt-in props:
+    - `onPick` / `onHover` / `selected`: points become buttons, with a 14 px hit area, a focus ring, Enter or Space, and a name in words.
+    - `trails`: each point's position before the last change, as a faint ring and a dotted line.
+    - `ghost`: a faint dashed grid underneath.
+    - Without these props, the markup is unchanged; non-pickable points render through a fragment.
+  - `DecisionBoundary` gains opt-in props:
+    - `previous`: the boundary before the change as a dashed line (drawn only when the frame is the same) and each point's old position with a trail.
+    - `explaining`: the explained part is emphasised. Axis labels get a class only when this prop is passed.
+    - Pages that don't pass these props are unchanged.
+- **Experiment 03.**
+  - **Part 1.**
+    - **A:** every point is named ("Circle point 5, at (0.70, 0.90)"). The "After" graph shows the original grid faintly, with a one-line key.
+    - **B:** click, tap or Tab and Enter choose the point to follow; it is ringed in both graphs. The layer box writes out that point's own calculation, e.g. "x′ = (0.70 × 1.00) + (0.90 × 0.80) + 0.00 = 0.70 + 0.72 + 0.00 = 1.42". The products come from engine runs with one input at a time; the result comes from the engine run with both inputs; precision is set by `precisionFor`.
+    - **C:** "What changed" comes from the engine's points before and after (`moveNote`). It classifies the change as a shift (with amount and direction), a sideways-only or up-or-down-only change (with the range of distances), or a change of shape, and gives where the ringed point went. Faint rings show the old positions.
+  - **Part 2.** One point is followed through every plot; any plot's points can be chosen.
+    - A note traces its path: "(1.30, 0.50) → Layer 1 → (0.88, 1.08) → Layer 2 → (−0.88, 1.08)".
+    - After a new layer choice, the note says where the point now ends instead, and the affected plots show the old positions.
+  - **Part 3.**
+    - The boundary before the change stays visible as a dashed grey line, with a fixed key under the graph.
+    - The feedback adds "What changed" from the engine's rows (`flipNote`): which points changed side, whether that is right or wrong for XOR, and the score before and after. Otherwise it says no point changed side.
+    - The approved sentence is kept.
+  - **Part 4.**
+    - **A:** each graph has part chips:
+      - input graph: The four points, Decision boundary, Shading, Rings and marks;
+      - hidden graph: Axes, The four points, Output neuron's line, Shading, Rings and marks.
+      - Pointing at, tapping or Tab-and-Enter on a chip explains that part and emphasises it in the graph.
+      - D3: the hidden graph's caption names its axes ("Across: hidden neuron 1's output (hidden 1). Up: hidden neuron 2's output (hidden 2)"). Longer axis labels would collide with the region label, so the labels stay short.
+    - **B:** points keep their existing pick, hover and keyboard behaviour, with a hint in the chip strip.
+    - **C:** `xorChangeNote` names the control, which examples moved in hidden space (from → to), which outputs changed, and the score. Under ReLU, if nothing moved, it says the neuron's values below 0 stay at 0. The input graph shows the old boundary dashed, and the hidden graph shows the old positions and old line.
+- **Layout (requirement 9).** Nothing new may push a graph or a slider while it is being used:
+  - The keys under the graphs are always shown, so their height is fixed.
+  - Part 1's key is shortened to one line, and its graph cards are slightly tighter (padding 16 px).
+  - Part 4's note sits inside the settings panel beneath the graphs on desktop, and beneath the hidden-space graph below 1000 px. There is one copy per layout, hidden by CSS.
+  - The Stage 3 measurements still hold: graph sizes, distances, and the graph and its control on screen together at every size except 320×568.
+- **Positions in notes** use two decimals (`pt2`). They are for reading off a graph, not operands of a sum. Written calculations keep `precisionFor`, so their operands add up.
+- **Tests.**
+  - `tests/unit/level1-exp03-stage4.test.ts` (28 tests): every note against engine rows; the followed point's calculation adds up and matches the engine for every preset.
+  - `tests/e2e/level1-exp03-stage4.spec.ts` (11 tests): A, B and C for Parts 1–4, including touch at 390 px.
+  - `level1-exp03-layout.spec.ts`: its point-centre helper now finds markers through `data-point`. The earlier selector found no markers in the Part 4 chart, so that check had passed without checking anything. It now asserts that 8 (Part 1) and 4 (Part 4) markers were measured, and uses bias values that keep the hidden-space frame fixed.
+  - Screenshots are in `reports/screenshots/exp03-stage4/`; the report is `reports/LEVEL1-EXP03-STAGE4.md`.

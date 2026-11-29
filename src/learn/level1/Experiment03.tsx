@@ -25,6 +25,9 @@ import { signal } from '../signals';
 import { BoundaryLegend, DecisionBoundary } from '../viz/DecisionBoundary';
 import { TransformPlot, type PlotPoint } from '../viz/TransformPlot';
 import { perceptronRows } from './Experiment02';
+import { useChangeBaseline } from '../changes';
+import { ExplainParts, useExplainable } from '../components/explain';
+import { flipNote, followNote, moveNote, pt, xorChangeNote } from './exp03/notes';
 
 const EXP = level1ById('03')!;
 
@@ -120,6 +123,12 @@ function transformed(params: Record<string, number[]>, layers: 1 | 2) {
 
 const ORIGINAL = { pts: POINTS, lines: LINES.map((l) => l.map(([x, y]) => ({ x, y }))) };
 
+/** Part 1's eight points after a layer with these weights and biases (one engine run); for the tests. */
+export const layerPoints = (W: number[], b: number[]): PlotPoint[] =>
+  transformed({ 'L1.W': W, 'L1.b': b }, 1).at('L1').pts;
+/** The eight points of Parts 1 and 2, before any layer. */
+export const EXP03_POINTS = POINTS;
+
 /** The two output rows of a 2-unit layer, in the engine's layout: x′ uses W[0], W[2], b[0]; y′ uses W[1], W[3], b[1]. */
 export const rowsOf = (W: number[], b: number[]) => [
   { out: 'x′', w: [W[0], W[2]], b: b[0] },
@@ -130,6 +139,21 @@ export function layerEquations(W: number[], b: number[]): string[] {
   const { d } = precisionFor([...W, ...b]);
   return rowsOf(W, b).map(
     (r) => `${r.out} = (x₁ × ${fixed(r.w[0], d)}) + (x₂ × ${fixed(r.w[1], d)}) ${plusFixed(r.b, d)}`,
+  );
+}
+/**
+ * One point's way through the layer, written out (ADR-111): "x′ = (0.70 × 1.00) + (0.90 × 0.80) + 0.00 = 0.70 +
+ * 0.72 + 0.00 = 1.42". The products come from engine runs with one input at a time, the results from an engine run
+ * with both; the decimals are the fewest that show every number exactly.
+ */
+export function pointCalc(W: number[], b: number[], x: number[]): string[] {
+  const products = productsOf(W, b, 2, x);
+  const r = probe({ model: linear2(1), params: { 'L1.W': W, 'L1.b': b }, xs: [x] }).examples[0].layers.L1.a!;
+  const rows = rowsOf(W, b);
+  const { d, exact } = precisionFor([...x, ...W, ...b, ...products.flat(), ...r]);
+  return rows.map(
+    (row, j) =>
+      `${row.out} = (${fixed(x[0], d)} × ${fixed(row.w[0], d)}) + (${fixed(x[1], d)} × ${fixed(row.w[1], d)}) ${plusFixed(row.b, d)} = ${fixed(products[j][0], d)} ${plusFixed(products[j][1], d)} ${plusFixed(row.b, d)} ${exact ? '=' : '≈'} ${fixed(r[j], d)}`,
   );
 }
 /** The layer squashes the plane onto a line (or a point) when its two rows are proportional. */
@@ -212,10 +236,20 @@ function Part1() {
   }, [W, b]);
   const squashed = squashes(W);
   const work = useStickyGraph('[data-plot="after"]');
+  // The point to follow (chosen, or pointed at), and the engine's points before the current change (ADR-111).
+  const [sel, setSel] = useState(EXAMPLE);
+  const [hov, setHov] = useState<number | null>(null);
+  const focus = hov ?? sel;
+  const baseline = useChangeBaseline<PlotPoint[]>();
+  const nowPts = result.t?.at('L1').pts ?? null;
+  const markChange = (cause: string): void => {
+    if (nowPts) baseline.mark(cause, nowPts);
+  };
   useEffect(() => {
     if (squashed && preset === null) signal('plane-squashed');
   }, [squashed, preset]);
   const choose = (p: PresetId): void => {
+    markChange(`preset:${p}:${Date.now()}`);
     setPreset(p);
     setW(PRESETS[p].W);
     setB(PRESETS[p].b);
@@ -227,6 +261,7 @@ function Part1() {
   const wIndex = (row: number, input: number) => input * 2 + row;
   const setWeight = (row: number, input: number, v: number): void => {
     const k = wIndex(row, input);
+    markChange(`w${k}`);
     setW(W.map((q, i) => (i === k ? v : q)));
     setPreset(null);
     touched.current.add(row);
@@ -234,6 +269,7 @@ function Part1() {
     signal('transform-custom');
   };
   const setBias = (row: number, v: number): void => {
+    markChange(`b${row}`);
     setB(b.map((p, i) => (i === row ? v : p)));
     setPreset(null);
     setChange({ kind: 'bias', row });
@@ -248,7 +284,17 @@ function Part1() {
         : change.kind === 'bias'
           ? `You changed the bias of ${out[change.row]}. Every point’s ${out[change.row]} shifts by the same amount, so the whole picture moves ${change.row === 0 ? 'sideways' : 'up or down'} without changing shape.`
           : 'You have changed weights in both rows. Together they decide how both new coordinates are made, so the overall arrangement of the points can change: stretched, turned, slanted or flipped.';
-  const ex = result.t?.at('L1').pts[EXAMPLE];
+  const ex = nowPts?.[focus];
+  const before = baseline.base?.snap ?? null;
+  const moved = nowPts && before ? moveNote(before, nowPts, focus) : null;
+  const calc = useMemo(() => {
+    try {
+      return pointCalc(W, b, [POINTS[focus].x, POINTS[focus].y]);
+    } catch {
+      return null;
+    }
+  }, [W, b, focus]);
+  const nameAt = (i: number) => `${POINTS[i].cls === 1 ? 'Circle' : 'Square'} point ${i + 1}`;
   return (
     <section className="lv-part" aria-labelledby="lv-p1">
       <p className="lv-part-kicker">Part 1</p>
@@ -285,6 +331,11 @@ function Part1() {
         style={{ marginTop: 'var(--lv-s3)' }}
       >
         <p>{feedback}</p>
+        {moved && (
+          <p className="lv-small" data-value="p1-moved">
+            <strong>What changed:</strong> {moved}
+          </p>
+        )}
         {squashed && (
           <p className="lv-small" data-value="squashed">
             The two rows of weights are proportional, so x′ and y′ always move together: every point lands on
@@ -301,7 +352,18 @@ function Part1() {
                 points={ORIGINAL.pts}
                 lines={ORIGINAL.lines}
                 title="Before: the original points (x₁, x₂)"
+                selected={focus}
+                onPick={(i) => {
+                  setSel(i);
+                  signal('p1-point-picked');
+                }}
+                onHover={setHov}
+                pointName={(i) => `${nameAt(i)}, at (${fmt(POINTS[i].x)}, ${fmt(POINTS[i].y)})`}
               />
+              <p className="lv-small lv-muted" data-value="p1-pick-hint">
+                Click, tap or Tab to a point to follow it into the “After” graph. The ringed point is the one
+                worked out below.
+              </p>
             </div>
             <div className="lv-viz" data-plot="after">
               <div className="lv-viz-title">
@@ -315,7 +377,22 @@ function Part1() {
                 })()}
                 title="After the layer: the same points at (x′, y′)"
                 axes={['x′', 'y′']}
+                selected={focus}
+                onPick={(i) => {
+                  setSel(i);
+                  signal('p1-point-picked');
+                }}
+                onHover={setHov}
+                pointName={(i) => {
+                  const q = nowPts![i];
+                  return `${nameAt(i)}, now at (${fmt(q.x)}, ${fmt(q.y)})`;
+                }}
+                ghost={ORIGINAL.lines}
+                trails={before ?? undefined}
               />
+              <p className="lv-small lv-muted" data-value="p1-trail-key">
+                Dashed grid: the original. Faint rings: before your change.
+              </p>
             </div>
           </>
         )}
@@ -372,11 +449,16 @@ function Part1() {
           </p>
         ))}
         {ex && (
-          <p className="lv-small">
-            For example, the point ({fmt(POINTS[EXAMPLE].x)}, {fmt(POINTS[EXAMPLE].y)}) moves to ({fmt(ex.x)},{' '}
-            {fmt(ex.y)}).
+          <p className="lv-small" data-value="p1-selected">
+            The ringed point ({fmt(POINTS[focus].x)}, {fmt(POINTS[focus].y)}) moves to ({fmt(ex.x)},{' '}
+            {fmt(ex.y)}):
           </p>
         )}
+        {calc?.map((l) => (
+          <p key={l} className="lv-n1-eq" data-value="p1-point-calc">
+            {l}
+          </p>
+        ))}
       </div>
       <p className="lv-small lv-muted">
         Notice that the grid lines are still straight, and lines that were parallel are still parallel.
@@ -444,11 +526,38 @@ function Part2() {
       };
     }
   }, [p1, p2]);
+  // One point followed through every plot (ADR-111), and the engine's points before the last layer choice.
+  const [sel, setSel] = useState(EXAMPLE);
+  const [hov, setHov] = useState<number | null>(null);
+  const focus = hov ?? sel;
+  const baseline = useChangeBaseline<{ l1: PlotPoint[]; l2: PlotPoint[] }>();
+  const before = baseline.base?.snap ?? null;
   const pickLayer = (which: 1 | 2, p: PresetId): void => {
+    if (result.t)
+      baseline.mark(`layer${which}:${p}:${Date.now()}`, {
+        l1: result.t.at('L1').pts,
+        l2: result.t.at('L2').pts,
+      });
     (which === 1 ? setP1 : setP2)(p);
     setCombined(false);
     signal('layer-preset-changed');
   };
+  /** The props that make one plot's points pickable, linked to the others, with trails after a layer choice. */
+  const follow = (pts: PlotPoint[], prev: PlotPoint[] | null) => ({
+    selected: focus,
+    onPick: (i: number) => {
+      setSel(i);
+      signal('p2-point-picked');
+    },
+    onHover: setHov,
+    pointName: (i: number) =>
+      `${POINTS[i].cls === 1 ? 'Circle' : 'Square'} point ${i + 1}, at (${fmt(pts[i].x)}, ${fmt(pts[i].y)})`,
+    trails: prev ?? undefined,
+  });
+  const path = result.t
+    ? [ORIGINAL.pts[focus], result.t.at('L1').pts[focus], result.t.at('L2').pts[focus]]
+    : null;
+  const prevPath = before && result.t ? [ORIGINAL.pts[focus], before.l1[focus], before.l2[focus]] : null;
   return (
     <section className="lv-part" aria-labelledby="lv-p2h" data-tour="two-layers">
       <p className="lv-part-kicker">Part 2</p>
@@ -471,6 +580,7 @@ function Part2() {
               lines={ORIGINAL.lines}
               title="① Original points"
               size={240}
+              {...follow(ORIGINAL.pts, null)}
             />
             <p className="lv-small lv-muted">These enter Layer 1.</p>
           </li>
@@ -481,6 +591,7 @@ function Part2() {
               title={`② After Layer 1 (${PRESETS[p1].label})`}
               axes={['x′', 'y′']}
               size={240}
+              {...follow(result.t.at('L1').pts, before?.l1 ?? null)}
             />
             <p className="lv-small lv-muted">Layer 2 receives these transformed points.</p>
           </li>
@@ -491,6 +602,7 @@ function Part2() {
               title={`③ After Layer 2 (${PRESETS[p2].label})`}
               axes={['x′', 'y′']}
               size={240}
+              {...follow(result.t.at('L2').pts, before?.l2 ?? null)}
             />
             <p className="lv-small lv-muted">Layer 2 has transformed them again.</p>
           </li>
@@ -502,11 +614,17 @@ function Part2() {
                 title="④ One equivalent layer instead"
                 axes={['x′', 'y′']}
                 size={240}
+                {...follow(result.one.at('L1').pts, null)}
               />
               <p className="lv-small lv-muted">One layer, applied to the original points.</p>
             </li>
           )}
         </ol>
+      )}
+      {path && (
+        <p className="lv-change-note" aria-live="polite" data-value="p2-follow">
+          {followNote(path, prevPath)} Click, tap or Tab to any point in any plot to follow it instead.
+        </p>
       )}
       <div className="lv-row" style={{ marginTop: 'var(--lv-s3)' }}>
         <button
@@ -601,7 +719,12 @@ function Part3() {
   useEffect(() => {
     setBest((b) => Math.max(b, correct));
   }, [correct]);
-  const changed = (): void => {
+  // The engine's rows and grid before the current change (ADR-111): the old line is drawn dashed, and the note says
+  // which points changed side.
+  const baseline = useChangeBaseline<{ rows: typeof result.rows; grid: NonNullable<typeof result.grid> }>();
+  const before = baseline.base?.snap ?? null;
+  const changed = (cause: string): void => {
+    if (result.grid) baseline.mark(cause, { rows: result.rows, grid: result.grid });
     setMoved(true);
     signal('xor-linear-changed');
   };
@@ -634,7 +757,11 @@ function Part3() {
               title="XOR with a linear classifier: inputs in the shaded region give output 1."
               axes={['input x₁', 'input x₂']}
               annotate
+              previous={before ? { grid: before.grid } : undefined}
             />
+            <p className="lv-small lv-muted" data-value="p3-old-key">
+              After a change, a dashed grey line shows where the boundary was.
+            </p>
           </div>
           <div
             className="lv-panel lv-sliders-lg lv-sliders-fill lv-p3-controls"
@@ -651,8 +778,8 @@ function Part3() {
                 max={5}
                 step={0.1}
                 onChange={(q) => {
+                  changed(`w${i}`);
                   setW(w.map((p, k) => (k === i ? q : p)));
-                  changed();
                 }}
                 control={`p3:w${i}`}
               />
@@ -665,8 +792,8 @@ function Part3() {
               max={5}
               step={0.1}
               onChange={(q) => {
+                changed('b');
                 setB(q);
-                changed();
               }}
               control="p3:b"
             />
@@ -678,6 +805,11 @@ function Part3() {
               <p className="lv-p2-change" aria-live="polite" data-value="p3-feedback">
                 Changing the weights and bias moves or rotates the decision boundary. However, one straight
                 line cannot correctly separate all four XOR combinations.
+                {before && (
+                  <span className="lv-change-line" data-value="p3-change">
+                    <strong>What changed:</strong> {flipNote(before.rows, result.rows)}
+                  </span>
+                )}
               </p>
             )}
             <p className="lv-small lv-muted" data-value="p3-expected">
@@ -823,13 +955,6 @@ export function xorQuestions(s: XorNetSetting): LiveQuestion[] {
 }
 
 /** A value at the fewest decimals that show it exactly: 0, −1, 0.4, 0.499. */
-const short = (x: number): string =>
-  Number.isInteger(x)
-    ? fixed(x, 0)
-    : fixed(x, precisionFor([x], 1, 6).d)
-        .replace(/(\.\d*?)0+$/, '$1')
-        .replace(/\.$/, '');
-const pt = (v: number[]) => `(${v.map(short).join(', ')})`;
 
 /**
  * Every number of one example's Part 4 calculation, and the decimals that show them all exactly (M1, ADR-109): the
@@ -950,6 +1075,51 @@ export function XorCalculation({ row, s }: { row: XorRow; s: XorNetSetting }) {
   );
 }
 
+type InputPart = 'points' | 'boundary' | 'regions' | 'marks';
+type HiddenPart = 'axes' | 'points' | 'boundary' | 'regions' | 'marks';
+const INPUT_PARTS: InputPart[] = ['points', 'boundary', 'regions', 'marks'];
+const HIDDEN_PARTS: HiddenPart[] = ['axes', 'points', 'boundary', 'regions', 'marks'];
+const MARKS_TEXT = {
+  title: 'Rings and marks',
+  text: 'A solid green ring and ✓: the network’s output for this example matches XOR. A dashed red ring and ✕: it does not. The blue ring marks the example followed in both graphs.',
+};
+/** What each part of the input-space graph shows (ADR-111). */
+const INPUT_TEXT: Record<InputPart, { title: string; text: string }> = {
+  points: {
+    title: 'The four points',
+    text: 'The four XOR input combinations (x₁, x₂). Blue circles should give output 1; white squares should give output 0.',
+  },
+  boundary: {
+    title: 'Decision boundary',
+    text: 'Where the network’s output changes between 0 and 1. With ReLU it can bend, because the hidden layer reshapes the inputs before the output neuron decides.',
+  },
+  regions: {
+    title: 'Shading',
+    text: 'Shaded: inputs for which the network’s output is 1. Unshaded: output 0. The network was run across the whole square, not only on the four points.',
+  },
+  marks: MARKS_TEXT,
+};
+/** What each part of the hidden-space graph shows (ADR-111). */
+const HIDDEN_TEXT: Record<HiddenPart, { title: string; text: string }> = {
+  axes: {
+    title: 'Axes',
+    text: 'Across: hidden neuron 1’s output (hidden 1). Up: hidden neuron 2’s output (hidden 2). Each example is placed by the two numbers the hidden layer produced for it.',
+  },
+  points: {
+    title: 'The four points',
+    text: 'The same four XOR examples, now placed by their hidden values. Examples that land on the same spot are labelled together.',
+  },
+  boundary: {
+    title: 'Output neuron’s line',
+    text: 'The straight line where the output neuron’s weighted sum is exactly 0: z = (hidden 1 × 1) + (hidden 2 × −2) + (−0.5). The output neuron can only draw a straight line here.',
+  },
+  regions: {
+    title: 'Shading',
+    text: 'Shaded: hidden values for which the output neuron gives 1 (z ≥ 0). Unshaded: 0.',
+  },
+  marks: MARKS_TEXT,
+};
+
 function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void }) {
   const result = useMemo(() => {
     try {
@@ -964,6 +1134,20 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
       };
     }
   }, [s]);
+  // What am I looking at (ADR-111): each graph's parts, explained on hover, focus or tap.
+  const exIn = useExplainable<InputPart>();
+  const exHid = useExplainable<HiddenPart>();
+  // What changed: the engine's rows and grids before the current change.
+  const baseline = useChangeBaseline<{
+    rows: XorRow[];
+    grid: NonNullable<typeof result.grid>;
+    hiddenGrid: NonNullable<typeof result.hiddenGrid>;
+  }>();
+  const before = baseline.base?.snap ?? null;
+  const markChange = (cause: string): void => {
+    if (result.grid && result.hiddenGrid)
+      baseline.mark(cause, { rows: result.rows, grid: result.grid, hiddenGrid: result.hiddenGrid });
+  };
   const [hover, setHover] = useState<number | null>(null);
   const [picked, setPicked] = useState(1);
   const focus = hover ?? picked;
@@ -979,6 +1163,22 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
   const label = (x: number[]) => `(${x.join(', ')})`;
   const row = result.rows[focus];
   const rd = row ? rowPrecision(row, s).d : 2;
+  /**
+   * What changed, in words. Drawn where it cannot push the graph or the sliders while they are used: inside the
+   * settings panel beneath the graphs on desktops, beneath the hidden-space graph on narrower screens.
+   */
+  const changeNote = (where: 'panel' | 'below') =>
+    before && result.rows.length > 0 ? (
+      <p
+        className={`lv-change-note lv-p4-change lv-p4-change-${where}`}
+        aria-live="polite"
+        data-value="p4-change"
+      >
+        <strong>What changed:</strong>{' '}
+        {xorChangeNote(before.rows, result.rows, baseline.base!.cause, s.activation)} Faint rings and dotted
+        lines in the graphs show where the points were before; a dashed grey line, where the boundary was.
+      </p>
+    ) : null;
   return (
     <section className="lv-part" aria-labelledby="lv-p4h">
       <p className="lv-part-kicker">Part 4</p>
@@ -1039,6 +1239,16 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
               selected={focus}
               onPick={pick}
               onHover={inspect}
+              explaining={exIn.active}
+              previous={before ? { grid: before.grid } : undefined}
+            />
+            <ExplainParts
+              ex={exIn}
+              parts={INPUT_PARTS}
+              text={INPUT_TEXT}
+              label="Parts of the input-space graph: choose one to see what it shows"
+              hint="Choose a part to see what it shows, or a point to follow it in both graphs."
+              control="p4-input-part"
             />
             <p
               className="lv-bigvalue"
@@ -1066,6 +1276,7 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
               ]}
               value={s.activation}
               onChange={(a) => {
+                markChange('act');
                 setS({ ...s, activation: a });
                 signal(a === 'relu' ? 'nonlinear:on' : 'nonlinear:off');
               }}
@@ -1088,6 +1299,7 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
                   max={2}
                   step={0.1}
                   onChange={(q) => {
+                    markChange(`b${i}`);
                     const next = { ...s, hiddenBias: s.hiddenBias.map((p, k) => (k === i ? q : p)) };
                     setS(next);
                     signal('hidden-changed');
@@ -1111,6 +1323,7 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
               </div>
             ))}
           </div>
+          {changeNote('panel')}
         </div>
         {result.grid && result.hiddenGrid && (
           <div className="lv-viz lv-p4-hidden" data-plot="hidden">
@@ -1124,16 +1337,29 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
                 predicted: r.output,
                 label: label(r.x),
               }))}
-              title="Hidden space: the output neuron’s straight line (z = 0) and the four examples."
+              title="Hidden space. Across: hidden neuron 1’s output (hidden 1). Up: hidden neuron 2’s output (hidden 2). The line is the output neuron’s z = 0."
               axes={['hidden 1', 'hidden 2']}
               size={320}
               annotate
               selected={focus}
               onPick={pick}
               onHover={inspect}
+              explaining={exHid.active}
+              previous={
+                before ? { grid: before.hiddenGrid, points: before.rows.map((r) => r.hidden) } : undefined
+              }
+            />
+            <ExplainParts
+              ex={exHid}
+              parts={HIDDEN_PARTS}
+              text={HIDDEN_TEXT}
+              label="Parts of the hidden-space graph: choose one to see what it shows"
+              hint="Choose a part to see what it shows, or a point to follow it in both graphs."
+              control="p4-hidden-part"
             />
           </div>
         )}
+        {changeNote('below')}
       </div>
       {result.grid && result.hiddenGrid && (
         <>

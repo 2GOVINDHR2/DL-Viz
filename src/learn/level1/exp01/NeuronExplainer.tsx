@@ -8,7 +8,8 @@
  * Non-colour cues: a negative weight is a dashed line, a zero weight a grey dotted line; line thickness grows with the
  * weight's size; every node and edge carries its value as text.
  */
-import { useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
+import { ExplainParts, useExplainable } from '../../components/explain';
 import { fmt } from '../../format';
 import { activationEquation, combineLines, showA, type Exp01Values } from './calc';
 
@@ -91,34 +92,9 @@ function useNarrow(): boolean {
 }
 
 export function NeuronExplainer({ v }: { v: Exp01Values }) {
-  /** The part being pointed at (hover or focus) wins over the one chosen by a click or tap. */
-  const [hover, setHover] = useState<Part | null>(null);
-  const [pinned, setPinned] = useState<Part | null>(null);
-  const active = hover ?? pinned;
-  const handlers = (p: Part) => ({
-    onMouseEnter: () => setHover(p),
-    onMouseLeave: () => setHover(null),
-    onFocus: () => setHover(p),
-    onBlur: () => setHover(null),
-    onClick: () => setPinned((q) => (q === p ? null : p)),
-  });
-  /** An SVG group that behaves as a button: focusable, Enter or Space toggles its explanation. */
-  const hit = (p: Part, label: string) => ({
-    ...handlers(p),
-    role: 'button',
-    tabIndex: 0,
-    'aria-label': `${label}: what does it do?`,
-    'aria-pressed': pinned === p,
-    'data-part': p,
-    'data-active': active === p ? 'true' : undefined,
-    className: 'lv-part-hit',
-    onKeyDown: (e: KeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        setPinned((q) => (q === p ? null : p));
-      } else if (e.key === 'Escape') setPinned(null);
-    },
-  });
+  /** The part being pointed at (hover or focus) wins over the one chosen by a click or tap (shared, ADR-111). */
+  const ex = useExplainable<Part>();
+  const { hit } = ex;
 
   const compact = useNarrow();
   const g = compact ? COMPACT : WIDE;
@@ -304,35 +280,16 @@ export function NeuronExplainer({ v }: { v: Exp01Values }) {
         </g>
       </svg>
 
-      <div
-        className="lv-n1-parts"
-        role="group"
-        aria-label="Parts of the neuron: choose one to see what it does"
-      >
-        {PARTS.map((p) => (
-          <button
-            key={p}
-            type="button"
-            className={`lv-n1-part lv-n1-part-${ROLE[p]}`}
-            aria-pressed={pinned === p}
-            data-control={`part:${p}`}
-            {...handlers(p)}
-          >
-            {PART_TEXT[p].title.replace(/ \(.*\)$/, '')}
-          </button>
-        ))}
-      </div>
-      <div className="lv-n1-explain" aria-live="polite" data-explaining={active ?? ''}>
-        {active ? (
-          <>
-            <strong>{PART_TEXT[active].title}.</strong> {PART_TEXT[active].text}
-          </>
-        ) : (
-          <span className="lv-muted">
-            Point at, tap or tab to any part of the neuron (or a button above) to see what it does.
-          </span>
-        )}
-      </div>
+      <ExplainParts
+        ex={ex}
+        parts={PARTS}
+        text={PART_TEXT}
+        label="Parts of the neuron: choose one to see what it does"
+        hint="Point at, tap or tab to any part of the neuron (or a button above) to see what it does."
+        rowClass="lv-n1-parts"
+        buttonClass={(p) => `lv-n1-part lv-n1-part-${ROLE[p]}`}
+        stripClass="lv-n1-explain"
+      />
 
       <div className="lv-n1-stages" data-tour="neuron-stages">
         <StageCard

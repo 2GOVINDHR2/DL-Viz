@@ -2475,3 +2475,113 @@ section[aria-labelledby='lv-p4h'] [data-value='hidden-explanation'] {
     height: var(--lv-graph-h, 0px);
   }
 }
+
+/* Level 1 Experiment 03, Stage 4 (ADR-111): what am I looking at, what can I use, what changed. */
+/* The decision boundary before the last change: faint and dashed beneath the current one. */
+.lv-boundary-old {
+  stroke: var(--lv-muted);
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+  opacity: 0.8;
+}
+/* A part being explained is emphasised in its chart; the rest stays as it is. */
+[data-explaining='boundary'] .lv-boundary-line {
+  stroke-width: 5;
+  stroke: var(--lv-focus);
+}
+[data-explaining='regions'] .lv-db-region-label rect {
+  stroke: var(--lv-focus);
+  stroke-width: 3;
+}
+[data-explaining='points'] .lv-db-pick > rect,
+[data-explaining='points'] .lv-db-pick > circle:not([fill='none']) {
+  stroke: var(--lv-focus);
+  stroke-width: 3.5;
+}
+[data-explaining='marks'] .lv-pt-ok,
+[data-explaining='marks'] .lv-pt-bad {
+  stroke-width: 5;
+}
+[data-explaining='axes'] .lv-db-axis-label {
+  fill: var(--lv-focus);
+  font-weight: 700;
+}
+/* Pickable points in a coordinate plot: a pointer and a visible focus ring. */
+.lv-tp-pick {
+  cursor: pointer;
+}
+.lv-tp-pick:focus {
+  outline: none;
+}
+.lv-tp-pick:focus-visible circle:first-child {
+  stroke: var(--lv-focus);
+  stroke-width: 3;
+}
+/* The chips that name a chart's parts, and the strip that explains the chosen one. */
+.lv-explain-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lv-s1) var(--lv-s2);
+  margin-top: var(--lv-s2);
+}
+.lv-explain-part {
+  font: inherit;
+  font-size: 0.85rem;
+  min-height: 32px;
+  padding: 2px 10px;
+  border: 1px dashed var(--lv-border-strong, var(--lv-muted));
+  border-radius: 999px;
+  background: var(--lv-surface);
+  color: var(--lv-text);
+  cursor: pointer;
+}
+.lv-explain-part[aria-pressed='true'] {
+  border-style: solid;
+  border-color: var(--lv-focus);
+  background: color-mix(in srgb, var(--lv-focus) 12%, var(--lv-surface));
+}
+.lv-explain-part:focus-visible {
+  outline: 3px solid var(--lv-focus);
+  outline-offset: 2px;
+}
+.lv-explain-strip {
+  margin-top: var(--lv-s2);
+  font-size: 0.9rem;
+  min-height: 1.4em;
+}
+/* What changed: a short note derived from the state before and after the last change. */
+.lv-change-note {
+  margin: var(--lv-s2) 0 0;
+  padding: var(--lv-s2) var(--lv-s3);
+  border-left: 3px solid var(--lv-focus);
+  background: var(--lv-surface-2);
+  font-size: 0.9rem;
+}
+.lv-change-note:empty {
+  display: none;
+}
+.lv-change-line {
+  display: block;
+  margin-top: var(--lv-s2);
+}
+/* Part 4's change note: one copy per layout, so it never pushes a graph or a slider while they are used. */
+.lv-p4-change-below {
+  display: none;
+}
+@media (max-width: 999px) {
+  .lv-p4-change-panel {
+    display: none;
+  }
+  .lv-p4-change-below {
+    display: block;
+  }
+}
+@media (min-width: 1000px) {
+  .lv-p4-controls > .lv-p4-change-panel {
+    grid-column: 1 / -1;
+  }
+}
+/* Part 1's graph cards: slightly tighter padding, so a graph and its row of sliders share a 768 px-tall screen. */
+.lv-p1-work > .lv-viz {
+  padding: var(--lv-s4);
+}

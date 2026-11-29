@@ -40,10 +40,15 @@ async function gap(a: Locator, b: Locator): Promise<number> {
   return Math.hypot(dx, dy);
 }
 
-/** Centres of the plotted points (circles and squares), in pixels from the graph's top-left corner. */
+/** Centres of the plotted points' markers, in pixels from the graph's top-left corner. */
 async function centres(svg: Locator): Promise<{ x: number; y: number }[]> {
   return svg.evaluate((el) =>
-    [...el.querySelectorAll('g[clip-path] circle, g[clip-path] rect')].map((m) => {
+    // Each point's own marker: a circle (r 7 in coordinate plots, 9 in decision charts) or a square, not its rings.
+    [
+      ...el.querySelectorAll(
+        '[data-point] > rect, [data-point] > circle[r="7"], [data-point] > circle[r="9"]',
+      ),
+    ].map((m) => {
       const r = m.getBoundingClientRect();
       const o = el.getBoundingClientRect();
       return { x: r.x - o.x + r.width / 2, y: r.y - o.y + r.height / 2 };
@@ -79,6 +84,7 @@ test('Part 1: the x′ row moves points only sideways, the y′ row only up or d
     await expect(y.locator(`[data-control="${id}"]`)).toHaveCount(1);
   const after = page.locator('[data-plot="after"] svg');
   const before = await centres(after);
+  expect(before).toHaveLength(8);
   await set(page, 'p1:b0', '0.5');
   const shifted = await centres(after);
   for (let i = 0; i < before.length; i++) {
@@ -100,27 +106,32 @@ test('Part 1: the x′ row moves points only sideways, the y′ row only up or d
   );
 });
 
-test('Part 4: hidden bias 1 moves hidden points sideways, hidden bias 2 up or down', async ({ page }) => {
+test('Part 4: hidden bias 1 moves hidden points sideways, hidden bias 2 up or down (in a fixed frame)', async ({
+  page,
+}) => {
   await page.goto(URL);
   const hidden = page.locator('[data-plot="hidden"] svg[aria-label^="Hidden space"]');
   await expect(page.locator('.lv-p4-bias[data-axis="horizontal"] [data-control="p4:b0"]')).toHaveCount(1);
   await expect(page.locator('.lv-p4-bias[data-axis="vertical"] [data-control="p4:b1"]')).toHaveCount(1);
   const before = await centres(hidden);
-  await set(page, 'p4:b0', '0.5');
+  expect(before).toHaveLength(4);
+  // Values that keep the hidden-space frame as it is (it grows in whole steps when points near an edge, ADR-109),
+  // so a move on screen is a move of the point, not a change of scale.
+  await set(page, 'p4:b0', '-0.2');
   const after = await centres(hidden);
-  // Linear activation: every point moves right by the same amount and not vertically.
+  // No activation: every point moves left by the same amount and not vertically.
   for (let i = 0; i < before.length; i++) {
-    expect(after[i].x - before[i].x).toBeGreaterThan(5);
+    expect(before[i].x - after[i].x).toBeGreaterThan(5);
     expect(Math.abs(after[i].y - before[i].y)).toBeLessThan(0.5);
   }
-  await set(page, 'p4:b1', '-0.5');
+  await set(page, 'p4:b1', '-0.8');
   const up = await centres(hidden);
   for (let i = 0; i < before.length; i++) {
     expect(after[i].y - up[i].y).toBeGreaterThan(5);
     expect(Math.abs(up[i].x - after[i].x)).toBeLessThan(0.5);
   }
   await expect(page.locator('[data-value="output-inputs"]')).toContainText(
-    'hidden 1 = 1.50, hidden 2 = 0.50',
+    'hidden 1 = 0.80, hidden 2 = 0.20',
   );
 });
 
