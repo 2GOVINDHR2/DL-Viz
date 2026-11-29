@@ -1081,3 +1081,41 @@ Also clarified:
   - Break the solution: explored when, with ReLU on, a hidden-bias change changes the number classified correctly.
 - **`TransformPlot`** (used only here) got darker axes, tick labels, named axes, a visible title, and clip ids from `useId`, since titles can repeat.
 - **Shared helper.** A negative value added as a term is written "+ (−0.70)" in Experiments 01–03 (`plus` in `exp01/calc.tsx`).
+
+## ADR-108 — 2026-11-29 — Level 1 Experiment 04 (Multilayer Perceptron) redesigned beginner-first
+- **Audit first: the engine is sound.** The page's default is 2 → 4 → 1 (tanh hidden, sigmoid output), cross-entropy, SGD with learning rate 1, batch size 2, 150 epochs and seed 3, which is 17 parameters.
+  - **The default learns.** On the engine the loss goes from 0.680 to 0.0094, with 4 of 4 correct. All of seeds 1–10 reach 4 of 4.
+  - **The reported 50% run.** It matches settings changed from the default (83 parameters = 2 → 6 → 8 → 1, at learning rate 10). Learning rate 10 saturates the sigmoid output for every architecture tried: the loss sticks at 8.059 = −ln(10⁻⁷) ÷ 2, meaning two confident wrong answers clipped at 10⁻⁷, so 2 of 4. Only the step size causes this; there is no gradient, loss or update bug.
+  - **Batches and shuffling.** Updates per epoch equal 4 ÷ batch size, every update changes every parameter, and the order is shuffled each epoch.
+  - **The record** holds the forward and backward passes and every update. `tests/unit/level1-exp04.test.ts` asserts all of these facts.
+- **Order of the page.** The page shows a concrete picture first, then the idea in plain words, then the term, then the real calculation, then experimenting:
+  - **Key Ideas:** an illustrated, colour-coded network with a stepped flow, and a real untrained prediction for (0, 1). The engine gives 0.63; the brief's 0.38 was illustrative, and the page shows the real value.
+  - **Part 1:** the recommended network explained layer by layer, each connection's real starting weight, one hidden neuron's calculation, and the parameter arithmetic per layer. "Change the network" offers the options, the activations explained, and the note that the output always uses Sigmoid.
+  - **Part 2:** one genuine training step on (0, 1) at the learner's learning rate (`oneStep` records it through `TraceStore.generate`): prediction, comparison, cross-entropy loss, backward pass and update before → step → after, then the new prediction. "Gradient", "backpropagation" and "gradient descent" are introduced at that point. Then:
+    - the loss demo, showing squared error and cross-entropy as different engine-computed losses;
+    - real full-batch steps at learning rates 0.1, 1 and 10;
+    - an epoch, played out;
+    - batches and their update counts.
+  - **Part 3:** the three-run learning-rate comparison (same seed, loss, data and batch size), with each curve explained from its recorded values; the settings with descriptions and recommended values; the epoch flow (batch → update → … → epoch complete).
+  - **Part 4:** the progress chart explained, then the trained network's four predictions, then the record introduced at three levels (epoch; batch and example; individual calculations).
+- **Learning-rate steps use the full batch.** A single-example step raised the average loss at every learning rate, which would have contradicted "suitable", so the comparison uses real full-batch steps. From an average loss of 0.718: 0.1 gives 0.680 after 20 steps, 1 gives 0.602, and 10 gives 7.838.
+- **The final result is exact.** The per-epoch evaluation records no per-example predictions. The final predictions are therefore an engine probe with the parameters from the record's last updates, and their mean cross-entropy equals the recorded final loss (tested to 10⁻¹⁰).
+- **Shared explorer: opt-in only.** `TraceWording` gained optional `detailLabels`, `stepWords`, `positionLabel` and `explain`, and `TraceExplorer` gained an optional `aside` slot. Experiment 04 passes `EXP04_WORDING`:
+  - learner labels: "Individual calculations", "Position in the training record";
+  - the gradient named;
+  - for each calculation, "What is happening / Why / Inputs / Calculation / Result / Used next", read from the record, with the raw instruction under "Advanced";
+  - `TraceNetwork` beside the detail panel, highlighting the layer, neurons, connections or biases of the current step.
+
+  Other pages keep their wording, and Levels 2–4 are unchanged.
+- **Colours** (Experiment 04 only): inputs blue, hidden purple, output light grey, weights and biases amber, loss red, correct green. Experiments 01–03 keep purple for weights.
+- **Vocabulary.** "Gradient" and "backpropagation" are now introduced at Experiment 04 in `LEVEL1_TERMS`, as the brief asks. "Chain rule" and "derivative" remain later terms.
+- **Exploration.** Each activity completes on its intended result, not on a control:
+  - Too small a network: both a 1-neuron and the recommended network have been trained.
+  - Too large a step: a run at learning rate 10 has been trained.
+  - One example at a time: with a batch-size-1 run, an epoch has been opened.
+  - Watch a weight change: the followed weight's update has been reached.
+  - Down to the operations: at the individual-calculation level, a forward, backward or update step has been reached.
+- **Assessment.** The fixed questions cover epoch, learning rate (as a curve scenario), loss, reading a loss curve and the training loop. The live questions cover updates per epoch and the learner's own run.
+  - Every distractor's feedback explains the right answer.
+  - `docs/LEVEL1-EXP04-ASSESSMENT.md` maps objectives to questions and gives equivalent variants for a separate pre-test and post-test.
+  - The optional reflection is not stored or sent.

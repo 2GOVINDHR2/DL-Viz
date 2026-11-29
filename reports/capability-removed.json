@@ -2583,5 +2583,220 @@
     "key": "learn: experiment 03|information|legend: Predict the output · uses your current settingsWith the hidden activation set to none (linear) and the hidden biases on ",
     "adr": "ADR-107",
     "why": "the live prediction was reworded (stated rule, settings and input)"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|control|check:m-loss:0 (radio): The one that predicts #",
+    "adr": "ADR-108",
+    "why": "the loss question was rewritten (network A 0.9 / network B 0.1, target 0), with explained distractors"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|control|check:m-loss:1 (radio): The one that predicts #",
+    "adr": "ADR-108",
+    "why": "the loss question was rewritten (network A 0.9 / network B 0.1, target 0), with explained distractors"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|control|check:m-loss:2 (radio): They are equal",
+    "adr": "ADR-108",
+    "why": "the loss question was rewritten (network A 0.9 / network B 0.1, target 0), with explained distractors"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|control|check:m-lr:0 (radio): How large each adjustment of the parameters is",
+    "adr": "ADR-108",
+    "why": "the learning-rate question became a scenario about two loss curves, with explained distractors"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|control|check:m-lr:1 (radio): How many examples are processed together",
+    "adr": "ADR-108",
+    "why": "the learning-rate question became a scenario about two loss curves, with explained distractors"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|control|check:m-lr:2 (radio): How many neurons each layer has",
+    "adr": "ADR-108",
+    "why": "the learning-rate question became a scenario about two loss curves, with explained distractors"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|control|trace:detail:operations (radio): Operations",
+    "adr": "ADR-108",
+    "why": "relabelled \"Individual calculations\" (same control)"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|control|trace:detail:stages (radio): Stages",
+    "adr": "ADR-108",
+    "why": "relabelled \"Epochs and stages\" (same control)"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|control|trace:node:operation (button): finish this layer (backwards)##(done)",
+    "adr": "ADR-108",
+    "why": "the record’s steps are now named in Experiment 04’s wording (gradients named after Part 2 introduces them)"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|control|trace:node:operation (button): pass the adjustment signal back through the activation##(done)",
+    "adr": "ADR-108",
+    "why": "the record’s steps are now named in Experiment 04’s wording (gradients named after Part 2 introduces them)"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|control|trace:node:operation (button): work out how each bias should change##(done)",
+    "adr": "ADR-108",
+    "why": "the record’s steps are now named in Experiment 04’s wording (gradients named after Part 2 introduces them)"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|control|trace:node:operation (button): work out how each weight should change##(done)",
+    "adr": "ADR-108",
+    "why": "the record’s steps are now named in Experiment 04’s wording (gradients named after Part 2 introduces them)"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|control|trace:node:phase (button): Backward: work out how to adjustbackward(done)",
+    "adr": "ADR-108",
+    "why": "the record’s steps are now named in Experiment 04’s wording (gradients named after Part 2 introduces them)"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|control|trace:position (range): Position in the record# / #",
+    "adr": "ADR-108",
+    "why": "relabelled \"Position in the training record\" (same control)"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|control|trace:size:operation (radio): Operation",
+    "adr": "ADR-108",
+    "why": "relabelled \"Calculation\" (same control)"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|disclosure|The recorded instruction ##: BACKWARD_LAYER_END",
+    "adr": "ADR-108",
+    "why": "now \"Advanced: The recorded instruction …\", below the plain-language explanation"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|information|caption: Parameters per layer",
+    "adr": "ADR-108",
+    "why": "replaced by the per-layer parameter arithmetic, e.g. 4 neurons × (2 weights + 1 bias) = 12"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|information|h2: Afterwards you will understand",
+    "adr": "ADR-108",
+    "why": "the heading became \"By the end, you should understand\""
+  },
+  {
+    "key": "learn: experiment 04 (trained)|information|h2: In this experiment you will",
+    "adr": "ADR-108",
+    "why": "the heading became \"What you will learn\""
+  },
+  {
+    "key": "learn: experiment 04 (trained)|information|h3: The words you need for training",
+    "adr": "ADR-108",
+    "why": "Part 3 became \"Understanding training behaviour\"; the terms are introduced in Part 2"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|information|h4: How far off is a prediction?",
+    "adr": "ADR-108",
+    "why": "renamed \"Try it: how far off is a prediction?\" (now shows squared error and cross-entropy)"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|information|h4: The learning loop",
+    "adr": "ADR-108",
+    "why": "replaced by \"One learning step, for real\" (a recorded engine step instead of example numbers)"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|information|legend: Multiple choiceWhat does the learning rate control?",
+    "adr": "ADR-108",
+    "why": "the learning-rate question was rewritten as a scenario"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|information|legend: Predict the output · uses your current settingsWith your batch size of # and the # XOR examples, how many batches, and s",
+    "adr": "ADR-108",
+    "why": "the live batch question was reworded (updates per epoch)"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|information|legend: Scenario · uses your current settingsLook at the loss chart of run #. Compared with after epoch # the loss at the end of",
+    "adr": "ADR-108",
+    "why": "the live run question was reworded (\"your run\")"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|information|legend: ScenarioA network predicts # for an example whose target is #. Another predicts # for the same example. Which has the la",
+    "adr": "ADR-108",
+    "why": "the loss question was rewritten (network A / network B)"
+  },
+  {
+    "key": "learn: experiment 04 (trained)|information|legend: Target",
+    "adr": "ADR-108",
+    "why": "renamed \"Target (correct answer)\""
+  },
+  {
+    "key": "learn: experiment 04|control|check:m-loss:0 (radio): The one that predicts #",
+    "adr": "ADR-108",
+    "why": "the loss question was rewritten (network A 0.9 / network B 0.1, target 0), with explained distractors"
+  },
+  {
+    "key": "learn: experiment 04|control|check:m-loss:1 (radio): The one that predicts #",
+    "adr": "ADR-108",
+    "why": "the loss question was rewritten (network A 0.9 / network B 0.1, target 0), with explained distractors"
+  },
+  {
+    "key": "learn: experiment 04|control|check:m-loss:2 (radio): They are equal",
+    "adr": "ADR-108",
+    "why": "the loss question was rewritten (network A 0.9 / network B 0.1, target 0), with explained distractors"
+  },
+  {
+    "key": "learn: experiment 04|control|check:m-lr:0 (radio): How large each adjustment of the parameters is",
+    "adr": "ADR-108",
+    "why": "the learning-rate question became a scenario about two loss curves, with explained distractors"
+  },
+  {
+    "key": "learn: experiment 04|control|check:m-lr:1 (radio): How many examples are processed together",
+    "adr": "ADR-108",
+    "why": "the learning-rate question became a scenario about two loss curves, with explained distractors"
+  },
+  {
+    "key": "learn: experiment 04|control|check:m-lr:2 (radio): How many neurons each layer has",
+    "adr": "ADR-108",
+    "why": "the learning-rate question became a scenario about two loss curves, with explained distractors"
+  },
+  {
+    "key": "learn: experiment 04|information|caption: Parameters per layer",
+    "adr": "ADR-108",
+    "why": "replaced by the per-layer parameter arithmetic, e.g. 4 neurons × (2 weights + 1 bias) = 12"
+  },
+  {
+    "key": "learn: experiment 04|information|h2: Afterwards you will understand",
+    "adr": "ADR-108",
+    "why": "the heading became \"By the end, you should understand\""
+  },
+  {
+    "key": "learn: experiment 04|information|h2: In this experiment you will",
+    "adr": "ADR-108",
+    "why": "the heading became \"What you will learn\""
+  },
+  {
+    "key": "learn: experiment 04|information|h3: The words you need for training",
+    "adr": "ADR-108",
+    "why": "Part 3 became \"Understanding training behaviour\"; the terms are introduced in Part 2"
+  },
+  {
+    "key": "learn: experiment 04|information|h4: How far off is a prediction?",
+    "adr": "ADR-108",
+    "why": "renamed \"Try it: how far off is a prediction?\" (now shows squared error and cross-entropy)"
+  },
+  {
+    "key": "learn: experiment 04|information|h4: The learning loop",
+    "adr": "ADR-108",
+    "why": "replaced by \"One learning step, for real\" (a recorded engine step instead of example numbers)"
+  },
+  {
+    "key": "learn: experiment 04|information|legend: Multiple choiceWhat does the learning rate control?",
+    "adr": "ADR-108",
+    "why": "the learning-rate question was rewritten as a scenario"
+  },
+  {
+    "key": "learn: experiment 04|information|legend: Predict the output · uses your current settingsWith your batch size of # and the # XOR examples, how many batches, and s",
+    "adr": "ADR-108",
+    "why": "the live batch question was reworded (updates per epoch)"
+  },
+  {
+    "key": "learn: experiment 04|information|legend: ScenarioA network predicts # for an example whose target is #. Another predicts # for the same example. Which has the la",
+    "adr": "ADR-108",
+    "why": "the loss question was rewritten (network A / network B)"
+  },
+  {
+    "key": "learn: experiment 04|information|legend: Target",
+    "adr": "ADR-108",
+    "why": "renamed \"Target (correct answer)\""
   }
 ]
