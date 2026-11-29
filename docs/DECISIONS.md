@@ -1119,3 +1119,19 @@ Also clarified:
   - Every distractor's feedback explains the right answer.
   - `docs/LEVEL1-EXP04-ASSESSMENT.md` maps objectives to questions and gives equivalent variants for a separate pre-test and post-test.
   - The optional reflection is not stored or sent.
+
+## ADR-109 — 2026-11-29 — Level 1 Experiment 03, Stage 2: correctness fixes M1–M4 (audit: reports/LEVEL1-EXP03-AUDIT.md)
+- **M1, the written calculation adds up.** Part 4's output panel, "Show the calculation", the live question's feedback and the explore explanations now print each example's numbers at one precision: the fewest decimals, from 2 to 6, at which every number of that example's calculation is exact (`precisionFor`).
+  - The operands shown therefore reproduce the results shown. If 6 decimals are not enough, the line uses "≈" and says the values are rounded.
+  - Numbers are printed with `fixed`, never in scientific notation.
+  - The decision sentence comes from `thresholdWords`, which states the side of 0 and the output for the rule "1 when z ≥ 0":
+    - exactly 0 reaches the threshold;
+    - |z| < 0.01 reads "slightly below/above 0 (by …)";
+    - a value too small to show is called "a tiny amount below/above 0".
+  - The output panel adds that note whenever |z| < 0.01.
+  - The audit's case, hidden bias 1 = 0.499, now reads "0.499 + 0.000 + (−0.500) = −0.001 … slightly below 0 (by 0.001), so the output is 0". It used to read "0.50 + (0.00) + (−0.5) = −1.0e-3" next to "4 of 4".
+  - The engine and its results are unchanged: this was a presentation defect.
+- **Shared formatting.** `digitsFor` and `plus` moved to `src/learn/format.ts` unchanged and are re-exported from `level1/exp01/calc.tsx`, so Experiments 01 and 02 behave exactly as before (tested). `precisionFor`, `fixed`, `plusFixed` and `thresholdWords` are new in `format.ts`. Part 1's live equations also use `precisionFor`; the default display is unchanged at two decimals.
+- **M2, the explanation follows the data.** `hiddenStory` compares the engine's hidden points with and without ReLU and names exactly the examples that moved, with both positions. At the default biases: "ReLU moves (0, 0) from (0, −1) to (0, 0)". It also names the examples that share a spot, and whether the output line separates the classes. Without an activation, it states the order of the classes along the line. The incorrect "(1, 1) moves away" is gone. Tests cover 30 ReLU bias settings.
+- **M3, no point leaves the hidden-space plot.** `hiddenFrame` keeps the default view (−0.6 … 2.4). When a hidden point would come within 0.4 of an edge, the view grows outward in whole steps, only as far as needed, and stays square so the output line keeps its true slope. Within a step it does not change, so small bias changes do not re-zoom. This is done in Experiment 03's own grid request; `DecisionBoundary` is unchanged for every other page. Tested for 48 bias and activation settings, and in the browser at hidden bias 1 = 2.
+- **M4.** Part 3's best score moved from a state update during render into an effect; its behaviour is unchanged.

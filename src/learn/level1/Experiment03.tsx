@@ -20,12 +20,11 @@ import type { LiveQuestion } from '../components/KnowledgeCheck';
 import { MathNote } from '../components/MathNote';
 import { Disclosure, EngineBadge, ErrorNote, Segmented, Term, ValueSlider } from '../components/ui';
 import { probe, probeGrid, stepRule } from '../engine/probe';
-import { fmt } from '../format';
+import { fixed, fmt, plusFixed, precisionFor, thresholdWords } from '../format';
 import { signal } from '../signals';
 import { BoundaryLegend, DecisionBoundary } from '../viz/DecisionBoundary';
 import { TransformPlot, type PlotPoint } from '../viz/TransformPlot';
 import { perceptronRows } from './Experiment02';
-import { plus } from './exp01/calc';
 
 const EXP = level1ById('03')!;
 
@@ -128,7 +127,10 @@ export const rowsOf = (W: number[], b: number[]) => [
 ];
 /** "x′ = (x₁ × 1.00) + (x₂ × 0.80) + 0.00", for each row. */
 export function layerEquations(W: number[], b: number[]): string[] {
-  return rowsOf(W, b).map((r) => `${r.out} = (x₁ × ${fmt(r.w[0])}) + (x₂ × ${fmt(r.w[1])}) ${plus(r.b)}`);
+  const { d } = precisionFor([...W, ...b]);
+  return rowsOf(W, b).map(
+    (r) => `${r.out} = (x₁ × ${fixed(r.w[0], d)}) + (x₂ × ${fixed(r.w[1], d)}) ${plusFixed(r.b, d)}`,
+  );
 }
 /** The layer squashes the plane onto a line (or a point) when its two rows are proportional. */
 export const squashes = (W: number[]): boolean => Math.abs(W[0] * W[3] - W[1] * W[2]) < 1e-9;
@@ -551,7 +553,9 @@ function Part3() {
     }
   }, [w, b]);
   const correct = result.rows.filter((r) => r.output === r.target).length;
-  if (correct > best) setBest(correct);
+  useEffect(() => {
+    setBest((b) => Math.max(b, correct));
+  }, [correct]);
   const changed = (): void => {
     setMoved(true);
     signal('xor-linear-changed');
@@ -678,6 +682,28 @@ export interface XorRow {
   target: number;
 }
 
+/** The hidden-space plot's visible square at its smallest: hidden values −0.6 … 2.4 (the default configuration). */
+export const HIDDEN_VIEW: [number, number] = [-0.6, 2.4];
+/** How far inside the visible square a point must stay (hidden-value units), so its marker and label fit. */
+export const HIDDEN_MARGIN = 0.4;
+
+/**
+ * The frame for the hidden-space plot (M3, ADR-109): the visible square grows to hold every hidden point with a
+ * margin, grows outward from HIDDEN_VIEW in whole steps only when a point needs room (so the default view is
+ * unchanged and small bias changes do not re-zoom), and stays
+ * square (so the output line keeps its true slope). The grid's bounds are the frame given here.
+ */
+export function hiddenFrame(points: number[][]): [number, number, number, number] {
+  const vals = points.flat().filter(Number.isFinite);
+  const need = vals.length
+    ? [Math.min(...vals) - HIDDEN_MARGIN, Math.max(...vals) + HIDDEN_MARGIN]
+    : HIDDEN_VIEW;
+  // Grow outward from the default edges in whole steps, only as far as a point needs.
+  const lo = HIDDEN_VIEW[0] - Math.max(0, Math.ceil(HIDDEN_VIEW[0] - need[0] - 1e-9));
+  const hi = HIDDEN_VIEW[1] + Math.max(0, Math.ceil(need[1] - HIDDEN_VIEW[1] - 1e-9));
+  return [lo, hi, lo, hi];
+}
+
 /** The XOR network's rows, decision regions and hidden-space boundary, from the engine. */
 export function xorNetRun(s: XorNetSetting) {
   const params = {
@@ -706,7 +732,7 @@ export function xorNetRun(s: XorNetSetting) {
   const hiddenGrid = probeGrid(
     { inputShape: [2], layers: [{ type: 'dense', units: 1, activation: 'linear' }] },
     { 'L1.W': EXP03_XOR_NET.output.W, 'L1.b': EXP03_XOR_NET.output.b },
-    [-0.6, 2.4, -0.6, 2.4],
+    hiddenFrame(rows.map((r) => r.hidden)),
     40,
   );
   return { r, rows, grid, hiddenGrid };
@@ -723,7 +749,7 @@ export function xorQuestions(s: XorNetSetting): LiveQuestion[] {
   const each = rows
     .map(
       (r) =>
-        `(${r.x.join(', ')}): z = ${fmt(r.z)} → ${r.output} (target ${r.target}${r.output === r.target ? ', right' : ', wrong'})`,
+        `(${r.x.join(', ')}): z = ${fixed(r.z, rowPrecision(r, s).d)} → ${r.output} (target ${r.target}${r.output === r.target ? ', right' : ', wrong'})`,
     )
     .join('; ');
   const why =
@@ -747,6 +773,75 @@ export function xorQuestions(s: XorNetSetting): LiveQuestion[] {
   ];
 }
 
+/** A value at the fewest decimals that show it exactly: 0, −1, 0.4, 0.499. */
+const short = (x: number): string =>
+  Number.isInteger(x)
+    ? fixed(x, 0)
+    : fixed(x, precisionFor([x], 1, 6).d)
+        .replace(/(\.\d*?)0+$/, '$1')
+        .replace(/\.$/, '');
+const pt = (v: number[]) => `(${v.map(short).join(', ')})`;
+
+/**
+ * Every number of one example's Part 4 calculation, and the decimals that show them all exactly (M1, ADR-109): the
+ * written operands then reproduce the written results, and nothing is in scientific notation.
+ */
+export function rowPrecision(row: XorRow, s: XorNetSetting): { d: number; exact: boolean } {
+  return precisionFor([
+    ...row.x,
+    ...EXP03_XOR_NET.hidden.W,
+    ...s.hiddenBias,
+    ...row.hiddenProducts.flat(),
+    ...row.hiddenZ,
+    ...row.hidden,
+    ...EXP03_XOR_NET.output.W,
+    ...EXP03_XOR_NET.output.b,
+    ...row.outputProducts,
+    row.z,
+  ]);
+}
+
+/**
+ * What the activation did to the hidden points, derived from the engine's rows with and without ReLU (M2, ADR-109):
+ * which examples moved (and from where to where), which share a spot, and whether the output line separates them.
+ */
+export function hiddenStory(s: XorNetSetting): string {
+  const now = xorNetRun(s).rows;
+  const correct = now.filter((r) => r.output === r.target).length;
+  const same = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]) < 1e-12);
+  const shared = now.flatMap((r, i) =>
+    now
+      .slice(i + 1)
+      .filter((q) => same(q.hidden, r.hidden))
+      .map((q) => `${pt(r.x)} and ${pt(q.x)}`),
+  );
+  const sharedText = shared.length ? ` ${shared.join('; ')} land on the same spot.` : '';
+  if (s.activation === 'relu') {
+    const lin = xorNetRun({ ...s, activation: 'linear' }).rows;
+    const moved = now.filter((r, i) => !same(r.hidden, lin[i].hidden));
+    const movedText = moved.length
+      ? `ReLU moves ${moved.map((r) => `${pt(r.x)} from ${pt(lin[now.indexOf(r)].hidden)} to ${pt(r.hidden)}`).join(' and ')}: its negative hidden values become 0.`
+      : 'With these biases ReLU changes no point: every hidden value is already 0 or more, so the arrangement is the same as with no activation.';
+    return `${movedText}${sharedText} ${
+      correct === 4
+        ? 'Now the output neuron’s straight line separates the two classes.'
+        : `The output neuron’s line gets ${correct} of 4 right with these biases. Try the default biases (0 and −1).`
+    }`;
+  }
+  // No activation: both hidden neurons get the same x₁ + x₂ (all hidden weights are 1), so the points lie on a line.
+  const order = [...now]
+    .sort((a, b) => a.hidden[0] - b.hidden[0])
+    .map((r) => r.target)
+    .join('');
+  const between =
+    order === '0110'
+      ? ', with the two 1s between the two 0s'
+      : order === '1001'
+        ? ', with the two 0s between the two 1s'
+        : '';
+  return `Without an activation, the hidden layer only moves the points along one straight line${between}, so no straight line can split them.${sharedText}`;
+}
+
 const ACT_TEXT = {
   linear: {
     what: 'The hidden neurons pass their calculated values forward without applying a nonlinear change. The network still behaves like a combination of linear or affine transformations.',
@@ -760,45 +855,48 @@ const ACT_TEXT = {
   },
 };
 
-function XorCalculation({ row, s }: { row: XorRow; s: XorNetSetting }) {
+export function XorCalculation({ row, s }: { row: XorRow; s: XorNetSetting }) {
   const hw = EXP03_XOR_NET.hidden.W;
   const ow = EXP03_XOR_NET.output.W;
+  const ob = EXP03_XOR_NET.output.b[0];
   const relu = s.activation === 'relu';
+  const { d, exact } = rowPrecision(row, s);
+  const f = (v: number) => fixed(v, d);
+  const eq = exact ? '=' : '≈';
+  const t = thresholdWords(row.z, d);
   return (
-    <div className="lv-n1-calc" data-calc={row.x.join(',')}>
+    <div className="lv-n1-calc" data-calc={row.x.join(',')} data-digits={d}>
       <p>
         <strong>Input:</strong> x₁ = {row.x[0]}, x₂ = {row.x[1]}
       </p>
       <h4>1–2 · Each hidden neuron’s weighted sum</h4>
       {[0, 1].map((j) => (
         <div key={j}>
-          <p className="lv-n1-eq">
-            hidden {j + 1}: z = (x₁ × {fmt(hw[j], 0)}) + (x₂ × {fmt(hw[2 + j], 0)}) {plus(s.hiddenBias[j])} ={' '}
-            {fmt(row.hiddenProducts[j][0])} + {fmt(row.hiddenProducts[j][1])} {plus(s.hiddenBias[j])} ={' '}
-            {fmt(row.hiddenZ[j])}
+          <p className="lv-n1-eq" data-eq={`hz${j}`}>
+            hidden {j + 1}: z = (x₁ × {fixed(hw[j], 0)}) + (x₂ × {fixed(hw[2 + j], 0)}){' '}
+            {plusFixed(s.hiddenBias[j], d)} = {f(row.hiddenProducts[j][0])} + {f(row.hiddenProducts[j][1])}{' '}
+            {plusFixed(s.hiddenBias[j], d)} {eq} {f(row.hiddenZ[j])}
           </p>
         </div>
       ))}
       <h4>3 · The activation ({relu ? 'ReLU' : 'none'})</h4>
       {[0, 1].map((j) => (
-        <p key={j} className="lv-n1-eq">
-          hidden {j + 1} = {relu ? `ReLU(${fmt(row.hiddenZ[j])})` : fmt(row.hiddenZ[j])} ={' '}
-          {fmt(row.hidden[j])}
+        <p key={j} className="lv-n1-eq" data-eq={`ha${j}`}>
+          hidden {j + 1} = {relu ? `ReLU(${f(row.hiddenZ[j])})` : f(row.hiddenZ[j])} = {f(row.hidden[j])}
           {relu && (row.hiddenZ[j] < 0 ? '   (negative → 0)' : '   (not negative → unchanged)')}
         </p>
       ))}
       <h4>4 · The output neuron combines the hidden values</h4>
-      <p className="lv-n1-eq">
-        z = ({fmt(row.hidden[0])} × {fmt(ow[0], 0)}) + ({fmt(row.hidden[1])} × {fmt(ow[1], 0)}) + (
-        {fmt(EXP03_XOR_NET.output.b[0], 1)}) = {fmt(row.outputProducts[0])} + ({fmt(row.outputProducts[1])}) +
-        ({fmt(EXP03_XOR_NET.output.b[0], 1)}) = {fmt(row.z)}
+      <p className="lv-n1-eq" data-eq="z">
+        z = ({f(row.hidden[0])} × {fixed(ow[0], 0)}) + ({f(row.hidden[1])} × {fixed(ow[1], 0)}){' '}
+        {plusFixed(ob, d)} = {f(row.outputProducts[0])} {plusFixed(row.outputProducts[1], d)}{' '}
+        {plusFixed(ob, d)} {eq} {f(row.z)}
       </p>
       <h4>5 · The decision</h4>
-      <p>
-        z = {fmt(row.z)} is{' '}
-        {row.z >= 0 ? 'at least 0, so the network outputs 1' : 'below 0, so the network outputs 0'}. XOR
-        expects {row.target}: {row.output === row.target ? '✓ correct' : '✕ wrong'}.
+      <p data-value="decision">
+        {t.text}. XOR expects {row.target}: {row.output === row.target ? '✓ correct' : '✕ wrong'}.
       </p>
+      {!exact && <p className="lv-small lv-muted">These values are rounded to {d} decimals.</p>}
     </div>
   );
 }
@@ -831,6 +929,7 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
   };
   const label = (x: number[]) => `(${x.join(', ')})`;
   const row = result.rows[focus];
+  const rd = row ? rowPrecision(row, s).d : 2;
   return (
     <section className="lv-part" aria-labelledby="lv-p4h">
       <p className="lv-part-kicker">Part 4</p>
@@ -938,9 +1037,7 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
                 These are the same four XOR examples, but shown using the values produced by the hidden layer.
                 The activation function changes where these points are placed. The output neuron then attempts
                 to separate the two groups using a straight decision boundary.{' '}
-                {s.activation === 'relu'
-                  ? `With ReLU, (0, 1) and (1, 0) land on the same spot, and (1, 1) moves away from the line of the others. ${correct === 4 ? 'Now the output neuron’s straight line separates the classes.' : 'With these biases the output neuron’s line does not separate them yet. Try the default biases (0 and −1).'}`
-                  : 'Without an activation, the hidden layer only moves the points along one straight line, with the two 1s between the two 0s, so no straight line can split them.'}
+                <span data-value="hidden-story">{hiddenStory(s)}</span>
               </p>
             </div>
           </div>
@@ -959,7 +1056,7 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
               <dl className="lv-kv">
                 <dt>Its inputs (from the hidden layer)</dt>
                 <dd className="lv-mono" data-value="output-inputs">
-                  hidden 1 = {fmt(row.hidden[0])}, hidden 2 = {fmt(row.hidden[1])}
+                  hidden 1 = {fixed(row.hidden[0], rd)}, hidden 2 = {fixed(row.hidden[1], rd)}
                 </dd>
                 <dt>Its weights and bias</dt>
                 <dd className="lv-mono">
@@ -968,13 +1065,18 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
                 </dd>
                 <dt>Weighted sum z</dt>
                 <dd className="lv-mono" data-value="output-z">
-                  {fmt(row.z)}
+                  {fixed(row.z, rd)}
                 </dd>
                 <dt>Output (1 when z ≥ 0)</dt>
                 <dd className="lv-mono" data-value="output-a">
                   {row.output} · XOR expects {row.target} {row.output === row.target ? '✓' : '✕'}
                 </dd>
               </dl>
+              {Math.abs(row.z) < 0.01 && (
+                <p className="lv-small" data-value="threshold-note">
+                  {thresholdWords(row.z, rd).text}.
+                </p>
+              )}
             </section>
           )}
           {row && (
@@ -1080,14 +1182,11 @@ export function Experiment03() {
             <ul className="lv-p2-summary">
               {rows.map((r) => (
                 <li key={r.x.join(',')}>
-                  ({r.x.join(', ')}) → hidden ({r.hidden.map((v) => fmt(v)).join(', ')})
+                  ({r.x.join(', ')}) → hidden {pt(r.hidden)}
                 </li>
               ))}
             </ul>
-            <p>
-              ReLU turned every negative hidden value into 0, which moved (0, 0) and changed the shape of the
-              arrangement.
-            </p>
+            <p>{hiddenStory(xor)}</p>
           </>
         );
       }
@@ -1103,7 +1202,7 @@ export function Experiment03() {
             <ul className="lv-p2-summary">
               {rows.map((r) => (
                 <li key={r.x.join(',')}>
-                  ({r.x.join(', ')}) → hidden ({r.hidden.map((v) => fmt(v)).join(', ')}) → z = {fmt(r.z)} →{' '}
+                  ({r.x.join(', ')}) → hidden {pt(r.hidden)} → z = {fixed(r.z, rowPrecision(r, xor).d)} →{' '}
                   {r.output} {r.output === r.target ? '✓' : '✕'}
                 </li>
               ))}

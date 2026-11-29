@@ -86,8 +86,8 @@ test('Part 4: ReLU, the linked graphs, the output neuron and the calculation', a
   const calc = page.locator('[data-calc="0,0"]');
   await expect(calc).toContainText('hidden 2 = ReLU(−1.00) = 0.00');
   await expect(calc).toContainText('(negative → 0)');
-  await expect(calc).toContainText('z = (0.00 × 1) + (0.00 × −2) + (−0.5)');
-  await expect(calc).toContainText('below 0, so the network outputs 0');
+  await expect(calc).toContainText('z = (0.00 × 1) + (0.00 × −2) + (−0.50)');
+  await expect(calc).toContainText('z = −0.50 is below 0, so the output is 0');
 });
 
 test('Part 4: changing a hidden bias under ReLU can break the solution, and the question follows', async ({
@@ -106,4 +106,37 @@ test('Part 4: changing a hidden bias under ReLU can break the solution, and the 
   await expect(page.locator(`[data-question="l-live"] label`, { hasText: new RegExp(`^${n}$`) })).toHaveCount(
     1,
   );
+});
+
+test('Stage 2: near the threshold the calculation shows the digits it needs, and every hidden point stays in view', async ({
+  page,
+}) => {
+  await page.goto(URL);
+  await page.locator('[data-control="nonlinear:relu"]').check({ force: true });
+  await page.getByText('Change the hidden biases').click();
+  await set(page, 'p4:b0', '0.499');
+  await expect(page.locator('[data-value="p4-score"]')).toHaveText('4 of 4 correct');
+  await page.locator('[data-point="0,0"]').first().click();
+  await expect(page.locator('[data-value="output-z"]')).toHaveText('−0.001');
+  await expect(page.locator('[data-value="threshold-note"]')).toHaveText(
+    'z = −0.001 is slightly below 0 (by 0.001), so the output is 0.',
+  );
+  await page.getByText('Show the calculation').last().click();
+  const calc = page.locator('[data-calc="0,0"]');
+  await expect(calc).toContainText('= 0.499 + 0.000 + (−0.500) = −0.001');
+  await expect(calc).not.toContainText('e-');
+  await expect(page.locator('[data-value="hidden-story"]')).toContainText(
+    'ReLU moves (0, 0) from (0.499, −1) to (0.499, 0)',
+  );
+  // Larger biases: the hidden-space plot grows so that every point stays inside it.
+  await set(page, 'p4:b0', '2');
+  const svg = page.locator('svg[aria-label^="Hidden space"]');
+  const box = (await svg.boundingBox())!;
+  for (const g of await svg.locator('[data-point]').all()) {
+    const b = (await g.locator('circle, rect').last().boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(box.x);
+    expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width);
+    expect(b.y).toBeGreaterThanOrEqual(box.y);
+    expect(b.y + b.height).toBeLessThanOrEqual(box.y + box.height);
+  }
 });

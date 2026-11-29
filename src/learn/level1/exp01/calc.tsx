@@ -35,13 +35,9 @@ export function showA(a: number, act: Exp01Activation = 'sigmoid'): { text: stri
   return { text: tiny ? '0.000' : fmt(a, 3), tiny };
 }
 
-/** Two decimals, unless a typed value needs more to be shown exactly (then up to four). */
-export function digitsFor(values: number[]): number {
-  return values.every((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-9) ? 2 : 4;
-}
-
-/** "+ 0.10", or "+ (−0.70)" for a negative value added as it is (a bias, or a substituted weight). */
-export const plus = (v: number, d = 2): string => (v < 0 ? `+ (${fmt(v, d)})` : `+ ${fmt(v, d)}`);
+/** Moved to src/learn/format.ts (ADR-109); re-exported unchanged for Experiments 01 and 02. */
+export { digitsFor, plus } from '../../format';
+import { digitsFor, plus } from '../../format';
 
 /** "+ 0.10" or "− 0.20": a term after the first in a written sum. */
 const term = (v: number, d: number): string => `${v < 0 ? '−' : '+'} ${fmt(Math.abs(v), d)}`;
