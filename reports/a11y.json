@@ -268,7 +268,7 @@
     "violations": []
   },
   "Level 1 /#/level-1/experiment-03 (light)": {
-    "passes": 30,
+    "passes": 31,
     "violations": []
   },
   "Level 1 /#/level-1/experiment-04 (light)": {
@@ -360,7 +360,7 @@
     "violations": []
   },
   "Level 1 /#/level-1/experiment-03 (dark)": {
-    "passes": 30,
+    "passes": 31,
     "violations": []
   },
   "Level 1 /#/level-1/experiment-04 (dark)": {
