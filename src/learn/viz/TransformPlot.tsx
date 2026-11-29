@@ -60,7 +60,7 @@ export function TransformPlot({
   return (
     <figure style={{ margin: 0 }}>
       <figcaption className="lv-tp-title">{title}</figcaption>
-      <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${title}. ${desc}.`}>
+      <svg viewBox={`0 0 ${size} ${size}`} role={onPick ? 'group' : 'img'} aria-label={`${title}. ${desc}.`}>
         <defs>
           <clipPath id={clip}>
             <rect x={m} y={6} width={size - 6 - m} height={size - m - 6} />
