@@ -2798,5 +2798,10 @@
     "key": "learn: experiment 04|information|legend: Target",
     "adr": "ADR-108",
     "why": "renamed \"Target (correct answer)\""
+  },
+  {
+    "key": "learn: experiment 03|disclosure|Change the hidden biases",
+    "adr": "ADR-110",
+    "why": "the hidden-bias sliders (same data-control p4:b0, p4:b1) are always visible beside the hidden-space graph; nothing to open"
   }
 ]

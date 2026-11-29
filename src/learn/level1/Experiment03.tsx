@@ -166,6 +166,12 @@ type P1Change =
   | { kind: 'bias'; row: number }
   | { kind: 'rows' };
 
+/** Which way each output coordinate moves points in Part 1's "After" graph (ADR-110). */
+const AXIS_OF = [
+  { axis: 'horizontal', arrow: '↔', moves: 'left or right' },
+  { axis: 'vertical', arrow: '↕', moves: 'up or down' },
+] as const;
+
 function Part1() {
   const [preset, setPreset] = useState<PresetId | null>('shear');
   const [W, setW] = useState(PRESETS.shear.W);
@@ -180,6 +186,24 @@ function Part1() {
     }
   }, [W, b]);
   const squashed = squashes(W);
+  // On phones the "After" graph sticks just below the sticky site header while the sliders scroll beneath it, and
+  // a spacer of the graph's height ends the group so the last sliders are never left under it (ADR-110).
+  const work = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const h = document.querySelector('.lv-header');
+    const box = work.current;
+    if (!box || typeof ResizeObserver === 'undefined') return;
+    const measure = (): void => {
+      box.style.setProperty('--lv-header-h', `${h ? h.getBoundingClientRect().height : 0}px`);
+      const after = box.querySelector('[data-plot="after"]');
+      box.style.setProperty('--lv-after-h', `${after ? after.getBoundingClientRect().height : 0}px`);
+    };
+    const ro = new ResizeObserver(measure);
+    if (h) ro.observe(h);
+    ro.observe(box);
+    measure();
+    return () => ro.disconnect();
+  }, []);
   useEffect(() => {
     if (squashed && preset === null) signal('plane-squashed');
   }, [squashed, preset]);
@@ -261,55 +285,45 @@ function Part1() {
         )}
       </div>
       {result.error && <ErrorNote title="The engine could not run this setting.">{result.error}</ErrorNote>}
-      {result.t && (
-        <div className="lv-grid-2" style={{ marginTop: 'var(--lv-s4)' }}>
-          <div className="lv-viz">
-            <TransformPlot
-              points={ORIGINAL.pts}
-              lines={ORIGINAL.lines}
-              title="Before: the original points (x₁, x₂)"
-            />
-          </div>
-          <div className="lv-viz">
-            <div className="lv-viz-title">
-              <span />
-              <EngineBadge text="Live engine calculation" instructions={result.t.r.length} />
+      <div className="lv-p1-work" data-layout="p1-work" ref={work}>
+        {result.t && (
+          <>
+            <div className="lv-viz" data-plot="before">
+              <TransformPlot
+                points={ORIGINAL.pts}
+                lines={ORIGINAL.lines}
+                title="Before: the original points (x₁, x₂)"
+              />
             </div>
-            <TransformPlot
-              {...(() => {
-                const a = result.t!.at('L1');
-                return { points: a.pts, lines: a.lines };
-              })()}
-              title="After the layer: the same points at (x′, y′)"
-              axes={['x′', 'y′']}
-            />
-          </div>
-        </div>
-      )}
-      <div className="lv-p3-eq" data-value="layer-now">
-        <p className="lv-small">
-          <strong>The layer the engine is running now:</strong>
-        </p>
-        {layerEquations(W, b).map((l) => (
-          <p key={l} className="lv-n1-eq">
-            {l}
-          </p>
-        ))}
-        {ex && (
-          <p className="lv-small">
-            For example, the point ({fmt(POINTS[EXAMPLE].x)}, {fmt(POINTS[EXAMPLE].y)}) moves to ({fmt(ex.x)},{' '}
-            {fmt(ex.y)}).
-          </p>
+            <div className="lv-viz" data-plot="after">
+              <div className="lv-viz-title">
+                <span />
+                <EngineBadge text="Live engine calculation" instructions={result.t.r.length} />
+              </div>
+              <TransformPlot
+                {...(() => {
+                  const a = result.t!.at('L1');
+                  return { points: a.pts, lines: a.lines };
+                })()}
+                title="After the layer: the same points at (x′, y′)"
+                axes={['x′', 'y′']}
+              />
+            </div>
+          </>
         )}
-      </div>
-      <p className="lv-small lv-muted">
-        Notice that the grid lines are still straight, and lines that were parallel are still parallel.
-      </p>
-      <Disclosure summary="Set the weights and biases yourself">
-        <div className="lv-grid-2 lv-sliders-lg">
+        <div
+          className="lv-p1-controls lv-sliders-lg lv-sliders-fill"
+          role="group"
+          aria-label="The layer’s weights and biases"
+          data-value="p1-controls"
+        >
           {rowsOf(W, b).map((r, row) => (
-            <fieldset key={row} className="lv-p3-row" data-row={r.out}>
-              <legend>Row for {r.out}</legend>
+            <fieldset key={row} className="lv-p3-row" data-row={r.out} data-axis={AXIS_OF[row].axis}>
+              <legend>
+                {r.out}: the new {AXIS_OF[row].axis} position{' '}
+                <span aria-hidden="true">{AXIS_OF[row].arrow}</span>
+                <span className="lv-p1-axis-note"> moves points {AXIS_OF[row].moves}</span>
+              </legend>
               {r.w.map((w, input) => (
                 <ValueSlider
                   key={input}
@@ -336,7 +350,26 @@ function Part1() {
             </fieldset>
           ))}
         </div>
-      </Disclosure>
+      </div>
+      <div className="lv-p3-eq" data-value="layer-now">
+        <p className="lv-small">
+          <strong>The layer the engine is running now:</strong>
+        </p>
+        {layerEquations(W, b).map((l) => (
+          <p key={l} className="lv-n1-eq">
+            {l}
+          </p>
+        ))}
+        {ex && (
+          <p className="lv-small">
+            For example, the point ({fmt(POINTS[EXAMPLE].x)}, {fmt(POINTS[EXAMPLE].y)}) moves to ({fmt(ex.x)},{' '}
+            {fmt(ex.y)}).
+          </p>
+        )}
+      </div>
+      <p className="lv-small lv-muted">
+        Notice that the grid lines are still straight, and lines that were parallel are still parallel.
+      </p>
     </section>
   );
 }
@@ -580,8 +613,8 @@ function Part3() {
       </p>
       {result.error && <ErrorNote title="The engine could not run this setting.">{result.error}</ErrorNote>}
       {result.grid && (
-        <div className="lv-grid-main">
-          <div className="lv-viz">
+        <div className="lv-grid-main lv-p3-work" data-layout="p3-work">
+          <div className="lv-viz" data-plot="p3-boundary">
             <DecisionBoundary
               grid={result.grid}
               level={0}
@@ -590,9 +623,12 @@ function Part3() {
               axes={['input x₁', 'input x₂']}
               annotate
             />
-            <BoundaryLegend />
           </div>
-          <div className="lv-panel lv-sliders-lg">
+          <div
+            className="lv-panel lv-sliders-lg lv-sliders-fill lv-p3-controls"
+            role="group"
+            aria-label="The classifier’s weights and bias"
+          >
             {w.map((v, i) => (
               <ValueSlider
                 key={i}
@@ -639,6 +675,7 @@ function Part3() {
           </div>
         </div>
       )}
+      {result.grid && <BoundaryLegend />}
     </section>
   );
 }
@@ -945,20 +982,6 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
         representation of the original point. The output neuron uses these new values to make its final
         decision.
       </p>
-      <Segmented
-        legend="Hidden-layer activation"
-        options={[
-          { value: 'linear', label: 'None (linear)' },
-          { value: 'relu', label: 'ReLU (nonlinear)' },
-        ]}
-        value={s.activation}
-        onChange={(a) => {
-          setS({ ...s, activation: a });
-          signal(a === 'relu' ? 'nonlinear:on' : 'nonlinear:off');
-        }}
-        tour="nonlinear-toggle"
-        control="nonlinear"
-      />
       <div
         className="lv-p2-change"
         aria-live="polite"
@@ -977,70 +1000,139 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
         </p>
       </div>
       {result.error && <ErrorNote title="The engine could not run this setting.">{result.error}</ErrorNote>}
+      <div className="lv-p4-work" data-layout="p4-work">
+        {result.grid && result.hiddenGrid && (
+          <div className="lv-viz lv-p4-input" data-plot="input">
+            <div className="lv-viz-title">
+              <h4 style={{ margin: 0 }}>Original inputs: the network’s decision</h4>
+              {result.r && <EngineBadge text="Live engine calculation" instructions={result.r.length} />}
+            </div>
+            <DecisionBoundary
+              grid={result.grid}
+              level={0}
+              points={result.rows.map((r) => ({
+                x: r.x,
+                target: r.target,
+                predicted: r.output,
+                label: label(r.x),
+              }))}
+              title={
+                s.activation === 'relu'
+                  ? 'With ReLU: the decision boundary in the original inputs is no longer one straight line.'
+                  : 'No activation: the decision is one straight boundary.'
+              }
+              axes={['input x₁', 'input x₂']}
+              size={320}
+              annotate
+              selected={focus}
+              onPick={pick}
+              onHover={inspect}
+            />
+            <p
+              className="lv-bigvalue"
+              aria-live="polite"
+              style={{ fontSize: '1.2rem' }}
+              data-value="p4-score"
+            >
+              {correct} of 4 correct
+            </p>
+          </div>
+        )}
+        <div
+          className="lv-panel lv-p4-controls lv-sliders-lg lv-sliders-fill"
+          role="group"
+          aria-labelledby="lv-p4-ctl"
+          data-value="p4-controls"
+        >
+          <div className="lv-p4-act">
+            <h4 id="lv-p4-ctl" style={{ marginTop: 0 }}>
+              Hidden layer settings
+            </h4>
+            <Segmented
+              legend="Hidden-layer activation"
+              options={[
+                { value: 'linear', label: 'None (linear)' },
+                { value: 'relu', label: 'ReLU (nonlinear)' },
+              ]}
+              value={s.activation}
+              onChange={(a) => {
+                setS({ ...s, activation: a });
+                signal(a === 'relu' ? 'nonlinear:on' : 'nonlinear:off');
+              }}
+              tour="nonlinear-toggle"
+              control="nonlinear"
+            />
+            <p className="lv-small lv-muted">
+              Each hidden neuron computes (x₁ × 1) + (x₂ × 1) + its bias, then applies the activation. Its
+              result is one coordinate of a point in the hidden-space graph.
+            </p>
+          </div>
+          <div className="lv-p4-biases">
+            {s.hiddenBias.map((v, i) => (
+              <div key={i} className="lv-p4-bias" data-axis={i === 0 ? 'horizontal' : 'vertical'}>
+                <ValueSlider
+                  label={`Hidden bias ${i + 1}`}
+                  role="bias"
+                  value={v}
+                  min={-2}
+                  max={2}
+                  step={0.1}
+                  onChange={(q) => {
+                    const next = { ...s, hiddenBias: s.hiddenBias.map((p, k) => (k === i ? q : p)) };
+                    setS(next);
+                    signal('hidden-changed');
+                    if (s.activation === 'relu') {
+                      signal('hidden-changed-relu');
+                      try {
+                        const after = xorNetRun(next).rows.filter((r) => r.output === r.target).length;
+                        if (after !== correct) signal('xor-solution-broken');
+                      } catch {
+                        // An invalid setting is reported by the main render.
+                      }
+                    }
+                  }}
+                  control={`p4:b${i}`}
+                />
+                <p className="lv-small lv-p4-bias-note">
+                  Changes hidden {i + 1}: moves points {i === 0 ? 'left or right' : 'up or down'}{' '}
+                  <span aria-hidden="true">{i === 0 ? '↔' : '↕'}</span> in the hidden-space graph
+                  {s.activation === 'relu' ? ' (a value below 0 stays at 0)' : ''}.
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+        {result.grid && result.hiddenGrid && (
+          <div className="lv-viz lv-p4-hidden" data-plot="hidden">
+            <h4>Inside: where the hidden layer puts the same four points</h4>
+            <DecisionBoundary
+              grid={result.hiddenGrid}
+              level={0}
+              points={result.rows.map((r) => ({
+                x: r.hidden,
+                target: r.target,
+                predicted: r.output,
+                label: label(r.x),
+              }))}
+              title="Hidden space: the output neuron’s straight line (z = 0) and the four examples."
+              axes={['hidden 1', 'hidden 2']}
+              size={320}
+              annotate
+              selected={focus}
+              onPick={pick}
+              onHover={inspect}
+            />
+          </div>
+        )}
+      </div>
       {result.grid && result.hiddenGrid && (
         <>
-          <div className="lv-grid-2" style={{ marginTop: 'var(--lv-s4)' }}>
-            <div className="lv-viz">
-              <div className="lv-viz-title">
-                <h4 style={{ margin: 0 }}>Original inputs: the network’s decision</h4>
-                {result.r && <EngineBadge text="Live engine calculation" instructions={result.r.length} />}
-              </div>
-              <DecisionBoundary
-                grid={result.grid}
-                level={0}
-                points={result.rows.map((r) => ({
-                  x: r.x,
-                  target: r.target,
-                  predicted: r.output,
-                  label: label(r.x),
-                }))}
-                title={
-                  s.activation === 'relu'
-                    ? 'With ReLU: the decision boundary in the original inputs is no longer one straight line.'
-                    : 'No activation: the decision is one straight boundary.'
-                }
-                axes={['input x₁', 'input x₂']}
-                annotate
-                selected={focus}
-                onPick={pick}
-                onHover={inspect}
-              />
-              <p
-                className="lv-bigvalue"
-                aria-live="polite"
-                style={{ fontSize: '1.2rem' }}
-                data-value="p4-score"
-              >
-                {correct} of 4 correct
-              </p>
-            </div>
-            <div className="lv-viz">
-              <h4>Inside: where the hidden layer puts the same four points</h4>
-              <DecisionBoundary
-                grid={result.hiddenGrid}
-                level={0}
-                points={result.rows.map((r) => ({
-                  x: r.hidden,
-                  target: r.target,
-                  predicted: r.output,
-                  label: label(r.x),
-                }))}
-                title="Hidden space: the output neuron’s straight line (z = 0) and the four examples."
-                axes={['hidden 1', 'hidden 2']}
-                size={320}
-                annotate
-                selected={focus}
-                onPick={pick}
-                onHover={inspect}
-              />
-              <p className="lv-small" data-value="hidden-explanation">
-                These are the same four XOR examples, but shown using the values produced by the hidden layer.
-                The activation function changes where these points are placed. The output neuron then attempts
-                to separate the two groups using a straight decision boundary.{' '}
-                <span data-value="hidden-story">{hiddenStory(s)}</span>
-              </p>
-            </div>
-          </div>
+          <p className="lv-small" data-value="hidden-explanation">
+            <strong>In the hidden-space graph:</strong> These are the same four XOR examples, but shown using
+            the values produced by the hidden layer. The activation function changes where these points are
+            placed. The output neuron then attempts to separate the two groups using a straight decision
+            boundary. <span data-value="hidden-story">{hiddenStory(s)}</span>
+          </p>
           <BoundaryLegend />
           {row && (
             <section
@@ -1087,44 +1179,6 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
               <XorCalculation row={row} s={s} />
             </Disclosure>
           )}
-          <Disclosure summary="Change the hidden biases">
-            <p className="lv-small">
-              Changing a hidden neuron’s bias changes the values it produces for the same inputs. This changes
-              the arrangement of points in hidden space and can affect whether the output neuron classifies
-              them correctly.
-            </p>
-            <p className="lv-small lv-muted">
-              The hidden weights are all 1, so each hidden neuron computes (x₁ × 1) + (x₂ × 1) + its bias.
-            </p>
-            <div className="lv-sliders-lg">
-              {s.hiddenBias.map((v, i) => (
-                <ValueSlider
-                  key={i}
-                  label={`Hidden bias ${i + 1}`}
-                  role="bias"
-                  value={v}
-                  min={-2}
-                  max={2}
-                  step={0.1}
-                  onChange={(q) => {
-                    const next = { ...s, hiddenBias: s.hiddenBias.map((p, k) => (k === i ? q : p)) };
-                    setS(next);
-                    signal('hidden-changed');
-                    if (s.activation === 'relu') {
-                      signal('hidden-changed-relu');
-                      try {
-                        const after = xorNetRun(next).rows.filter((r) => r.output === r.target).length;
-                        if (after !== correct) signal('xor-solution-broken');
-                      } catch {
-                        // An invalid setting is reported by the main render.
-                      }
-                    }
-                  }}
-                  control={`p4:b${i}`}
-                />
-              ))}
-            </div>
-          </Disclosure>
         </>
       )}
       <div className="lv-callout" style={{ marginTop: 'var(--lv-s5)' }}>

@@ -27,7 +27,6 @@ test('Part 1: presets explain themselves, the equation is the engine’s, and eq
     'y′ = (x₁ × 0.00) + (x₂ × 1.00) + (−0.60)',
   );
   await expect(page.locator('[data-value="layer-now"]')).toContainText('moves to (1.50, 0.30)');
-  await page.getByText('Set the weights and biases yourself').click();
   await set(page, 'p1:b1', '0.2');
   await expect(fb).toContainText('You changed the bias of y′.');
   await expect(state(page, 'flatten')).toHaveText('In progress');
@@ -95,7 +94,6 @@ test('Part 4: changing a hidden bias under ReLU can break the solution, and the 
 }) => {
   await page.goto(URL);
   await page.locator('[data-control="nonlinear:relu"]').check({ force: true });
-  await page.getByText('Change the hidden biases').click();
   await set(page, 'p4:b1', '-0.9');
   await expect(state(page, 'break')).toHaveText('In progress');
   await set(page, 'p4:b1', '0');
@@ -113,7 +111,6 @@ test('Stage 2: near the threshold the calculation shows the digits it needs, and
 }) => {
   await page.goto(URL);
   await page.locator('[data-control="nonlinear:relu"]').check({ force: true });
-  await page.getByText('Change the hidden biases').click();
   await set(page, 'p4:b0', '0.499');
   await expect(page.locator('[data-value="p4-score"]')).toHaveText('4 of 4 correct');
   await page.locator('[data-point="0,0"]').first().click();

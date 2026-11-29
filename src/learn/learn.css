@@ -2304,3 +2304,144 @@ body:has(.lv-root) {
   color: var(--lv-text);
   resize: vertical;
 }
+
+/* Level 1 Experiment 03, Stage 3 (ADR-110): controls kept beside or right under the graph they change. */
+/* Opt-in filled track: the part of the track up to the value is drawn in the control's role colour. */
+.lv-sliders-fill .lv-control input[type='range']::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to right,
+    var(--role, var(--lv-accent)) var(--lv-fill, 0%),
+    var(--lv-border) var(--lv-fill, 0%)
+  );
+}
+.lv-sliders-fill .lv-control-num {
+  font-size: 1rem;
+  font-weight: 600;
+  min-height: 40px;
+  width: 7ch;
+}
+/* Part 1: Before | After | controls; the two coordinate rows beneath both graphs on tablets; stacked on phones. */
+.lv-p1-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(290px, 0.9fr);
+  gap: var(--lv-s4);
+  align-items: start;
+  margin-top: var(--lv-s4);
+}
+.lv-p1-controls {
+  display: grid;
+  gap: var(--lv-s3);
+  min-width: 0;
+}
+.lv-p1-controls .lv-control,
+.lv-p4-controls .lv-control {
+  padding: 2px 0;
+}
+.lv-p1-axis-note,
+.lv-p4-bias-note {
+  margin: 0 0 var(--lv-s1);
+}
+.lv-p3-row[data-axis='horizontal'] {
+  border-left: 4px solid var(--lv-accent);
+}
+.lv-p3-row[data-axis='vertical'] {
+  border-top: 4px solid var(--lv-accent);
+}
+/* Part 3: a narrower graph column so the controls sit close to it. */
+.lv-p3-work {
+  grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr);
+}
+/* Part 4: input graph | hidden graph | controls; controls beneath both graphs on tablets; between them on phones. */
+.lv-p4-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(250px, 0.75fr);
+  grid-template-areas: 'input hidden controls';
+  gap: var(--lv-s4);
+  align-items: start;
+  margin-top: var(--lv-s4);
+}
+.lv-p4-input {
+  grid-area: input;
+}
+.lv-p4-hidden {
+  grid-area: hidden;
+}
+.lv-p4-controls {
+  grid-area: controls;
+  min-width: 0;
+}
+.lv-p4-controls .lv-seg {
+  margin: var(--lv-s2) 0;
+}
+.lv-p4-bias {
+  border-top: 1px solid var(--lv-border);
+  padding-top: var(--lv-s2);
+}
+@media (max-width: 999px) {
+  .lv-p1-work {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .lv-p1-controls {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .lv-p4-work {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'input hidden'
+      'controls controls';
+  }
+}
+@media (min-width: 600px) and (max-width: 999px) {
+  .lv-p4-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--lv-s4);
+    align-items: start;
+  }
+  /* Tablets: the activation choice on the left, both bias sliders on the right at the top of the panel. */
+  .lv-p4-biases > .lv-p4-bias:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+}
+@media (max-width: 860px) {
+  .lv-p3-work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 599px) {
+  .lv-p1-work,
+  .lv-p1-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lv-p4-work {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'input' 'controls' 'hidden';
+  }
+}
+.lv-p3-row legend .lv-p1-axis-note {
+  display: block;
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--lv-muted);
+}
+.lv-p3-row legend .lv-p1-axis-note::first-letter {
+  text-transform: uppercase;
+}
+/* Phones: the "After" graph stays in view while the six sliders below it are dragged. */
+@media (max-width: 599px) and (min-height: 700px) {
+  .lv-p1-work [data-plot='after'] {
+    position: sticky;
+    top: var(--lv-header-h, 0px);
+    z-index: 2;
+    box-shadow: 0 6px 12px -8px rgb(0 0 0 / 0.35);
+  }
+  .lv-p1-work::after {
+    content: '';
+    height: var(--lv-after-h, 0px);
+  }
+}
+section[aria-labelledby='lv-p4h'] [data-value='hidden-explanation'] {
+  margin-top: var(--lv-s3);
+}

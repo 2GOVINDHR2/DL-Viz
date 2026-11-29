@@ -1135,3 +1135,26 @@ Also clarified:
 - **M2, the explanation follows the data.** `hiddenStory` compares the engine's hidden points with and without ReLU and names exactly the examples that moved, with both positions. At the default biases: "ReLU moves (0, 0) from (0, −1) to (0, 0)". It also names the examples that share a spot, and whether the output line separates the classes. Without an activation, it states the order of the classes along the line. The incorrect "(1, 1) moves away" is gone. Tests cover 30 ReLU bias settings.
 - **M3, no point leaves the hidden-space plot.** `hiddenFrame` keeps the default view (−0.6 … 2.4). When a hidden point would come within 0.4 of an edge, the view grows outward in whole steps, only as far as needed, and stays square so the output line keeps its true slope. Within a step it does not change, so small bias changes do not re-zoom. This is done in Experiment 03's own grid request; `DecisionBoundary` is unchanged for every other page. Tested for 48 bias and activation settings, and in the browser at hidden bias 1 = 2.
 - **M4.** Part 3's best score moved from a state update during render into an effect; its behaviour is unchanged.
+
+## ADR-110 — 2026-11-29 — Level 1 Experiment 03, Stage 3: slider visibility and control layout
+- **Principle.** A learner can change a value and see what it changes without searching for the control or scrolling away from the graph. Layout only: no parameter, range, step, state, engine probe or graph calculation changed.
+- **Part 1.** The six weight and bias sliders are always visible; the collapsed "Set the weights and biases yourself" section is gone. They are grouped by the coordinate they make:
+  - "x′: the new horizontal position ↔, moves points left or right" (p1:w0, p1:w2, p1:b0, marked with a left bar);
+  - "y′: the new vertical position ↕, moves points up or down" (p1:w1, p1:w3, p1:b1, marked with a top bar).
+  - Layout: Before | After | controls from 1000 px; both graphs above the two rows (side by side) from 600 px; stacked on phones.
+  - On phones at least 700 px tall, the "After" graph sticks below the site header while the sliders scroll under it. A spacer of the graph's height ends the group, so no slider is ever left under it. Both heights are measured with a ResizeObserver.
+- **Part 3.** The graph column is narrower (1.25fr : 1fr), so the controls sit close to it. The legend moved below the group, so on phones the sliders come straight after the graph. Score and feedback are unchanged. A sticky summary was not added: the graph and its three sliders are already adjacent on phones.
+- **Part 4.** The activation selector and both hidden-bias sliders form a "Hidden layer settings" panel. Its position depends on width:
+  - from 1000 px it sits beside the hidden-space graph (input | hidden | controls);
+  - from 600 px it sits below both graphs, with the sliders at the top right;
+  - on phones it sits between the two graphs.
+  - Each slider says which hidden value it changes and which way the points move ("moves points left or right ↔ in the hidden-space graph"), plus "a value below 0 stays at 0" under ReLU.
+  - The collapsed "Change the hidden biases" section is gone (capability-removed entry: same data-controls).
+  - The approved hidden-space explanation now sits right under the group, prefixed "In the hidden-space graph:".
+  - Both graphs use the 320 viewBox, so their labels stay legible in the narrower columns.
+- **Shared slider styling (opt-in).** `ValueSlider` sets a `--lv-fill` percentage on its range input. Only inside a `.lv-sliders-fill` group does it draw the track up to the value in the control's role colour, and show a larger number field (40 px tall, 1rem, semibold). Other pages keep `.lv-sliders-lg`, which already gives a 22 px thumb, 6 px track, 44 px hit area and focus ring, and look unchanged.
+- **Measured** by `tests/e2e/level1-exp03-layout.spec.ts` and `scripts/exp03-layout-shots.ts` at 1440, 1024, 768, 390 and 320 px:
+  - every control is within 600 px of its graph from 600 px up;
+  - the nearest control is within 120 px at every width;
+  - there is no horizontal overflow, no clipped number field, and every slider is at least 44 px tall.
+  - Screenshots are in `reports/screenshots/exp03-stage3/`; the report is `reports/LEVEL1-EXP03-STAGE3.md`.

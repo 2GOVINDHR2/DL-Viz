@@ -1,5 +1,5 @@
 /** Shared Level 1 primitives. Each one is keyboard-operable, labelled, and never conveys state by colour alone. */
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Instruction } from '../../core/npm/ir';
 import type { Role } from '../design/tokens';
 import { fmt } from '../format';
@@ -93,6 +93,12 @@ export function ValueSlider({
         onChange={(e) => onChange(Number(e.target.value))}
         aria-valuetext={fmt(value, digits)}
         data-control={control}
+        // How far along the track the value is: drawn only inside an opt-in `.lv-sliders-fill` group (ADR-110).
+        style={
+          {
+            '--lv-fill': `${max > min ? Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100)) : 0}%`,
+          } as CSSProperties
+        }
       />
       <div className="lv-control-was" aria-live="polite">
         {bad ? (
