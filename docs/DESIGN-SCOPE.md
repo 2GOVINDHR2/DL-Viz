@@ -108,3 +108,22 @@ A panel's own separate runs (D2's comparison of learning rates) are complete run
 | 2, 3, 4, 7, 8, D1, D2 | not yet | — | Shown in the workbench, filtered by the declared surface: offered step sizes only, breakpoints behind *More controls*, no export panel. A note says the beginner screen is in progress. |
 
 The remaining seven screens, C1 regeneration, full telemetry and the accessibility re-audit of every new screen are scheduled for November–December (Fix Round 2, Part 5).
+
+## The interaction standard for visualisations (ADR-114)
+
+Every interactive visualisation in the learning interface answers three questions. This was proposed in the Level 1 Experiment 03 audit (`reports/LEVEL1-EXP03-AUDIT.md`, C.1) and implemented in Experiment 03 (ADR-109 to ADR-113).
+
+- **A. What am I looking at?** A legend in words, an axis meaning, and an explanation on demand of each element (`ExplainParts`).
+- **B. What can I interact with?** A visible affordance: a list of explainable parts, a hint on first view, cursor and focus styles. Reachable by mouse, touch and keyboard, never hover-only.
+- **C. What changed?** Immediate visual feedback (faint "before" marks, a dashed old boundary), plus a one-line explanation derived from the state before and after the real computation (`useChangeBaseline` and a note function tested against engine rows).
+
+**Checklist for every new or revised visualisation:**
+1. Every visual element is named in words.
+2. Every interactive element is reachable by mouse, touch and keyboard, and visibly marked.
+3. Every change produces a state-derived explanation, and the tests compare it with the data.
+4. Controls are within one screen of what they change, and the graph is not shrunk to make them fit. Requirement 9 sets the priority: readability, then discoverability, then immediate feedback, then space.
+5. Displayed numbers add up at the precision shown (`precisionFor`), and are never shown in scientific notation.
+6. Animation, when used, runs only between two calculated results, says so, and respects reduced motion.
+7. Always-visible text says what a number is. How it was computed stays one click away ("How this was computed").
+
+The shared pieces are all opt-in: `useExplainable` / `ExplainParts`, `useChangeBaseline`, `TransformPlot` and `DecisionBoundary` props, `ValueSlider` with `.lv-sliders-fill`, and `EngineBadge` with `learner`. A page that does not ask for them is unchanged.

@@ -1297,3 +1297,24 @@ Also clarified:
 - **Tests.**
   - `tests/unit/level1-exp03-stage6.test.ts`: no developer phrasing in Experiment 03's visible text (closed disclosures aside); the label and the provenance present; the plan's sentences; the unchanged badge markup.
   - `tests/e2e/level1-exp03-stage6.spec.ts`: "How this was computed" opens by keyboard and shows the provenance and steps; no developer phrasing in the rendered page's visible text; Experiment 01 keeps its label.
+
+## ADR-114 — 2026-11-30 — Level 1 Experiment 03, Stage 7: validation, and the interaction standard written down
+- **Review.** Every Experiment 03 visualisation was reviewed against the three-question standard, with the test that checks each claim: Part 1's Before and After graphs, Part 2's plots, Part 3's chart, Part 4's input-space and hidden-space graphs, and the output panel. All answer A (what am I looking at), B (what can I interact with) and C (what changed). The write-up is `reports/LEVEL1-EXP03-FINAL.md`.
+- **Screenshots and checks.** `scripts/exp03-final-shots.ts` captures every part at 1440 × 900, 1024 × 768, 768 × 1024, 390 × 844 and 320 × 568, in light and dark (40 screenshots), and at each of the ten sizes and themes runs axe (WCAG 2.1 AA) and a horizontal-overflow check. Result: no violations and no overflow anywhere (`reports/screenshots/exp03-final/final-checks.json`).
+- **The standard is written down.** `docs/DESIGN-SCOPE.md` now holds the interaction standard and a seven-item checklist for every new or revised visualisation:
+  - named elements;
+  - mouse, touch and keyboard;
+  - state-derived and tested explanations;
+  - controls within one screen, without shrinking the graph;
+  - numbers that add up;
+  - animation only between calculated results, respecting reduced motion;
+  - what a number is, always visible, with how one click away.
+- **Accepted deviations** are listed with reasons in the final report:
+  - the 320 × 568 phone, because of the site header;
+  - Part 1's fixed "After" frame;
+  - the walk-through text growing on phones;
+  - four decimals in the Turn equivalent layer;
+  - Part 3's line cannot be dragged;
+  - the wording roll-out to other levels is pending approval;
+  - Experiment 02's own change logic.
+- **No source change in this stage.** The full regression ran from a clean build (the `dist` folder deleted first).
