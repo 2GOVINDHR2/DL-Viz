@@ -10,11 +10,11 @@ export function Home() {
           you look at what actually happened, step by step.
         </p>
         <div className="lv-row" style={{ marginTop: 'var(--lv-s5)' }}>
-          <a className="lv-btn lv-btn-primary" href={href.level1} data-control="start-learning">
-            Start learning: Level 1 →
+          <a className="lv-btn lv-btn-primary" href={href.orientation} data-control="start-learning">
+            Start with the Orientation →
           </a>
-          <a className="lv-btn" href={href.levels}>
-            See all learning levels
+          <a className="lv-btn" href={href.experiment('01')} data-control="go-experiment-01">
+            Experiment 01 · Inside a Neuron
           </a>
         </div>
       </section>

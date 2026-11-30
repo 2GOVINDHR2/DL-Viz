@@ -1,4 +1,7 @@
-/** The learning interface (ADR-080): Home, Learning levels, and Level 1 with its four experiments. */
+/**
+ * The learning interface (ADR-080). Stripped for the redesign (ADR-115): Home, the Orientation and Experiment 01
+ * are reachable; the other pages stay in the code but answer "not available" (see `available.ts`).
+ */
 import { useEffect, type ReactElement } from 'react';
 import { level1ById } from '../experiments/level1';
 import { level2ById } from '../experiments/level2';
@@ -32,6 +35,7 @@ import { Home } from './pages/Home';
 import { Level1Landing } from './pages/Level1Landing';
 import { Levels } from './pages/Levels';
 import { Orientation } from './pages/Orientation';
+import { isAvailable } from './available';
 import { href, useRoute, type Route } from './router';
 import { useRun } from './trace/store';
 import { crumbs, Shell } from './Shell';
@@ -67,6 +71,8 @@ const L2_EXPERIMENTS: Record<string, () => ReactElement> = {
 };
 
 function Page({ route }: { route: Route }) {
+  // The stripped interface (ADR-115): pages outside the allow-list are not reachable.
+  if (!isAvailable(route)) return <NotAvailable />;
   switch (route.page) {
     case 'home':
       return <Home />;
@@ -117,8 +123,29 @@ function NotFound() {
     <div>
       <h1>Page not found</h1>
       <p>
-        There is nothing at this address. <a href={href.level1}>Go to Level 1</a>.
+        There is nothing at this address. <a href={href.home}>Go to the home page</a>.
       </p>
+    </div>
+  );
+}
+
+/** A page that exists in the full application but is not part of this version (ADR-115). */
+function NotAvailable() {
+  return (
+    <div data-page="not-available">
+      <h1>This page is not available</h1>
+      <p>This version of DL-VizLab contains the Orientation and Experiment 01 only.</p>
+      <div className="lv-row" style={{ marginTop: 'var(--lv-s4)' }}>
+        <a className="lv-btn lv-btn-primary" href={href.orientation}>
+          Orientation
+        </a>
+        <a className="lv-btn" href={href.experiment('01')}>
+          Experiment 01 · Inside a Neuron
+        </a>
+        <a className="lv-btn" href={href.home}>
+          Home
+        </a>
+      </div>
     </div>
   );
 }
@@ -146,7 +173,11 @@ export function LearnApp() {
               ? level2ById(route.id)
               : level1ById(route.id)
         : undefined;
-    document.title = e ? `${e.id} ${e.title} · DL-VizLab` : `${last === 'Home' ? 'Learn' : last} · DL-VizLab`;
+    document.title = !isAvailable(route)
+      ? 'Not available · DL-VizLab'
+      : e
+        ? `${e.id} ${e.title} · DL-VizLab`
+        : `${last === 'Home' ? 'Learn' : last} · DL-VizLab`;
   }, [route]);
   return (
     <Shell route={route}>

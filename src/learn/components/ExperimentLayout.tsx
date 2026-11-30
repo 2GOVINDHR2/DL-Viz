@@ -54,7 +54,8 @@ export function ExperimentLayout({
     <article aria-labelledby="lv-exp-title">
       <header className="lv-exp-head" id="intro">
         <p className="lv-exp-kicker">
-          Level {level.number} · Experiment {exp.id}
+          {/* The stripped interface has no levels (ADR-115): Level 1 pages say only which experiment this is. */}
+          {level.number === 1 ? `Experiment ${exp.id}` : `Level ${level.number} · Experiment ${exp.id}`}
         </p>
         <h1 id="lv-exp-title">{exp.title}</h1>
         <div className="lv-exp-meta">

@@ -7,6 +7,7 @@ import { LEVEL1_EXPERIMENTS, type LessonExperiment } from '../experiments/level1
 import { LEVEL2_EXPERIMENTS } from '../experiments/level2';
 import { LEVEL3_EXPERIMENTS } from '../experiments/level3';
 import { LEVEL4_EXPERIMENTS } from '../experiments/level4';
+import { AVAILABLE_EXPERIMENTS } from './available';
 import { href } from './router';
 
 export interface LevelDescriptor {
@@ -25,11 +26,12 @@ export interface LevelDescriptor {
 export const LEVEL_1: LevelDescriptor = {
   number: 1,
   experiments: LEVEL1_EXPERIMENTS,
-  open: new Set(LEVEL1_EXPERIMENTS.map((e) => e.id)),
+  // The stripped interface (ADR-115): only the available experiments are open, and the last one leads Home.
+  open: AVAILABLE_EXPERIMENTS,
   experimentHref: href.experiment,
   statusKey: (id) => id,
   before: { label: 'Orientation', href: href.orientation },
-  after: { label: 'Level 1 assessment', href: href.assessment },
+  after: { label: 'Home', href: href.home },
 };
 
 export const LEVEL_2: LevelDescriptor = {
