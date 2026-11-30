@@ -2664,3 +2664,31 @@ section[aria-labelledby='lv-p4h'] [data-value='hidden-explanation'] {
 .lv-p2-link-eq-rest {
   padding-left: 2.2ch;
 }
+
+/* ADR-113: the learner's label, with the engine's provenance one click away. */
+.lv-engine-note {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--lv-s2);
+}
+.lv-badge-how {
+  font-size: 0.78rem;
+}
+.lv-badge-how summary {
+  cursor: pointer;
+  color: var(--lv-muted);
+  text-decoration: underline dotted;
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+}
+.lv-badge-how[open] {
+  flex-basis: 100%;
+}
+.lv-badge-how-text {
+  display: block;
+  margin-top: 2px;
+  color: var(--lv-text);
+  max-width: 60ch;
+}

@@ -343,7 +343,7 @@ function Part1() {
           </p>
         )}
       </div>
-      {result.error && <ErrorNote title="The engine could not run this setting.">{result.error}</ErrorNote>}
+      {result.error && <ErrorNote title="This setting cannot be calculated.">{result.error}</ErrorNote>}
       <div className="lv-p1-work" data-layout="p1-work" ref={work}>
         {result.t && (
           <>
@@ -368,7 +368,7 @@ function Part1() {
             <div className="lv-viz" data-plot="after">
               <div className="lv-viz-title">
                 <span />
-                <EngineBadge text="Live engine calculation" instructions={result.t.r.length} />
+                <EngineBadge learner="Calculated from your settings" instructions={result.t.r.length} />
               </div>
               <TransformPlot
                 {...(() => {
@@ -441,7 +441,7 @@ function Part1() {
       </div>
       <div className="lv-p3-eq" data-value="layer-now">
         <p className="lv-small">
-          <strong>The layer the engine is running now:</strong>
+          <strong>Your layer’s equations:</strong>
         </p>
         {layerEquations(W, b).map((l) => (
           <p key={l} className="lv-n1-eq">
@@ -596,7 +596,7 @@ function Part2() {
         <PresetPicker legend="Layer 1" value={p1} onChange={(p) => pickLayer(1, p)} control="layer1" />
         <PresetPicker legend="Layer 2" value={p2} onChange={(p) => pickLayer(2, p)} control="layer2" />
       </div>
-      {result.error && <ErrorNote title="The engine could not run this setting.">{result.error}</ErrorNote>}
+      {result.error && <ErrorNote title="This setting cannot be calculated.">{result.error}</ErrorNote>}
       {result.t && (
         <ol className="lv-p3-flow" style={{ marginTop: 'var(--lv-s4)' }}>
           <li className="lv-viz">
@@ -698,9 +698,9 @@ function Part2() {
           <p data-value="match">
             {result.maxDiff < PRECISION ? (
               <>
-                <strong>✓ The results match.</strong> The engine ran both versions on all 8 points and every
-                grid line. Any difference left is far smaller than 0.000000001: tiny leftovers like that come
-                from rounding in the computer’s arithmetic, not from a real difference.
+                <strong>✓ The results match.</strong> Both versions put all 8 points and every grid line in
+                the same final positions. Any difference left is far smaller than 0.000000001: tiny leftovers
+                like that come from rounding in the computer’s arithmetic, not from a real difference.
               </>
             ) : (
               <>✕ The two versions differ by up to {fmt(result.maxDiff, 3)}.</>
@@ -719,7 +719,8 @@ function Part2() {
             Lay the single layer’s result over ③, to see that they coincide
           </label>
           <p className="lv-small">
-            <strong>How it was found:</strong> the two-layer network was run on (0, 0), (1, 0) and (0, 1). Its
+            <strong>How it was found:</strong> both versions were calculated by the engine on all 8 points and
+            every grid line, and compared. The two-layer network was run on (0, 0), (1, 0) and (0, 1). Its
             output for (0, 0) gives the biases, and the change from (0, 0) to (1, 0) and to (0, 1) gives the
             weights for x₁ and x₂.
           </p>
@@ -736,8 +737,8 @@ function Part2() {
         label="f of x equals x W 1 plus b 1, times W 2, plus b 2, which equals x times W 1 W 2, plus b 1 W 2 plus b 2"
       >
         <p className="lv-small lv-muted">
-          Here x = (x₁, x₂) is a point written as a row of two numbers, as the engine stores it. W₁ and W₂ are
-          each a 2 × 2 table of weights (row i holds input i’s weights), and b₁, b₂ are each a row of two
+          Here x = (x₁, x₂) is a point written as a row of two numbers, as the computer stores it. W₁ and W₂
+          are each a 2 × 2 table of weights (row i holds input i’s weights), and b₁, b₂ are each a row of two
           biases. The right side has the same form as one layer: x times one 2 × 2 table of weights (W₁W₂),
           plus one row of biases (b₁W₂ + b₂). Strictly, a layer with a bias is an affine transformation, and
           combining two affine transformations always gives another affine one.
@@ -798,7 +799,7 @@ function Part3() {
           correctly separate all four XOR combinations?
         </strong>
       </p>
-      {result.error && <ErrorNote title="The engine could not run this setting.">{result.error}</ErrorNote>}
+      {result.error && <ErrorNote title="This setting cannot be calculated.">{result.error}</ErrorNote>}
       {result.grid && (
         <div className="lv-grid-main lv-p3-work lv-sticky-work" data-layout="p3-work" ref={work}>
           <div className="lv-viz" data-plot="p3-boundary">
@@ -1004,7 +1005,7 @@ export function xorQuestions(s: XorNetSetting): LiveQuestion[] {
       options: opts.map((k) => ({
         text: String(k),
         correct: k === n,
-        feedback: `${k === n ? 'Right.' : `Not this one: it is ${n}.`} The engine’s run with these settings: ${each}. ${why}`,
+        feedback: `${k === n ? 'Right.' : `Not this one: it is ${n}.`} With these settings: ${each}. ${why}`,
       })),
     },
   ];
@@ -1415,7 +1416,7 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
           {ACT_TEXT[s.activation].compare}
         </p>
       </div>
-      {result.error && <ErrorNote title="The engine could not run this setting.">{result.error}</ErrorNote>}
+      {result.error && <ErrorNote title="This setting cannot be calculated.">{result.error}</ErrorNote>}
       {steps && (
         <section className="lv-p4-walk" aria-labelledby="lv-p4-walk-h" data-value="p4-walk">
           <h4 id="lv-p4-walk-h">Walk through it in three steps</h4>
@@ -1445,7 +1446,9 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
           <div className="lv-viz lv-p4-input" data-plot="input">
             <div className="lv-viz-title">
               <h4 style={{ margin: 0 }}>Original inputs: the network’s decision</h4>
-              {result.r && <EngineBadge text="Live engine calculation" instructions={result.r.length} />}
+              {result.r && (
+                <EngineBadge learner="Calculated from your settings" instructions={result.r.length} />
+              )}
             </div>
             <DecisionBoundary
               grid={result.grid}

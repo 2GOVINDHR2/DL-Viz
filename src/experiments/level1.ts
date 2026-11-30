@@ -664,7 +664,7 @@ export const LEVEL1_EXPERIMENTS: Level1Experiment[] = [
       {
         target: 'transform-presets',
         title: 'One linear layer',
-        text: 'Each preset sets the layer’s weights and biases. The engine moves every point and every grid line.',
+        text: 'Each preset sets the layer’s weights and biases. The layer moves every point and every grid line.',
         doThis: 'Pick a preset.',
         waitFor: 'transform-preset',
       },

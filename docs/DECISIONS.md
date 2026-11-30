@@ -1272,3 +1272,28 @@ Also clarified:
     - the affine sentence;
     - an axe audit of the new states in both themes.
   - Screenshots are in `reports/screenshots/exp03-stage5/`; the report is `reports/LEVEL1-EXP03-STAGE5.md`.
+
+## ADR-113 — 2026-11-30 — Level 1 Experiment 03, Stage 6: the learner reads what the numbers are; the provenance is one click away
+- **Principle (Stage 1 audit, L1–L6).** The always-visible text says what a number is ("Calculated from your settings"). How it was computed (DL-VizLab's own engine, read back from its record, the step count) stays available on demand. The provenance is a core value of the project and is never removed.
+- **`EngineBadge` gains two opt-in props.**
+  - `learner` (the plain label) and an optional `how` sentence.
+  - With `learner`, it renders the label plus a native `<details>` "How this was computed". The disclosure holds the provenance and "N steps recorded", and is keyboard, mouse and touch operable.
+  - The wrapper is a `div` (displayed inline), because a `<details>` may not sit inside a `<span>`.
+  - Without `learner`, the markup is byte-for-byte what it was. A unit test compares it with the output captured before this change.
+  - None of the 27 files that use the badge change, except Experiment 03.
+- **Experiment 03 wording.**
+  - L1: both "Live engine calculation · N steps recorded" badges become "Calculated from your settings" with "How this was computed".
+  - L2: "The layer the engine is running now:" becomes "Your layer’s equations:".
+  - L3: "The engine ran both versions on all 8 points and every grid line." becomes "Both versions put all 8 points and every grid line in the same final positions." The provenance moves into "How it was found" ("both versions were calculated by the engine on all 8 points and every grid line, and compared").
+  - L4: the live question's "The engine’s run with these settings:" becomes "With these settings:".
+  - L5: the four "The engine could not run this setting." become "This setting cannot be calculated."
+  - Also: the Part 1 hint "The engine moves every point…" becomes "The layer moves every point…" (level data), and "as the engine stores it" becomes "as the computer stores it" (mathematical explanation).
+- **Vocabulary tests.** Level 1's "every page marks engine values" also accepts "Calculated from your settings". The provenance sentence still contains "computed by the engine", so the rule's intent holds.
+- **Inventory (L6).**
+  - `scripts/engine-phrase-inventory.ts` writes `reports/ENGINE-PHRASE-INVENTORY.md`.
+  - It lists 154 learner-visible engine phrases in Levels 1–4 and the shared components: 25 in Level 1, 58 in Level 2, 18 in Level 3, 42 in Level 4, 11 shared.
+  - Each has a classification (badge, header, error title, prose, keep because the computation is the topic, keep as provenance, review) and a proposed replacement.
+  - Nothing outside Experiment 03 is changed. The roll-out goes shared components first (opt-in), then Level 1, 2, 3, 4, one commit per level, each only after approval.
+- **Tests.**
+  - `tests/unit/level1-exp03-stage6.test.ts`: no developer phrasing in Experiment 03's visible text (closed disclosures aside); the label and the provenance present; the plan's sentences; the unchanged badge markup.
+  - `tests/e2e/level1-exp03-stage6.spec.ts`: "How this was computed" opens by keyboard and shows the provenance and steps; no developer phrasing in the rendered page's visible text; Experiment 01 keeps its label.

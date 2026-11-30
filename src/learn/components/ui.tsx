@@ -188,15 +188,44 @@ export function Disclosure({
 }
 
 /** Marks values that were read from a real engine run, and states how many instructions that run recorded. */
-export function EngineBadge({ instructions, text }: { instructions?: number; text?: string }) {
+export function EngineBadge({
+  instructions,
+  text,
+  learner,
+  how,
+}: {
+  instructions?: number;
+  text?: string;
+  /**
+   * Opt-in (ADR-113): what the numbers are, in the learner's words ("Calculated from your settings"). With it, the
+   * engine's provenance moves into a small "How this was computed" disclosure instead of the always-visible label.
+   */
+  learner?: string;
+  /** With `learner`: the provenance sentence; defaults to the engine and its record. */
+  how?: string;
+}) {
+  if (learner === undefined)
+    return (
+      <span
+        className="lv-badge-engine"
+        title="Every number here was computed by the DL-VizLab engine and read back from its record of the run."
+      >
+        {text ?? 'Computed by the engine'}
+        {instructions !== undefined && <span className="lv-muted"> · {instructions} steps recorded</span>}
+      </span>
+    );
   return (
-    <span
-      className="lv-badge-engine"
-      title="Every number here was computed by the DL-VizLab engine and read back from its record of the run."
-    >
-      {text ?? 'Computed by the engine'}
-      {instructions !== undefined && <span className="lv-muted"> · {instructions} steps recorded</span>}
-    </span>
+    <div className="lv-engine-note" data-badge="learner">
+      <span className="lv-badge-engine">{learner}</span>
+      <details className="lv-badge-how">
+        <summary>How this was computed</summary>
+        <span className="lv-badge-how-text">
+          {how ??
+            'Every number here was computed by the engine (DL-VizLab’s own neural-network code, running in your browser) and read back from its record of the run'}
+          {instructions !== undefined ? `: ${instructions} steps recorded.` : '.'} Nothing is drawn by hand.
+        </span>
+      </details>
+    </div>
   );
 }
 

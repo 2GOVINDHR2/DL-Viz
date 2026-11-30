@@ -117,7 +117,8 @@ describe('Level 1 shows engine values', () => {
   it('every page marks engine values, and Experiment 04’s learning loop is a real recorded step (ADR-108)', () => {
     for (const id of ORDER)
       expect(renderToStaticMarkup(createElement(PAGES[id as '01']))).toMatch(
-        /Computed by the engine|computed by the engine|Live engine calculation/,
+        // The learner's label (ADR-113) counts: it keeps the engine's provenance one click away.
+        /Computed by the engine|computed by the engine|Live engine calculation|Calculated from your settings/,
       );
     const four = renderToStaticMarkup(createElement(Experiment04));
     expect(four).toContain('A real training step, recorded by the engine');
