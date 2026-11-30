@@ -1,0 +1,914 @@
+/* Page 2.1 · From a Neuron to a Network (ADR-116): its own visual language, on the site's colour tokens (both themes). */
+
+/* Label text colours, AA on every surface of the page in both themes. */
+:root {
+  --p21-legit-text: #067647;
+  --p21-susp-text: #a8231a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --p21-legit-text: #7be0b0;
+    --p21-susp-text: #ff8a80;
+  }
+}
+:root[data-theme='dark'] {
+  --p21-legit-text: #7be0b0;
+  --p21-susp-text: #ff8a80;
+}
+
+.p21 {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.p21-head {
+  margin-bottom: var(--lv-s3);
+}
+.p21-kicker {
+  margin: 0;
+  font-family: var(--lv-mono);
+  font-size: 0.8rem;
+  color: var(--lv-muted);
+}
+.p21-count {
+  margin: var(--lv-s1) 0 0;
+  font-size: 0.85rem;
+  color: var(--lv-muted);
+}
+
+/* Progress: one segment per passage, grouped by component. */
+.p21-progress {
+  display: grid;
+  grid-template-columns: 4fr 7fr 5fr;
+  gap: var(--lv-s3);
+  margin-top: var(--lv-s2);
+}
+.p21-progress-name {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--lv-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.p21-progress ol {
+  display: flex;
+  gap: 4px;
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.p21-progress li {
+  flex: 1;
+}
+.p21-seg {
+  display: block;
+  height: 24px;
+  position: relative;
+}
+.p21-seg::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 9px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--lv-border);
+}
+.p21-seg-done::after {
+  background: color-mix(in srgb, var(--lv-focus) 45%, var(--lv-border));
+}
+.p21-seg-current::after {
+  background: var(--lv-focus);
+  top: 7px;
+  height: 10px;
+}
+.p21-seg:focus-visible {
+  outline: 3px solid var(--lv-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+@media (max-width: 599px) {
+  .p21-progress {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+/* One passage at a time. */
+.p21-stage {
+  min-height: 420px;
+  touch-action: pan-y;
+}
+.p21-passage[hidden] {
+  display: none;
+}
+.p21-title {
+  font-size: clamp(1.35rem, 3.6vw, 1.9rem);
+  margin: var(--lv-s2) 0 var(--lv-s3);
+}
+.p21-enter {
+  animation: p21-enter 240ms ease-out;
+}
+@keyframes p21-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.p21-fade-in {
+  animation: p21-fade 400ms ease-out;
+}
+@keyframes p21-fade {
+  from {
+    opacity: 0;
+  }
+}
+.p21-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lv-s3);
+  margin-top: var(--lv-s5);
+  padding-top: var(--lv-s3);
+  border-top: 1px solid var(--lv-border);
+}
+.p21-nav-count {
+  font-family: var(--lv-mono);
+  color: var(--lv-muted);
+}
+
+/* Text blocks. */
+.p21-body > * + * {
+  margin-top: var(--lv-s3);
+}
+.p21-lede {
+  font-size: 1.05rem;
+  max-width: 70ch;
+  margin: 0;
+}
+.p21-note {
+  margin: 0;
+  padding: var(--lv-s2) var(--lv-s3);
+  background: var(--lv-surface-2);
+  border-radius: var(--lv-radius-sm, 6px);
+  min-height: 3em;
+}
+.p21-hint {
+  color: var(--lv-muted);
+  font-size: 0.9rem;
+  margin: var(--lv-s2) 0 0;
+}
+.p21-takeaway {
+  margin: var(--lv-s3) 0 0;
+  padding: var(--lv-s2) var(--lv-s3);
+  border-left: 4px solid var(--lv-focus);
+  background: color-mix(in srgb, var(--lv-focus) 8%, var(--lv-surface));
+}
+.p21-reveal {
+  padding: var(--lv-s3);
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius);
+  background: var(--lv-surface);
+}
+.p21-reveal > p {
+  margin: 0 0 var(--lv-s2);
+}
+.p21-question {
+  font-size: 1.1rem;
+}
+.p21-block {
+  display: block;
+}
+.p21-change {
+  margin: var(--lv-s2) 0 0;
+  padding: var(--lv-s2) var(--lv-s3);
+  border-left: 3px solid var(--lv-focus);
+  background: var(--lv-surface-2);
+}
+
+/* Two columns that stack on narrow screens. */
+.p21-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--lv-s4);
+  align-items: start;
+}
+.p21-two-wide {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+@media (max-width: 860px) {
+  .p21-two,
+  .p21-two-wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.p21-side > * + * {
+  margin-top: var(--lv-s3);
+}
+
+/* Choices. */
+.p21-choice {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lv-s2);
+}
+.p21-choice legend {
+  font-weight: 700;
+  margin-bottom: var(--lv-s2);
+}
+.p21-choice-col {
+  flex-direction: column;
+  align-items: stretch;
+}
+.p21-choice .lv-btn[aria-pressed='true'],
+.p21-email-pick[aria-checked='true'] {
+  border-color: var(--lv-focus);
+  box-shadow: inset 0 0 0 2px var(--lv-focus);
+}
+.p21-feedback {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.p21-feedback li {
+  padding: 4px 0;
+}
+
+/* Labels: predicted and actual are never merged; a symbol and a word carry the meaning, colour only helps. */
+.p21-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  white-space: nowrap;
+}
+.p21-label-suspicious {
+  color: var(--p21-susp-text);
+}
+.p21-label-legitimate {
+  color: var(--p21-legit-text);
+}
+.p21-pair {
+  margin: var(--lv-s3) 0 0;
+  padding: var(--lv-s3);
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius);
+  background: var(--lv-surface);
+}
+.p21-pair dt {
+  font-size: 0.8rem;
+  color: var(--lv-muted);
+}
+.p21-pair dd {
+  margin: 2px 0 0;
+}
+.p21-pair-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--lv-s2) var(--lv-s4);
+  margin: 0;
+}
+.p21-pair-verdict {
+  margin: var(--lv-s2) 0 0;
+  font-weight: 600;
+}
+.p21-pair[data-correct='false'] {
+  border-style: dashed;
+  border-width: 2px;
+}
+
+/* Characteristic tiles. */
+.p21-tile {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lv-s2);
+  font: inherit;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 1.5px solid var(--lv-border);
+  border-radius: 10px;
+  background: var(--lv-surface);
+  color: var(--lv-text);
+  text-align: left;
+}
+button.p21-tile {
+  cursor: pointer;
+}
+.p21-tile-compact {
+  min-height: 36px;
+  font-size: 0.88rem;
+}
+.p21-tile-selected {
+  border-color: var(--lv-focus);
+  box-shadow: inset 0 0 0 2px var(--lv-focus);
+}
+.p21-tile-on {
+  border-color: var(--lv-text);
+  border-width: 2px;
+}
+.p21-tile-off {
+  border-style: dashed;
+  color: var(--lv-muted);
+}
+.p21-tile-dim {
+  opacity: 0.45;
+}
+.p21-glyph {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  font-family: var(--lv-mono);
+  font-weight: 700;
+  background: var(--lv-input);
+  color: #fff;
+  flex: none;
+}
+.p21-tile-value {
+  margin-left: auto;
+  font-family: var(--lv-mono);
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+.p21-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lv-s2);
+}
+
+/* Emails. */
+.p21-inbox {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius);
+  overflow: hidden;
+}
+.p21-inbox li {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) auto;
+  gap: var(--lv-s3);
+  align-items: center;
+  padding: var(--lv-s2) var(--lv-s3);
+  background: var(--lv-surface);
+  border-bottom: 1px solid var(--lv-border);
+  min-height: 52px;
+}
+.p21-inbox li:last-child {
+  border-bottom: 0;
+}
+.p21-inbox-hl {
+  border-left: 5px solid var(--lv-focus);
+  font-weight: 700;
+}
+.p21-inbox-from {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.p21-inbox-subject {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 599px) {
+  .p21-inbox li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+.p21-email {
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius);
+  background: var(--lv-surface);
+  padding: var(--lv-s2);
+  display: grid;
+  gap: 4px;
+}
+.p21-email-active {
+  box-shadow: 0 0 0 3px var(--lv-focus);
+}
+.p21-part {
+  display: block;
+  position: relative;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+  padding: 6px 10px 6px 34px;
+  overflow-wrap: anywhere;
+}
+button.p21-part {
+  cursor: pointer;
+  border-color: var(--lv-border);
+  border-style: dashed;
+}
+button.p21-part:hover,
+button.p21-part[aria-pressed='true'] {
+  border-style: solid;
+  border-color: var(--lv-focus);
+  background: color-mix(in srgb, var(--lv-focus) 8%, var(--lv-surface));
+}
+.p21-part:focus-visible,
+.p21-rowbtn:focus-visible,
+.p21-email-pick:focus-visible,
+.p21-contrib:focus-visible,
+.p21-step:focus-visible,
+.p21-tile:focus-visible {
+  outline: 3px solid var(--lv-focus);
+  outline-offset: 2px;
+}
+.p21-part-layout {
+  font-size: 0.85rem;
+  color: var(--lv-muted);
+}
+.p21-mark {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  font-family: var(--lv-mono);
+  font-weight: 700;
+  font-size: 0.8rem;
+  background: var(--lv-input);
+  color: #fff;
+}
+.p21-from {
+  font-weight: 700;
+}
+.p21-address {
+  font-family: var(--lv-mono);
+  font-size: 0.85rem;
+  color: var(--lv-muted);
+}
+.p21-body-line {
+  display: block;
+}
+.p21-link-text {
+  display: block;
+  text-decoration: underline;
+  color: var(--lv-focus);
+}
+.p21-link-real {
+  display: block;
+  font-family: var(--lv-mono);
+  font-size: 0.8rem;
+  color: var(--lv-muted);
+}
+.p21-mini {
+  display: grid;
+  gap: var(--lv-s2);
+  padding: var(--lv-s3);
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius);
+}
+.p21-mini-name {
+  font-weight: 700;
+  margin: 0;
+}
+.p21-mini-signs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.p21-mini-signs p {
+  width: 100%;
+  margin: 4px 0 0;
+}
+
+/* Diagrams. */
+.p21-neuron-fig,
+.p21-net,
+.p21-converge {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 60vh;
+}
+.p21-net {
+  max-width: 720px;
+}
+.p21-net-narrow,
+.p21-neuron-fig {
+  max-height: none;
+}
+.p21-in-box {
+  fill: var(--lv-surface);
+  stroke: var(--lv-border-strong, var(--lv-muted));
+  stroke-width: 1.5;
+}
+.p21-in-glyph {
+  font-family: var(--lv-mono);
+  font-weight: 700;
+  font-size: 15px;
+  fill: var(--lv-input);
+}
+.p21-in-name {
+  font-size: 12px;
+  fill: var(--lv-text);
+}
+.p21-in-value {
+  font-family: var(--lv-mono);
+  font-weight: 700;
+  font-size: 16px;
+  fill: var(--lv-text);
+}
+.p21-neuron {
+  fill: var(--lv-surface);
+  stroke: var(--lv-text);
+  stroke-width: 2.5;
+}
+.p21-neuron-out {
+  stroke-width: 3.5;
+}
+.p21-neuron-id {
+  font-family: var(--lv-mono);
+  font-weight: 700;
+  font-size: 15px;
+  fill: var(--lv-text);
+}
+.p21-selected,
+.p21-stage-on {
+  stroke: var(--lv-focus) !important;
+  stroke-width: 4 !important;
+}
+.p21-stage-on {
+  fill: color-mix(in srgb, var(--lv-focus) 10%, var(--lv-surface)) !important;
+}
+.p21-out-box {
+  fill: var(--lv-surface);
+  stroke: var(--lv-text);
+  stroke-width: 1.5;
+}
+.p21-out-title {
+  font-size: 11px;
+  fill: var(--lv-muted);
+}
+.p21-out-value,
+.p21-node-value {
+  font-family: var(--lv-mono);
+  font-weight: 700;
+  font-size: 14px;
+  fill: var(--lv-text);
+}
+.p21-edge {
+  stroke: var(--lv-muted);
+  stroke-width: 1.6;
+}
+.p21-edge-active {
+  stroke: var(--lv-focus);
+  stroke-width: 3.5;
+}
+.p21-edge-hit {
+  stroke: transparent;
+  stroke-width: 14;
+  cursor: pointer;
+}
+.p21-edge-hit:focus-visible {
+  outline: none;
+  stroke: color-mix(in srgb, var(--lv-focus) 35%, transparent);
+}
+.p21-edge-label {
+  font-family: var(--lv-mono);
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--lv-text);
+  paint-order: stroke;
+  stroke: var(--lv-surface);
+  stroke-width: 4px;
+}
+.p21-arrowhead {
+  fill: var(--lv-muted);
+}
+.p21-hit,
+.p21-node[role='button'],
+.p21-band[role='button'] {
+  cursor: pointer;
+}
+.p21-hit:focus-visible,
+.p21-node:focus-visible,
+.p21-band:focus-visible {
+  outline: none;
+}
+.p21-hit:focus-visible rect,
+.p21-node:focus-visible circle,
+.p21-band:focus-visible rect {
+  stroke: var(--lv-focus);
+  stroke-width: 4;
+  stroke-dasharray: 5 3;
+}
+.p21-dim {
+  opacity: 0.25;
+}
+.p21-band rect {
+  fill: color-mix(in srgb, var(--lv-text) 4%, transparent);
+  stroke: var(--lv-border);
+  stroke-dasharray: 6 4;
+}
+.p21-band-on rect {
+  fill: color-mix(in srgb, var(--lv-focus) 12%, transparent);
+  stroke: var(--lv-focus);
+  stroke-width: 3;
+  stroke-dasharray: none;
+}
+.p21-band-name {
+  font-weight: 700;
+  font-size: 13px;
+  fill: var(--lv-text);
+}
+
+/* Values travelling along connections: the endpoints are the real source and destination. */
+.p21-packet,
+.p21-packet-small {
+  fill: var(--lv-focus);
+  stroke: var(--lv-surface);
+  stroke-width: 2;
+}
+.p21-packet-text {
+  font-family: var(--lv-mono);
+  font-weight: 700;
+  font-size: 12px;
+  fill: #fff;
+}
+.p21-packet-move {
+  animation: p21-travel 800ms ease-in-out both;
+}
+@keyframes p21-travel {
+  from {
+    transform: translate(var(--x1), var(--y1));
+  }
+  to {
+    transform: translate(var(--x2), var(--y2));
+  }
+}
+.p21-draw {
+  stroke-dasharray: 220;
+  stroke-dashoffset: 220;
+  animation: p21-draw 600ms ease-out forwards;
+}
+@keyframes p21-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* The score scale. */
+.p21-scale svg {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+}
+.p21-scale-legit {
+  fill: color-mix(in srgb, var(--lv-correct, #12b76a) 30%, var(--lv-surface));
+}
+.p21-scale-susp {
+  fill: color-mix(in srgb, var(--lv-incorrect, #f04438) 30%, var(--lv-surface));
+}
+.p21-scale-zone {
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--lv-text);
+}
+.p21-scale-threshold {
+  stroke: var(--lv-text);
+  stroke-width: 3;
+}
+.p21-scale-tick {
+  font-size: 11px;
+  fill: var(--lv-muted);
+  font-family: var(--lv-mono);
+}
+.p21-scale-dot,
+.p21-scale-pointer {
+  fill: var(--lv-text);
+  stroke: var(--lv-surface);
+  stroke-width: 2;
+}
+.p21-scale-caption {
+  margin-top: var(--lv-s1);
+}
+
+/* Tables, steps, calculation lines. */
+.p21-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.p21-table caption {
+  text-align: left;
+  font-weight: 700;
+  padding-bottom: var(--lv-s2);
+}
+.p21-table th,
+.p21-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--lv-border);
+  text-align: left;
+}
+.p21-table-emails {
+  font-size: 0.88rem;
+}
+.p21-row-on {
+  background: color-mix(in srgb, var(--lv-focus) 10%, var(--lv-surface));
+}
+.p21-row-wrong td:last-child {
+  font-weight: 700;
+}
+.p21-row-wrong th {
+  text-decoration: underline wavy;
+  text-decoration-color: var(--lv-incorrect, #b42318);
+}
+.p21-rowbtn {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 6px 0;
+  min-height: 36px;
+  text-align: left;
+  cursor: pointer;
+}
+.p21-num,
+.p21-mono {
+  font-family: var(--lv-mono);
+  white-space: nowrap;
+}
+.p21-scroll {
+  position: relative; /* contains the visually hidden header cell, so it cannot widen the page */
+  max-width: 100%;
+  overflow-x: auto;
+}
+.p21-scroll:focus-visible {
+  outline: 3px solid var(--lv-focus);
+  outline-offset: 2px;
+}
+.p21-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.p21-step {
+  font: inherit;
+  font-size: 0.85rem;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1.5px solid var(--lv-border);
+  border-radius: 999px;
+  background: var(--lv-surface);
+  color: var(--lv-text);
+  cursor: pointer;
+}
+.p21-step:disabled {
+  color: var(--lv-muted);
+  cursor: not-allowed;
+  border-style: dashed;
+}
+.p21-step-done {
+  border-color: var(--lv-text);
+}
+.p21-step-on {
+  border-color: var(--lv-focus);
+  box-shadow: inset 0 0 0 2px var(--lv-focus);
+  font-weight: 700;
+}
+.p21-calc {
+  font-family: var(--lv-mono);
+  font-size: 0.9rem;
+}
+.p21-line {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+.p21-contribs {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.p21-contrib {
+  font: inherit;
+  text-align: left;
+  padding: 6px 8px;
+  min-height: 36px;
+  border: 1px solid var(--lv-border);
+  border-radius: 6px;
+  background: var(--lv-surface);
+  color: var(--lv-text);
+  cursor: pointer;
+}
+.p21-contrib-on {
+  border-color: var(--lv-focus);
+  box-shadow: inset 0 0 0 2px var(--lv-focus);
+}
+.p21-sliders .lv-control,
+.p21-slider-one .lv-control {
+  padding: 2px 0;
+}
+.p21-slider-one {
+  max-width: 420px;
+}
+.p21-emails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.p21-email-pick {
+  font: inherit;
+  display: grid;
+  text-align: left;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 1.5px solid var(--lv-border);
+  border-radius: 10px;
+  background: var(--lv-surface);
+  color: var(--lv-text);
+  cursor: pointer;
+  max-width: 100%;
+}
+.p21-pick-from {
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+.p21-pick-subject {
+  font-size: 0.78rem;
+  color: var(--lv-muted);
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.p21-inspect {
+  margin-top: var(--lv-s3);
+  padding: var(--lv-s3);
+  border: 1px dashed var(--lv-border-strong, var(--lv-muted));
+  border-radius: var(--lv-radius);
+}
+.p21-bars {
+  list-style: none;
+  padding: 0;
+  margin: var(--lv-s3) 0 0;
+  display: grid;
+  gap: 6px;
+}
+.p21-bars li {
+  display: grid;
+  grid-template-columns: 2.5rem 1fr 4rem;
+  gap: var(--lv-s2);
+  align-items: center;
+  font-family: var(--lv-mono);
+}
+.p21-bar {
+  height: 12px;
+  border: 1px solid var(--lv-border-strong, var(--lv-muted));
+  border-radius: 6px;
+  overflow: hidden;
+}
+.p21-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--lv-muted);
+}
+.p21-bar-on .p21-bar > span {
+  background: var(--lv-focus);
+}
+.p21-bar-on {
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p21-enter,
+  .p21-fade-in,
+  .p21-packet-move,
+  .p21-draw {
+    animation: none !important;
+  }
+  .p21-draw {
+    stroke-dashoffset: 0;
+  }
+}
+/* Grid items may shrink below their content's width, so a wide table scrolls inside its own box. */
+.p21-two > * {
+  min-width: 0;
+}

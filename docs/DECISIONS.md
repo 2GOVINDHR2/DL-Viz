@@ -1347,3 +1347,35 @@ Also clarified:
   - Home's "Start learning: Level 1 →" now reads "Start with the Orientation →";
   - Experiment 01's "Next: 02 …" now reads "Home →".
 - **Not changed.** The separate workbench application (`?mode=novice|expert`, `#/workbench`) and Study Mode (`#study`) still open at their own addresses. Nothing in the learning interface links to them any more. Whether to block them is an open question for the owner.
+
+## ADR-116 — 2026-11-30 — Page 2.1 · From a Neuron to a Network: sixteen passages, one at a time, every number from the engine
+- **Decision (requested).** A new page, `#/page-2-1/N` (N = 1…16), teaches the step from one neuron to a 4–3–1 network through one email-classification scenario. It is reachable from Home and the navigation ("Neuron to Network") and is on the ADR-115 allow-list.
+- **Navigation.**
+  - One passage at a time, with a progress bar of 16 segments grouped by component, previous and next buttons, the arrow keys, and a horizontal touch swipe (at least 60 px).
+  - Arrow keys are left to sliders, inputs and radio groups. Swipes are ignored on sliders and diagrams.
+  - The passage is in the address. A visited passage stays mounted but hidden, so going back finds it as the learner left it.
+- **The scenario (`src/learn/page21/data.ts`).**
+  - Four binary characteristics: suspicious links, unusual wording, sender reputation (unknown = 1), email formatting.
+  - The main email is (1,1,1,0), suspicious; seven others complete a set of eight.
+  - Input, score, predicted classification and actual classification are always shown apart. The predicted label is `score ≥ THRESHOLD`, with `THRESHOLD = 0.5` configured in one place and adjustable in Passage 8. No passage assumes 0.5.
+- **Computation (`compute.ts`).**
+  - Every value shown comes from the engine's `probe` on a dense sigmoid model. This includes the weighted sum before bias, z and the activation.
+  - A contribution is a probe with only that input switched on.
+  - The network's output neuron is probed on the hidden layer's actual outputs (`run.L1.a`). Nothing is re-derived by hand in the page.
+- **Single-neuron limit (Passage 11), proved, without XOR.**
+  - Suspicious {bank-pin (0,1,0,0), supplier (0,0,0,1)} and legitimate {newsletter (0,1,0,1), meeting (0,0,0,0)} have equal sums of inputs, so no weights and bias separate all eight.
+  - The best one neuron can do is 7 of 8, for example w=(0.5,0.5,0,−0.5), b=−0.5. A 200,000-point seeded search never beats 7.
+  - The page's fixed neuron w=(2,1,1.5,0.5), b=−2 gets 6 of 8.
+- **Network (Passages 12–16).**
+  - Hidden neurons: H1 w=(4,0,1,0), b=−2; H2 w=(0,4,0,4), b=−2; H3 w=(0,4,0,4), b=−6.
+  - Output neuron: w=(6,5,−6), b=−3.5.
+  - The network classifies all eight emails correctly. Tests check the hidden values, that the output consumes them, the predictions, distinct hidden outputs, and determinism.
+- **Visual language.**
+  - New and page-local (`page21.css`, `viz.tsx`); no figure from the existing experiments is reused.
+  - Diagrams switch to a vertical layout at 640 px and below.
+  - Values travel as packets, which are turned off under reduced motion.
+  - Label colours have their own AA tokens in both themes.
+- **Tests.**
+  - `tests/unit/page21-math.test.ts` (12).
+  - `tests/e2e/page21.spec.ts` (22): navigation, keys, swipe, kept state, every passage's interaction, displayed values against `neuronTrace`/`networkTrace`, reduced motion, and axe on all 16 passages in light and dark.
+  - The stripped-UI spec now expects four navigation links.

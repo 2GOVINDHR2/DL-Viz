@@ -16,6 +16,9 @@ export function Home() {
           <a className="lv-btn" href={href.experiment('01')} data-control="go-experiment-01">
             Experiment 01 · Inside a Neuron
           </a>
+          <a className="lv-btn" href={href.page21()} data-control="go-page-2-1">
+            Page 2.1 · From a Neuron to a Network
+          </a>
         </div>
       </section>
       <section

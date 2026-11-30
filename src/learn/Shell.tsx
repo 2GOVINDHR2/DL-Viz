@@ -36,6 +36,8 @@ export function crumbs(route: Route): { label: string; href?: string }[] {
   switch (route.page) {
     case 'orientation':
       return [...base, { label: 'Orientation' }];
+    case 'page21':
+      return [...base, { label: 'Page 2.1 · From a Neuron to a Network' }];
     case 'experiment': {
       const e = level1ById(route.id);
       return [...base, { label: e ? `Experiment ${e.id}` : 'Experiment' }];
@@ -54,9 +56,11 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
       ? 'home'
       : route.page === 'orientation'
         ? 'orientation'
-        : route.page === 'experiment' && isAvailable(route)
-          ? `experiment-${route.id}`
-          : null;
+        : route.page === 'page21'
+          ? 'page21'
+          : route.page === 'experiment' && isAvailable(route)
+            ? `experiment-${route.id}`
+            : null;
   const trail = crumbs(route);
   return (
     <div className="lv-root">
@@ -90,6 +94,9 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
             </a>
             <a href={href.experiment('01')} aria-current={section === 'experiment-01' ? 'page' : undefined}>
               Experiment 01
+            </a>
+            <a href={href.page21()} aria-current={section === 'page21' ? 'page' : undefined}>
+              Neuron to Network
             </a>
             <label className="lv-small lv-row" style={{ gap: 6, marginLeft: 8 }}>
               <span className="lv-muted">Theme</span>
