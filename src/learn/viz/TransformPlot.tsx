@@ -27,6 +27,7 @@ export function TransformPlot({
   trails,
   ghost,
   pointName,
+  overlay,
 }: {
   points: PlotPoint[];
   lines?: { x: number; y: number }[][];
@@ -47,6 +48,8 @@ export function TransformPlot({
   ghost?: { x: number; y: number }[][];
   /** Opt-in: a point's name in words, for its button label (default "point at (x, y)"). */
   pointName?: (index: number) => string;
+  /** Opt-in (ADR-112): a second set of positions drawn as dashed rings over the points, to compare two results. */
+  overlay?: { x: number; y: number }[];
 }) {
   const m = 26;
   const sx = scaleLinear()
@@ -116,6 +119,20 @@ export function TransformPlot({
             />
           ))}
           {extra && <g>{extra}</g>}
+          {overlay?.map((q, i) => (
+            <circle
+              key={`o${i}`}
+              cx={sx(q.x)}
+              cy={sy(q.y)}
+              r={11}
+              fill="none"
+              stroke="var(--lv-focus)"
+              strokeWidth={2}
+              strokeDasharray="3 2"
+              data-overlay={i}
+              aria-hidden="true"
+            />
+          ))}
           {trails?.map((t, i) =>
             t && points[i] && Math.hypot(t.x - points[i].x, t.y - points[i].y) > 1e-9 ? (
               <g key={`t${i}`} className="lv-tp-trail" data-trail={i} aria-hidden="true">

@@ -12,7 +12,7 @@
  *    is none or ReLU. Checked by hand and by tests/unit/level1-exp03.test.ts: with the default hidden biases (0, −1)
  *    ReLU gets 4 of 4 and no activation 3 of 4, because without it the network is z = −(x₁ + x₂) + 1.5.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EXP03_XOR_NET, GATES, level1ById } from '../../experiments/level1';
 import type { Activation, ModelConfig } from '../../core/layers/model';
 import { ExperimentLayout } from '../components/ExperimentLayout';
@@ -89,7 +89,7 @@ export const PRESETS: Record<string, { label: string; W: number[]; b: number[]; 
     label: 'Shift',
     W: [1, 0, 0, 1],
     b: [0.8, -0.6],
-    text: 'Shifting moves all the points by a fixed amount: here 0.8 to the right and 0.6 down (the two biases). Their relative positions remain the same.',
+    text: 'Shifting moves all the points by a fixed amount: here 0.8 to the right and 0.6 down (the two biases). Their relative positions remain the same. Strictly, adding a bias makes a layer an affine transformation; we keep saying “linear layer”, as most people do.',
   },
 };
 type PresetId = keyof typeof PRESETS;
@@ -509,10 +509,34 @@ export function equivalentLayer(p1: PresetId, p2: PresetId) {
 /** Differences this small are the computer's rounding, not a real difference. */
 export const PRECISION = 1e-9;
 
+/** The step between two plots of Part 2: which layer it is, and that layer's two equations (ADR-112). */
+function LayerLink({ n, preset, from, to }: { n: number; preset: PresetId; from: string; to: string }) {
+  return (
+    <div className="lv-p2-link" data-value={`p2-link-${n}`}>
+      <p className="lv-p2-link-head">
+        {from} <span aria-hidden="true">→</span> Layer {n} ({PRESETS[preset].label}){' '}
+        <span aria-hidden="true">→</span> {to}
+      </p>
+      {layerEquations(PRESETS[preset].W, PRESETS[preset].b).map((l) => {
+        // Break each equation after its first term, so a narrow card never splits a bracket.
+        const k = l.indexOf(' + (x₂');
+        return (
+          <p key={l} className="lv-p2-link-eq">
+            <span>{l.slice(0, k)}</span>
+            <span className="lv-p2-link-eq-rest">{l.slice(k + 1)}</span>
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 function Part2() {
   const [p1, setP1] = useState<PresetId>('rotate');
   const [p2, setP2] = useState<PresetId>('stretch');
   const [combined, setCombined] = useState(false);
+  // Lay the single layer's result over Layer 2's (ADR-112), to see that they coincide.
+  const [overlay, setOverlay] = useState(false);
   const result = useMemo(() => {
     try {
       return { ...equivalentLayer(p1, p2), error: null };
@@ -540,6 +564,7 @@ function Part2() {
       });
     (which === 1 ? setP1 : setP2)(p);
     setCombined(false);
+    setOverlay(false);
     signal('layer-preset-changed');
   };
   /** The props that make one plot's points pickable, linked to the others, with trails after a layer choice. */
@@ -575,6 +600,9 @@ function Part2() {
       {result.t && (
         <ol className="lv-p3-flow" style={{ marginTop: 'var(--lv-s4)' }}>
           <li className="lv-viz">
+            <div className="lv-p2-link" data-value="p2-link-0">
+              <p className="lv-p2-link-head">Start: no layer yet</p>
+            </div>
             <TransformPlot
               points={ORIGINAL.pts}
               lines={ORIGINAL.lines}
@@ -585,6 +613,7 @@ function Part2() {
             <p className="lv-small lv-muted">These enter Layer 1.</p>
           </li>
           <li className="lv-viz">
+            <LayerLink n={1} preset={p1} from="①" to="②" />
             <TransformPlot
               points={result.t.at('L1').pts}
               lines={result.t.at('L1').lines}
@@ -596,6 +625,7 @@ function Part2() {
             <p className="lv-small lv-muted">Layer 2 receives these transformed points.</p>
           </li>
           <li className="lv-viz">
+            <LayerLink n={2} preset={p2} from="②" to="③" />
             <TransformPlot
               points={result.t.at('L2').pts}
               lines={result.t.at('L2').lines}
@@ -603,7 +633,17 @@ function Part2() {
               axes={['x′', 'y′']}
               size={240}
               {...follow(result.t.at('L2').pts, before?.l2 ?? null)}
+              ghost={overlay && result.one ? result.one.at('L1').lines : undefined}
+              overlay={overlay && result.one ? result.one.at('L1').pts : undefined}
             />
+            {overlay && (
+              <p className="lv-small" data-value="p2-overlay-key">
+                Dashed rings and dashed grid: the single layer’s result.{' '}
+                {result.maxDiff < PRECISION
+                  ? 'Every ring sits exactly on a Layer 2 point, and every dashed line on a grid line.'
+                  : `They differ by up to ${fmt(result.maxDiff, 3)}.`}
+              </p>
+            )}
             <p className="lv-small lv-muted">Layer 2 has transformed them again.</p>
           </li>
           {combined && result.one && (
@@ -666,6 +706,18 @@ function Part2() {
               <>✕ The two versions differ by up to {fmt(result.maxDiff, 3)}.</>
             )}
           </p>
+          <label className="lv-p2-overlay">
+            <input
+              type="checkbox"
+              checked={overlay}
+              onChange={(e) => {
+                setOverlay(e.target.checked);
+                if (e.target.checked) signal('layers-overlaid');
+              }}
+              data-control="overlay"
+            />{' '}
+            Lay the single layer’s result over ③, to see that they coincide
+          </label>
           <p className="lv-small">
             <strong>How it was found:</strong> the two-layer network was run on (0, 0), (1, 0) and (0, 1). Its
             output for (0, 0) gives the biases, and the change from (0, 0) to (1, 0) and to (0, 1) gives the
@@ -886,7 +938,11 @@ export function hiddenFrame(points: number[][]): [number, number, number, number
 }
 
 /** The XOR network's rows, decision regions and hidden-space boundary, from the engine. */
-export function xorNetRun(s: XorNetSetting) {
+/**
+ * The Part 4 network on the four XOR examples, and its two grids. `frameFrom`, when given, adds hidden points the
+ * hidden-space frame must also fit (the guided walk-through shows both activations on the same axes, ADR-112).
+ */
+export function xorNetRun(s: XorNetSetting, frameFrom: number[][] = []) {
   const params = {
     'L1.W': EXP03_XOR_NET.hidden.W,
     'L1.b': s.hiddenBias,
@@ -913,7 +969,7 @@ export function xorNetRun(s: XorNetSetting) {
   const hiddenGrid = probeGrid(
     { inputShape: [2], layers: [{ type: 'dense', units: 1, activation: 'linear' }] },
     { 'L1.W': EXP03_XOR_NET.output.W, 'L1.b': EXP03_XOR_NET.output.b },
-    hiddenFrame(rows.map((r) => r.hidden)),
+    hiddenFrame([...rows.map((r) => r.hidden), ...frameFrom]),
     40,
   );
   return { r, rows, grid, hiddenGrid };
@@ -1016,6 +1072,58 @@ export function hiddenStory(s: XorNetSetting): string {
   return `Without an activation, the hidden layer only moves the points along one straight line${between}, so no straight line can split them.${sharedText}`;
 }
 
+/**
+ * The three steps of Part 4's guided comparison (ADR-112), each derived from two engine runs at the learner's
+ * hidden biases: one with no activation, one with ReLU. Nothing is assumed about the result: with other biases the
+ * texts say what actually happens.
+ */
+export function walkSteps(hiddenBias: number[]): { title: string; text: string }[] {
+  const lin = xorNetRun({ activation: 'linear', hiddenBias }).rows;
+  const relu = xorNetRun({ activation: 'relu', hiddenBias }).rows;
+  const score = (rows: XorRow[]) => rows.filter((r) => r.output === r.target).length;
+  const list = (rows: XorRow[]) =>
+    rows.length === 0
+      ? 'no example'
+      : rows.length === 1
+        ? pt(rows[0].x)
+        : `${rows
+            .slice(0, -1)
+            .map((r) => pt(r.x))
+            .join(', ')} and ${pt(rows[rows.length - 1].x)}`;
+  const same = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]) < 1e-12);
+  const moved = relu.filter((r, i) => !same(r.hidden, lin[i].hidden));
+  const stay = relu.length - moved.length;
+  const moves = moved.length
+    ? `${moved.map((r) => `${pt(r.x)} moves from ${pt(lin[relu.indexOf(r)].hidden)} to ${pt(r.hidden)}`).join('; ')}${
+        stay
+          ? `; the other ${stay === 1 ? 'one stays' : `${stay === 2 ? 'two' : 'three'} stay`} where ${stay === 1 ? 'it was' : 'they were'}`
+          : ''
+      }.`
+    : 'With these biases no hidden value is negative, so no point moves.';
+  const one = relu.filter((r) => r.output === 1);
+  const zero = relu.filter((r) => r.output === 0);
+  const wrong = relu.filter((r) => r.output !== r.target);
+  const n = score(relu);
+  return [
+    {
+      title: '1 · No activation',
+      text: `The hidden layer places the four examples at ${lin.map((r) => `${pt(r.x)} → ${pt(r.hidden)}`).join(', ')}. ${hiddenStory({ activation: 'linear', hiddenBias })} The output neuron gets ${score(lin)} of 4 right.`,
+    },
+    {
+      title: '2 · Apply ReLU',
+      text: `ReLU turns every negative hidden value into 0 and leaves the others as they are. ${moves}${moved.length ? ' Watch the hidden-space graph: each moving point slides from its old position to its new one (the positions in between are drawn only to show the movement).' : ''}`,
+    },
+    {
+      title: '3 · The output neuron’s line',
+      text: `Its straight line, z = 0, now has ${list(one)} on the output-1 (shaded) side and ${list(zero)} on the output-0 side: ${n} of 4 correct. ${
+        n === 4
+          ? 'That is XOR: after ReLU, one straight line is enough.'
+          : `${list(wrong)} ${wrong.length === 1 ? 'is' : 'are'} on the wrong side: with these biases, ReLU does not make the two classes separable by one line.`
+      }`,
+    },
+  ];
+}
+
 const ACT_TEXT = {
   linear: {
     what: 'The hidden neurons pass their calculated values forward without applying a nonlinear change. The network still behaves like a combination of linear or affine transformations.',
@@ -1075,6 +1183,55 @@ export function XorCalculation({ row, s }: { row: XorRow; s: XorNetSetting }) {
   );
 }
 
+/**
+ * Draws points moving from one engine result to another (ADR-112). Only the start and the end are calculated; the
+ * positions in between are drawn for the eye. With reduced motion, or with no change, it shows the end at once.
+ */
+function useTween(duration = 900) {
+  const [state, setState] = useState<{ from: number[][]; to: number[][]; p: number } | null>(null);
+  const frame = useRef<number | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reduced =
+    typeof window !== 'undefined' &&
+    (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+  const stop = useCallback(() => {
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+    if (timer.current !== null) clearTimeout(timer.current);
+    frame.current = null;
+    timer.current = null;
+    setState(null);
+  }, []);
+  const play = (from: number[][], to: number[][], delay = 0): void => {
+    stop();
+    if (reduced) return;
+    setState({ from, to, p: 0 });
+    const run = (): void => {
+      const t0 = performance.now();
+      const tick = (now: number): void => {
+        const t = Math.min(1, (now - t0) / duration);
+        if (t >= 1) {
+          frame.current = null;
+          setState(null);
+          return;
+        }
+        const eased = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+        setState({ from, to, p: eased });
+        frame.current = requestAnimationFrame(tick);
+      };
+      frame.current = requestAnimationFrame(tick);
+    };
+    if (delay > 0) timer.current = setTimeout(run, delay);
+    else run();
+  };
+  useEffect(() => stop, [stop]);
+  /** Where point i is drawn now, or null when nothing is moving. */
+  const at = (i: number): number[] | null => {
+    if (!state || !state.from[i] || !state.to[i]) return null;
+    return state.from[i].map((v, k) => v + (state.to[i][k] - v) * state.p);
+  };
+  return { play, stop, at, reduced, moving: state !== null };
+}
+
 type InputPart = 'points' | 'boundary' | 'regions' | 'marks';
 type HiddenPart = 'axes' | 'points' | 'boundary' | 'regions' | 'marks';
 const INPUT_PARTS: InputPart[] = ['points', 'boundary', 'regions', 'marks'];
@@ -1121,9 +1278,19 @@ const HIDDEN_TEXT: Record<HiddenPart, { title: string; text: string }> = {
 };
 
 function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void }) {
+  // The guided walk-through (ADR-112): its step (null when not walking) and the movement being drawn.
+  const [step, setStep] = useState<number | null>(null);
   const result = useMemo(() => {
     try {
-      return { ...xorNetRun(s), error: null };
+      // While walking, the hidden-space frame also fits the other activation's points, so both share one set of
+      // axes; outside the walk the frame is the Stage 2 one.
+      const other =
+        step === null
+          ? []
+          : xorNetRun({ ...s, activation: s.activation === 'relu' ? 'linear' : 'relu' }).rows.map(
+              (r) => r.hidden,
+            );
+      return { ...xorNetRun(s, other), error: null };
     } catch (e) {
       return {
         r: null,
@@ -1133,7 +1300,7 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
         error: e instanceof Error ? e.message : String(e),
       };
     }
-  }, [s]);
+  }, [s, step]);
   // What am I looking at (ADR-111): each graph's parts, explained on hover, focus or tap.
   const exIn = useExplainable<InputPart>();
   const exHid = useExplainable<HiddenPart>();
@@ -1147,6 +1314,43 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
   const markChange = (cause: string): void => {
     if (result.grid && result.hiddenGrid)
       baseline.mark(cause, { rows: result.rows, grid: result.grid, hiddenGrid: result.hiddenGrid });
+  };
+  const steps = useMemo(() => {
+    try {
+      return walkSteps(s.hiddenBias);
+    } catch {
+      return null;
+    }
+  }, [s.hiddenBias]);
+  const tween = useTween();
+  const hiddenRef = useRef<HTMLDivElement>(null);
+  /** One step of the walk: it sets the real activation (so every view follows), and step 3 explains the line. */
+  const goStep = (k: number): void => {
+    const act = k === 0 ? 'linear' : 'relu';
+    setStep(k);
+    exHid.setPinned(k === 2 ? 'boundary' : null);
+    signal(`walk-step:${k + 1}`);
+    if (act === s.activation) return;
+    markChange('act');
+    signal(act === 'relu' ? 'nonlinear:on' : 'nonlinear:off');
+    try {
+      const from = xorNetRun({ ...s, activation: s.activation }).rows.map((r) => r.hidden);
+      const to = xorNetRun({ ...s, activation: act }).rows.map((r) => r.hidden);
+      // On a narrow screen the hidden-space graph may be out of view: bring it in, then play the movement.
+      const box = hiddenRef.current?.getBoundingClientRect();
+      const visible = box ? box.top >= 0 && box.top < window.innerHeight * 0.6 : true;
+      if (!visible)
+        hiddenRef.current?.scrollIntoView({ block: 'center', behavior: tween.reduced ? 'auto' : 'smooth' });
+      tween.play(from, to, visible ? 0 : 450);
+    } catch {
+      // An invalid setting is reported by the main render.
+    }
+    setS({ ...s, activation: act });
+  };
+  /** Any other control ends the walk (the frame returns to normal). */
+  const leaveWalk = (): void => {
+    if (step !== null) setStep(null);
+    tween.stop();
   };
   const [hover, setHover] = useState<number | null>(null);
   const [picked, setPicked] = useState(1);
@@ -1212,6 +1416,30 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
         </p>
       </div>
       {result.error && <ErrorNote title="The engine could not run this setting.">{result.error}</ErrorNote>}
+      {steps && (
+        <section className="lv-p4-walk" aria-labelledby="lv-p4-walk-h" data-value="p4-walk">
+          <h4 id="lv-p4-walk-h">Walk through it in three steps</h4>
+          <div className="lv-p4-walk-steps" role="group" aria-label="Steps of the walk-through">
+            {steps.map((st, k) => (
+              <button
+                key={k}
+                type="button"
+                className="lv-btn"
+                aria-pressed={step === k}
+                data-control={`walk:${k + 1}`}
+                onClick={() => goStep(k)}
+              >
+                {st.title}
+              </button>
+            ))}
+          </div>
+          <p className="lv-p4-walk-text" aria-live="polite" data-value="walk-text">
+            {step === null
+              ? 'Start with step 1. Each step sets the network for you and says what happens to the four examples, at your current hidden biases.'
+              : steps[step].text}
+          </p>
+        </section>
+      )}
       <div className="lv-p4-work" data-layout="p4-work">
         {result.grid && result.hiddenGrid && (
           <div className="lv-viz lv-p4-input" data-plot="input">
@@ -1242,6 +1470,12 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
               explaining={exIn.active}
               previous={before ? { grid: before.grid } : undefined}
             />
+            {row && (
+              <p className="lv-small lv-p4-linked" data-value="p4-linked">
+                Followed: input {label(row.x)} → hidden {pt(row.hidden)} → output {row.output}{' '}
+                {row.output === row.target ? '✓' : '✕'}
+              </p>
+            )}
             <ExplainParts
               ex={exIn}
               parts={INPUT_PARTS}
@@ -1276,6 +1510,7 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
               ]}
               value={s.activation}
               onChange={(a) => {
+                leaveWalk();
                 markChange('act');
                 setS({ ...s, activation: a });
                 signal(a === 'relu' ? 'nonlinear:on' : 'nonlinear:off');
@@ -1299,6 +1534,7 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
                   max={2}
                   step={0.1}
                   onChange={(q) => {
+                    leaveWalk();
                     markChange(`b${i}`);
                     const next = { ...s, hiddenBias: s.hiddenBias.map((p, k) => (k === i ? q : p)) };
                     setS(next);
@@ -1326,13 +1562,13 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
           {changeNote('panel')}
         </div>
         {result.grid && result.hiddenGrid && (
-          <div className="lv-viz lv-p4-hidden" data-plot="hidden">
+          <div className="lv-viz lv-p4-hidden" data-plot="hidden" ref={hiddenRef}>
             <h4>Inside: where the hidden layer puts the same four points</h4>
             <DecisionBoundary
               grid={result.hiddenGrid}
               level={0}
-              points={result.rows.map((r) => ({
-                x: r.hidden,
+              points={result.rows.map((r, i) => ({
+                x: tween.at(i) ?? r.hidden,
                 target: r.target,
                 predicted: r.output,
                 label: label(r.x),
@@ -1349,6 +1585,12 @@ function Part4({ s, setS }: { s: XorNetSetting; setS: (s: XorNetSetting) => void
                 before ? { grid: before.hiddenGrid, points: before.rows.map((r) => r.hidden) } : undefined
               }
             />
+            {row && (
+              <p className="lv-small lv-p4-linked" data-value="p4-linked">
+                Followed: input {label(row.x)} → hidden {pt(row.hidden)} → output {row.output}{' '}
+                {row.output === row.target ? '✓' : '✕'}
+              </p>
+            )}
             <ExplainParts
               ex={exHid}
               parts={HIDDEN_PARTS}

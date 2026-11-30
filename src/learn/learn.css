@@ -2585,3 +2585,82 @@ section[aria-labelledby='lv-p4h'] [data-value='hidden-explanation'] {
 .lv-p1-work > .lv-viz {
   padding: var(--lv-s4);
 }
+
+/* Level 1 Experiment 03, Stage 5 (ADR-112): the Part 4 walk-through, the linked line, Part 2's layer links. */
+.lv-p4-walk {
+  margin-top: var(--lv-s4);
+  padding: var(--lv-s3) var(--lv-s4);
+  border: 1px solid var(--lv-border);
+  border-left: 4px solid var(--lv-focus);
+  border-radius: var(--lv-radius);
+  background: var(--lv-surface);
+}
+.lv-p4-walk h4 {
+  margin: 0 0 var(--lv-s2);
+}
+.lv-p4-walk-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lv-s2);
+}
+.lv-p4-walk-steps .lv-btn[aria-pressed='true'] {
+  border-color: var(--lv-focus);
+  background: color-mix(in srgb, var(--lv-focus) 14%, var(--lv-surface));
+  font-weight: 700;
+}
+/* A steady height, so moving between steps does not push the graphs below up and down. */
+.lv-p4-walk-text {
+  margin: var(--lv-s2) 0 0;
+  min-height: 6.6em;
+}
+@media (max-width: 599px) {
+  .lv-p4-walk-text {
+    min-height: 11em;
+  }
+}
+/* The followed example's whole path, under each graph: needed only when the two graphs are not side by side. */
+.lv-p4-linked {
+  margin: var(--lv-s1) 0 0;
+  font-family: var(--lv-mono);
+}
+@media (min-width: 1000px) {
+  .lv-p4-linked {
+    display: none;
+  }
+}
+/* Part 2: what connects one plot to the next — the layer and its equations — with a steady height in every card. */
+.lv-p2-link {
+  min-height: 6.4em;
+  margin-bottom: var(--lv-s2);
+}
+.lv-p2-link-head {
+  margin: 0;
+  font-weight: 700;
+}
+.lv-p2-link-eq {
+  margin: 0 0 2px;
+  line-height: 1.35;
+  font-family: var(--lv-mono);
+  font-size: 0.78rem;
+  color: var(--lv-muted);
+}
+.lv-p2-overlay {
+  display: flex;
+  align-items: center;
+  gap: var(--lv-s2);
+  min-height: 44px;
+  margin: var(--lv-s2) 0;
+  cursor: pointer;
+}
+.lv-p2-overlay input {
+  width: 20px;
+  height: 20px;
+}
+
+.lv-p2-link-eq span {
+  display: block;
+  white-space: nowrap;
+}
+.lv-p2-link-eq-rest {
+  padding-left: 2.2ch;
+}

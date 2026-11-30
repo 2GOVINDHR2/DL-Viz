@@ -1226,3 +1226,49 @@ Also clarified:
   - `tests/e2e/level1-exp03-stage4.spec.ts` (11 tests): A, B and C for Parts 1–4, including touch at 390 px.
   - `level1-exp03-layout.spec.ts`: its point-centre helper now finds markers through `data-point`. The earlier selector found no markers in the Part 4 chart, so that check had passed without checking anything. It now asserts that 8 (Part 1) and 4 (Part 4) markers were measured, and uses bias values that keep the hidden-space frame fixed.
   - Screenshots are in `reports/screenshots/exp03-stage4/`; the report is `reports/LEVEL1-EXP03-STAGE4.md`.
+
+## ADR-112 — 2026-11-30 — Level 1 Experiment 03, Stage 5: the Part 4 story and Part 2's composition
+- **Scope (Stage 1 audit, items C1, C2, C5, R1).**
+  - Part 4: a guided three-step comparison with the points moving between their two calculated positions.
+  - Part 2: what connects the plots, plus an overlay of the single layer on Layer 2.
+  - Part 1: one affine sentence.
+  - A compact linked line for narrow screens.
+- **Part 4 walk-through ("Walk through it in three steps").**
+  - **Where it sits:** above the graphs, as three step buttons and an `aria-live` text.
+  - **What the steps do:** each step sets the real activation, so every view follows: graphs, output panel, calculation and questions.
+    - Step 1: no activation.
+    - Step 2: ReLU.
+    - Step 3: ReLU, with "Output neuron’s line" explained and emphasised.
+  - **Where the texts come from (`walkSteps`):** two engine runs at the learner's hidden biases, one with no activation and one with ReLU. Nothing is assumed about the result.
+    - Step 1 places every example and reuses `hiddenStory`.
+    - Step 2 names exactly the points ReLU moves ("(0, 0) moves from (0, −1) to (0, 0); the other three stay where they were"), or says that no hidden value is negative.
+    - Step 3 lists each side of the line, gives the score, and says "That is XOR" or which examples are on the wrong side.
+  - **Using any other Part 4 control ends the walk.**
+- **The movement.**
+  - `useTween` draws the points from the first engine result to the second over 0.9 s (eased). Only the two ends are calculated; the step text says the positions in between are drawn only to show the movement. No probe runs per frame.
+  - With `prefers-reduced-motion: reduce` it does not animate: the points appear at their new places at once.
+  - On a narrow screen, step 2 first scrolls the hidden-space graph into view (instantly under reduced motion), then plays.
+- **One frame during the walk.**
+  - While walking, the hidden-space frame also fits the other activation's points (`xorNetRun(s, frameFrom)`), so both share one set of axes and the movement does not change scale.
+  - Outside the walk the frame is Stage 2's (ADR-109), and its default view is unchanged.
+- **Linked line (R1).** Below 1000 px, where the two graphs are stacked, each graph card shows the followed example's whole path: "Followed: input (0, 1) → hidden (1, 0) → output 1 ✓". It is hidden from 1000 px, where the graphs sit side by side.
+- **Part 2 (C3).**
+  - Plots ② and ③ open with what connects them to the previous plot ("① → Layer 1 (Turn) → ②") and that layer's two equations (`layerEquations`, broken after the first term so a narrow card never splits a bracket). Plot ① opens with "Start: no layer yet". The three headers have one height.
+  - After "Find the single layer", a checkbox lays the single layer's result over ③: dashed rings (`TransformPlot` opt-in `overlay`) and its grid dashed (`ghost`). A key derived from `maxDiff` says that every ring sits exactly on a Layer 2 point, or by how much they differ.
+  - A new layer choice clears the overlay.
+- **Part 1 (C2).** The Shift preset, the only preset with non-zero biases, adds one sentence: "Strictly, adding a bias makes a layer an affine transformation; we keep saying “linear layer”, as most people do." No other new terms.
+- **Layout (requirement 9).**
+  - The walk text keeps a steady height on desktops and tablets (6.6em, enough for every step), so changing step does not move the graphs.
+  - On phones the reserved height is 11em. Longer texts can grow it, but only when a step button is pressed, never while a slider is dragged.
+  - The Stage 3 and Stage 4 layout checks pass unchanged.
+- **Tests.**
+  - Unit, `tests/unit/level1-exp03-stage5.test.ts`: the walk texts against the engine rows at the defaults and at 16 bias settings (moved points, sides, score, wrong side); the no-negative case; the shared frame; the single affine sentence.
+  - Browser, `tests/e2e/level1-exp03-stage5.spec.ts`:
+    - the step-through, with sampled positions strictly between start and end during step 2;
+    - reduced motion;
+    - leaving the walk;
+    - the phone linked line and scroll into view;
+    - Part 2 links and the overlay coincidence (ring centres within 0.5 px of the points);
+    - the affine sentence;
+    - an axe audit of the new states in both themes.
+  - Screenshots are in `reports/screenshots/exp03-stage5/`; the report is `reports/LEVEL1-EXP03-STAGE5.md`.
