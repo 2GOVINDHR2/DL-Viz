@@ -170,7 +170,8 @@ component*.tsx  → read the traces only; no arithmetic on displayed values
 | Determinism | 8 passed |
 | Build | Pass |
 | `page21.spec.ts` | 22 passed |
-| Full active browser suite | __E2E__ |
+| Full active browser suite (Chromium) | 98 passed, 7 skipped (hidden pages, ADR-115), 0 failed |
+| `page21.spec.ts` + `stripped-ui.spec.ts`, re-run on the final build | 25 passed |
 
 ## 9. Known limitations
 
