@@ -1318,3 +1318,32 @@ Also clarified:
   - the wording roll-out to other levels is pending approval;
   - Experiment 02's own change logic.
 - **No source change in this stage.** The full regression ran from a clean build (the `dist` folder deleted first).
+
+## ADR-115 — 2026-11-30 — The learning interface stripped to the Orientation and Experiment 01, ahead of a UI redesign
+- **Decision (requested).**
+  - The level system is removed from the home page and the navigation.
+  - Only the Orientation (shown as Experiment 0) and Level 1 Experiment 01 stay reachable.
+  - Every other learning page is made inaccessible: the levels overview, the level pages, Level 1 Experiments 02–04, the Level 1 assessment, and all Level 2–4 experiments.
+  - After the redesign, an audit decides which recurring UI elements to keep and removes the rest.
+- **Backup.** The complete application, at `0454081`, is in the private repository `2GOVINDHR2/DL-viz-temp` (branches `main` and `claude/exciting-heisenberg-weq2n6`).
+- **One switch.**
+  - `src/learn/available.ts` holds the allow-list (`AVAILABLE_EXPERIMENTS`, `isAvailable`). The router, the navigation, the breadcrumbs and the experiment pager all read it.
+  - A page outside it answers "This page is not available" (title "Not available · DL-VizLab"), with links to the Orientation, Experiment 01 and Home. An unknown address is still "Page not found".
+  - Bringing a page back means adding it to the list.
+- **Code kept, not reachable.** The hidden pages' code stays in the repository for the audit. Unit tests that render those components directly keep passing, so the code doesn't rot before the audit.
+- **What the learner sees.**
+  - The navigation: Home · Orientation · Experiment 01 · Theme.
+  - Home: "Start with the Orientation →" and "Experiment 01 · Inside a Neuron".
+  - The Orientation's kicker: "Experiment 0 · Orientation"; its pager goes back to Home.
+  - Experiment 01's kicker: "Experiment 01". Its pager: back to the Orientation, "Home →" onwards (`LEVEL_1.open` is the allow-list, and `after` is Home).
+  - Breadcrumbs: Home › Orientation and Home › Experiment 01; no levels anywhere.
+- **Tests follow the allow-list (`tests/e2e/stripped.ts`).**
+  - `REACHABLE` mirrors the allow-list.
+  - The 22 single-page specs of hidden pages are not run (`testIgnore`), and the tests of hidden pages inside mixed specs (`level1`, `a11y`, `layout`) skip with the stated reason.
+  - Both come back by themselves when a page is added back. No test file was deleted.
+  - The Level 1 path test now walks Home → Orientation → Experiment 01 → Home.
+  - New `stripped-ui.spec.ts`: the navigation has exactly three links and no level wording; the reachable pages link only to each other; all 24 hidden addresses answer "not available"; an unknown address is still "not found".
+- **Capability inventory.** 2278 entries of the hidden pages, plus two relabelled controls, are recorded in `reports/capability-removed.json` under ADR-115:
+  - Home's "Start learning: Level 1 →" now reads "Start with the Orientation →";
+  - Experiment 01's "Next: 02 …" now reads "Home →".
+- **Not changed.** The separate workbench application (`?mode=novice|expert`, `#/workbench`) and Study Mode (`#study`) still open at their own addresses. Nothing in the learning interface links to them any more. Whether to block them is an open question for the owner.
