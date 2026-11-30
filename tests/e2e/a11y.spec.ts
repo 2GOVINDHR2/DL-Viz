@@ -9,6 +9,7 @@ import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { EXPERIMENTS } from '../../src/experiments/registry';
 import { LEVEL3_PAGES, LEVEL4_PAGES, openExperiment, trainLevel3, trainLevel4, unlockAll } from './helpers';
+import { NOT_REACHABLE, reachable } from './stripped';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const results: Record<
@@ -197,7 +198,7 @@ test.describe('accessibility (WCAG 2.1 AA, automated)', () => {
       '/#/level-2/experiment-03',
       '/#/level-2/experiment-04',
       '/#/level-2/experiment-05',
-    ];
+    ].filter(reachable);
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       for (const url of pages) {
@@ -212,6 +213,7 @@ test.describe('accessibility (WCAG 2.1 AA, automated)', () => {
       await page.locator('[data-control="tour:start"]').click();
       await page.locator('[data-control="check:n-stages:1"]').check();
       await audit(page, `Level 1 experiment 01: tour open, a wrong answer's feedback (${scheme})`);
+      if (!reachable('/#/level-1/experiment-02')) continue; // The rest needs pages the stripped UI hides (ADR-115).
       await page.goto('/#/level-1/experiment-02');
       await page.locator('[data-control="gate:XOR"]').check({ force: true });
       await audit(page, `Level 1 experiment 02: XOR (${scheme})`);
@@ -274,6 +276,7 @@ test.describe('accessibility (WCAG 2.1 AA, automated)', () => {
     page,
   }) => {
     test.setTimeout(600_000);
+    test.skip(!LEVEL3_PAGES.some(reachable), `Level 3: ${NOT_REACHABLE}`);
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       for (const url of LEVEL3_PAGES) {
@@ -303,6 +306,7 @@ test.describe('accessibility (WCAG 2.1 AA, automated)', () => {
     page,
   }) => {
     test.setTimeout(900_000);
+    test.skip(!LEVEL4_PAGES.some(reachable), `Level 4: ${NOT_REACHABLE}`);
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       for (const url of LEVEL4_PAGES) {

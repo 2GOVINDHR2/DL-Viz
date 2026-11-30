@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
+import { NOT_RUN_SPECS } from './tests/e2e/stripped';
 
 // Build containers ship Chromium at a fixed path; elsewhere Playwright's own browsers are used.
 const CONTAINER_CHROMIUM = [
@@ -11,6 +12,8 @@ const chromiumPath =
 
 export default defineConfig({
   testDir: 'tests/e2e',
+  // Specs of pages the stripped interface does not reach (ADR-115) are kept but not run; see tests/e2e/stripped.ts.
+  testIgnore: NOT_RUN_SPECS,
   timeout: 60_000,
   use: { baseURL: 'http://localhost:4173', viewport: { width: 1280, height: 720 } },
   projects: [

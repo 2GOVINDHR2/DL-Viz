@@ -1,9 +1,10 @@
 /**
- * Level 1, end to end in the built app (ADR-080 to ADR-085): the sequence is reachable in order; the guided tour
+ * Level 1, end to end in the built app (ADR-080 to ADR-085; stripped by ADR-115): the sequence is reachable in order; the guided tour
  * advances on the learner's actions; each experiment's interaction changes what the engine computes; Experiment 04
  * trains through the engine worker and its record can be stepped in both directions.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { NOT_REACHABLE, reachable } from './stripped';
 
 const set = async (page: Page, control: string, value: string): Promise<void> => {
   const field = page.locator(`[data-control="${control}:exact"]`);
@@ -11,37 +12,24 @@ const set = async (page: Page, control: string, value: string): Promise<void> =>
   await field.press('Enter');
 };
 
-test('the Level 1 path is reachable in order, from Home to the assessment', async ({ page }) => {
+test('the path of the stripped interface: Home → Orientation → Experiment 01 → Home (ADR-115)', async ({
+  page,
+}) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Learn how neural networks work/);
   await page.locator('[data-control="start-learning"]').click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Neural Network Foundations');
-  const path = page.locator('.lv-path-item h3');
-  await expect(path).toHaveCount(6);
-  await expect(path.nth(1)).toContainText('Inside a Neuron');
-  await expect(page.locator('.lv-status').nth(1)).toHaveText(/Not started/);
-  await page.locator('[data-control="start-level"]').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/AI, machine learning and deep learning/);
-  const titles = [
-    'Inside a Neuron',
-    'Perceptrons and Logic Gates',
-    'Linear vs Nonlinear Transformations',
-    /Multilayer Perceptron/,
-  ];
-  for (const t of titles) {
-    await page.locator('[data-control="next-experiment"]').click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(t);
-    for (const section of ['Key ideas', 'Explore', 'Knowledge check'])
-      await expect(page.getByRole('heading', { name: section, level: 2 })).toBeVisible();
-  }
+  await expect(page.locator('.lv-exp-kicker')).toHaveText('Experiment 0 · Orientation');
   await page.locator('[data-control="next-experiment"]').click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Check what you have learned');
-  await page.goto('/#/level-1');
-  await expect(page.locator('.lv-status').nth(1)).toHaveText(/Opened/);
-  // The workbench (Levels 2+) is still reachable.
-  await page.goto('/#/levels');
-  await page.locator('[data-control="open-workbench"]').click();
-  await expect(page.getByRole('button', { name: /^1\. A single neuron/ })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inside a Neuron');
+  await expect(page.locator('.lv-exp-kicker')).toHaveText('Experiment 01');
+  for (const section of ['Key ideas', 'Explore', 'Knowledge check'])
+    await expect(page.getByRole('heading', { name: section, level: 2 })).toBeVisible();
+  // The last open experiment leads home: there is no further experiment and no assessment in this version.
+  const next = page.locator('[data-control="next-experiment"]');
+  await expect(next).toHaveText('Home →');
+  await next.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Learn how neural networks work/);
 });
 
 test('Experiment 01: the guided tour advances on the learner’s actions, and the neuron updates', async ({
@@ -77,6 +65,7 @@ test('Experiment 01: the guided tour advances on the learner’s actions, and th
 });
 
 test('Experiment 02: the gates can be built, and XOR cannot', async ({ page }) => {
+  test.skip(!reachable('/#/level-1/experiment-02'), NOT_REACHABLE);
   await page.goto('/#/level-1/experiment-02');
   for (const gate of ['AND', 'OR', 'NOT']) {
     await page.locator(`[data-control="gate:${gate}"]`).check({ force: true });
@@ -91,6 +80,7 @@ test('Experiment 02: the gates can be built, and XOR cannot', async ({ page }) =
 });
 
 test('Experiment 03: two linear layers equal one, and ReLU solves XOR', async ({ page }) => {
+  test.skip(!reachable('/#/level-1/experiment-03'), NOT_REACHABLE);
   await page.goto('/#/level-1/experiment-03');
   await page.locator('[data-control="combine"]').click();
   await expect(page.getByText('One layer is enough.')).toBeVisible();
@@ -100,6 +90,7 @@ test('Experiment 03: two linear layers equal one, and ReLU solves XOR', async ({
 });
 
 test('Experiment 04: trains through the engine, and the record steps both ways', async ({ page }) => {
+  test.skip(!reachable('/#/level-1/experiment-04'), NOT_REACHABLE);
   await page.goto('/#/level-1/experiment-04');
   await expect(page.locator('[data-value="param-total"]')).toHaveText('17 parameters');
   await page.getByText('Change the network (optional)').click();

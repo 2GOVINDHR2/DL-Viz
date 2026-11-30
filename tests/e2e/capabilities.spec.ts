@@ -19,6 +19,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { EXPERIMENTS } from '../../src/experiments/registry';
 import { LEVEL3_PAGES, LEVEL4_PAGES, trainLevel3, trainLevel4, unlockAll } from './helpers';
+import { reachable } from './stripped';
 
 type Kind = 'panel' | 'control' | 'disclosure' | 'information';
 export interface Capability {
@@ -118,7 +119,7 @@ const LEVEL1_PAGES: [string, string][] = [
 
 async function level1(page: Page): Promise<Capability[]> {
   const caps: Capability[] = [];
-  for (const [name, url] of LEVEL1_PAGES) {
+  for (const [name, url] of LEVEL1_PAGES.filter(([, u]) => reachable(u))) {
     await page.goto(url);
     await expect(page.locator('main h1').first()).toBeVisible();
     await openAll(page);
@@ -154,7 +155,7 @@ async function level2(page: Page): Promise<Capability[]> {
     await openAll(page);
     for (const c of await read(page)) caps.push({ screen: name, ...c });
   };
-  for (const [name, url] of LEVEL2_PAGES) {
+  for (const [name, url] of LEVEL2_PAGES.filter(([, u]) => reachable(u))) {
     await page.goto(url);
     await expect(page.locator('main h1').first()).toBeVisible();
     await take(name);
@@ -188,7 +189,7 @@ async function level3(page: Page): Promise<Capability[]> {
     await openAll(page);
     for (const c of await read(page)) caps.push({ screen: name, ...c });
   };
-  for (const url of LEVEL3_PAGES) {
+  for (const url of LEVEL3_PAGES.filter(reachable)) {
     const n = url.match(/experiment-0(\d)/)?.[1];
     const name = n ? `learn: L3 experiment 0${n}` : 'learn: level 3';
     await page.goto(url);
@@ -208,7 +209,7 @@ async function level4(page: Page): Promise<Capability[]> {
     await openAll(page);
     for (const c of await read(page)) caps.push({ screen: name, ...c });
   };
-  for (const url of LEVEL4_PAGES) {
+  for (const url of LEVEL4_PAGES.filter(reachable)) {
     const n = url.match(/experiment-0(\d)/)?.[1];
     const name = n ? `learn: L4 experiment 0${n}` : 'learn: level 4';
     await page.goto(url);

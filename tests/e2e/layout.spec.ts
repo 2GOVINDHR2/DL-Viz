@@ -24,6 +24,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { EXPERIMENTS } from '../../src/experiments/registry';
 import { LEVEL3_PAGES, LEVEL4_PAGES, trainLevel3, trainLevel4, unlockAll } from './helpers';
+import { NOT_REACHABLE, reachable } from './stripped';
 
 export interface Violation {
   screen: string;
@@ -267,7 +268,7 @@ test('II. Level 1: no horizontal scroll, and no element escapes or clips, at fiv
     '/#/level-2/experiment-03',
     '/#/level-2/experiment-04',
     '/#/level-2/experiment-05',
-  ];
+  ].filter(reachable);
   const all: Violation[] = [];
   for (const width of [1440, 1024, 768, 390, 360]) {
     await page.setViewportSize({ width, height: 800 });
@@ -336,6 +337,7 @@ test('III. Level 3: no horizontal scroll, and no element escapes or clips, at fi
   page,
 }) => {
   test.setTimeout(1_200_000);
+  test.skip(!LEVEL3_PAGES.some(reachable), `Level 3: ${NOT_REACHABLE}`);
   const all: Violation[] = [];
   for (const width of [1440, 1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 800 });
@@ -371,6 +373,7 @@ test('IV. Level 4: no horizontal scroll, and no element escapes or clips, at fiv
   page,
 }) => {
   test.setTimeout(2_400_000);
+  test.skip(!LEVEL4_PAGES.some(reachable), `Level 4: ${NOT_REACHABLE}`);
   const all: Violation[] = [];
   for (const width of [1440, 1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 800 });
