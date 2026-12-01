@@ -42,6 +42,8 @@ export function crumbs(route: Route): { label: string; href?: string }[] {
       return [...base, { label: 'Page 2.2 · Understanding Network Architecture' }];
     case 'page23':
       return [...base, { label: 'Page 2.3 · From Inputs to Predictions' }];
+    case 'learning':
+      return [...base, { label: 'Learning · How Neural Networks Learn · Stage 1' }];
     case 'experiment': {
       const e = level1ById(route.id);
       return [...base, { label: e ? `Experiment ${e.id}` : 'Experiment' }];
@@ -66,9 +68,11 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
             ? 'page22'
             : route.page === 'page23'
               ? 'page23'
-              : route.page === 'experiment' && isAvailable(route)
-                ? `experiment-${route.id}`
-                : null;
+              : route.page === 'learning'
+                ? 'learning'
+                : route.page === 'experiment' && isAvailable(route)
+                  ? `experiment-${route.id}`
+                  : null;
   const trail = crumbs(route);
   return (
     <div className="lv-root">
@@ -103,14 +107,33 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
             <a href={href.experiment('01')} aria-current={section === 'experiment-01' ? 'page' : undefined}>
               Experiment 01
             </a>
-            <a href={href.page21()} aria-current={section === 'page21' ? 'page' : undefined}>
-              Neuron to Network
+            <a
+              href={href.page21()}
+              aria-current={section === 'page21' ? 'page' : undefined}
+              title="Page 2.1 · From a Neuron to a Network"
+            >
+              Page 2.1
             </a>
-            <a href={href.page22()} aria-current={section === 'page22' ? 'page' : undefined}>
-              Network Architecture
+            <a
+              href={href.page22()}
+              aria-current={section === 'page22' ? 'page' : undefined}
+              title="Page 2.2 · Understanding Network Architecture"
+            >
+              Page 2.2
             </a>
-            <a href={href.page23()} aria-current={section === 'page23' ? 'page' : undefined}>
-              Inputs to Predictions
+            <a
+              href={href.page23()}
+              aria-current={section === 'page23' ? 'page' : undefined}
+              title="Page 2.3 · From Inputs to Predictions"
+            >
+              Page 2.3
+            </a>
+            <a
+              href={href.learning()}
+              aria-current={section === 'learning' ? 'page' : undefined}
+              title="Learning · How Neural Networks Learn"
+            >
+              Learning
             </a>
             <label className="lv-small lv-row" style={{ gap: 6, marginLeft: 8 }}>
               <span className="lv-muted">Theme</span>

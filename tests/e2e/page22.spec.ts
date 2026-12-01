@@ -55,7 +55,7 @@ test.describe('navigation and the Passage 1 gate', () => {
     await page.locator('[data-passage="16"] [data-control="go-page-2-2"]').click();
     await expect(page.getByRole('heading', { level: 1, name: 'A network has layers' })).toBeVisible();
     await expect(
-      page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Network Architecture' }),
+      page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Page 2.2' }),
     ).toHaveAttribute('aria-current', 'page');
   });
 });

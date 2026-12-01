@@ -1,0 +1,230 @@
+/* Learning phase · How Neural Networks Learn (ADR-120), on the curriculum pages' visual language. */
+
+.lr-stages {
+  margin-bottom: var(--lv-s3);
+}
+.lr-phase {
+  margin: 0 0 var(--lv-s1);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--lv-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.lr-stages ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lv-s2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lr-stages li {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--lv-border-strong, var(--lv-muted));
+  font-size: 0.92rem;
+}
+.lr-stage-on {
+  border: 3px solid var(--lv-focus) !important;
+  background: color-mix(in srgb, var(--lv-focus) 10%, var(--lv-surface));
+  font-weight: 700;
+}
+.lr-stage-later {
+  border-style: dashed !important;
+  color: var(--lv-muted);
+}
+.lr-stage-n {
+  font-weight: 700;
+}
+.lr-stage-soon {
+  font-size: 0.85rem;
+}
+
+.lr-line,
+.lr-curve,
+.lr-bars {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 760px;
+}
+.lr-curve,
+.lr-bars {
+  max-height: max(220px, calc(100vh - 560px));
+}
+.lr-axis {
+  stroke: var(--lv-border-strong, var(--lv-muted));
+  stroke-width: 1.5;
+}
+.lr-tick {
+  font-family: var(--lv-mono);
+  font-size: 13px;
+  fill: var(--lv-muted);
+}
+.lr-actual {
+  fill: var(--lv-correct, #2f9e7a);
+  stroke: var(--lv-surface);
+  stroke-width: 2;
+}
+.lr-actual-text {
+  fill: var(--p21-legit-text);
+}
+.lr-pred {
+  fill: var(--lv-focus);
+  stroke: var(--lv-surface);
+  stroke-width: 2.5;
+}
+.lr-pred-text {
+  fill: var(--lv-focus);
+}
+.lr-mark-label {
+  font-family: var(--lv-mono);
+  font-size: 14px;
+  font-weight: 700;
+  fill: var(--lv-text);
+  paint-order: stroke;
+  stroke: var(--lv-bg);
+  stroke-width: 5px;
+}
+.lr-gap {
+  stroke: var(--lv-text);
+  stroke-width: 2;
+}
+.lr-gap-label {
+  font-family: var(--lv-mono);
+  font-size: 14px;
+  font-weight: 700;
+  fill: var(--lv-text);
+}
+.lr-parabola {
+  fill: none;
+  stroke: var(--lv-focus);
+  stroke-width: 3;
+}
+.lr-guide {
+  stroke: var(--lv-border-strong, var(--lv-muted));
+  stroke-dasharray: 5 4;
+}
+.lr-bar {
+  fill: color-mix(in srgb, var(--lv-focus) 55%, var(--lv-surface));
+  stroke: var(--lv-focus);
+}
+.lr-mean {
+  stroke: var(--lv-text);
+  stroke-width: 2.5;
+  stroke-dasharray: 8 5;
+}
+.lr-mean-text {
+  font-family: var(--lv-mono);
+  font-size: 14px;
+  font-weight: 700;
+  fill: var(--lv-text);
+  paint-order: stroke;
+  stroke: var(--lv-bg);
+  stroke-width: 5px;
+}
+
+.lr-facts,
+.lr-values {
+  display: grid;
+  gap: var(--lv-s2);
+  margin: 0;
+}
+.lr-facts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.lr-values {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.lr-facts > div,
+.lr-values > div {
+  padding: var(--lv-s2) var(--lv-s3);
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius);
+  background: var(--lv-surface);
+}
+.lr-facts dt,
+.lr-values dt {
+  font-size: 0.85rem;
+  color: var(--lv-muted);
+}
+.lr-facts dd,
+.lr-values dd {
+  margin: 2px 0 0;
+  font-family: var(--lv-mono);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.lr-formula {
+  margin: 0;
+  padding: var(--lv-s2) var(--lv-s3);
+  border-left: 4px solid var(--lv-focus);
+  background: var(--lv-surface-2);
+  font-family: var(--lv-mono);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.lr-slider .lv-control {
+  grid-template-columns: 13rem minmax(0, 1fr) auto;
+}
+.lr-slider {
+  display: grid;
+  gap: var(--lv-s2);
+  justify-items: start;
+}
+.lr-slider > .lv-control {
+  width: 100%;
+}
+.lr-sliders .lv-control {
+  grid-template-columns: 15rem minmax(0, 1fr) auto;
+}
+.lr-notes {
+  margin: 0;
+  padding-left: var(--lv-s5);
+}
+.lr-growth {
+  width: auto;
+}
+.lr-growth td,
+.lr-growth th {
+  text-align: center;
+  padding: 2px 12px;
+}
+.lr-houses td,
+.lr-houses th {
+  padding: 4px 10px;
+  font-family: var(--lv-mono);
+}
+.lr-houses thead th {
+  font-family: inherit;
+}
+.lr-mse {
+  margin: 0;
+  font-family: var(--lv-mono);
+  font-size: 1.2rem;
+}
+.lr-next {
+  padding: var(--lv-s3);
+  border: 2px dashed var(--lv-border-strong, var(--lv-muted));
+  border-radius: var(--lv-radius);
+}
+.lr-next p {
+  margin: 0;
+}
+.lr-next-kicker {
+  font-size: 0.85rem;
+  color: var(--lv-muted);
+  font-weight: 700;
+}
+.lr-next-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  margin: var(--lv-s1) 0 !important;
+}
+.lr-small-net .p22-net {
+  max-width: 460px;
+}
+.lr-small-net > * + * {
+  margin-top: var(--lv-s3);
+}

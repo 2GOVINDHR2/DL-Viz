@@ -34,7 +34,7 @@ test('navigation: nine passages in three sections, from Home and the navigation 
   );
   await expect(page.locator('.p21-seg')).toHaveCount(9);
   await expect(
-    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Inputs to Predictions' }),
+    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Page 2.3' }),
   ).toHaveAttribute('aria-current', 'page');
   await page.locator('[data-control="p21-next"]').click();
   await expect(count(page)).toContainText('Passage 2 of 9');

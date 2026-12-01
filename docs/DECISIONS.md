@@ -1544,3 +1544,33 @@ Also clarified:
 - **Tests.**
   - `tests/unit/page23-math.test.ts` (14).
   - `tests/e2e/page23.spec.ts` (19): every passage against `compute.ts`, reduced motion, axe in light and dark, and desktop layout at five sizes, including on-screen checks at 1280×800.
+
+## ADR-120 — 2026-12-01 — Learning phase · How Neural Networks Learn · Stage 1: Loss and Prediction Error
+- **Decision (requested).** A new **Learning** phase begins with one experiment, "How Neural Networks Learn", in three stages: loss and prediction error, gradients and backpropagation, and weight updates. Only Stage 1 is built.
+  - Address: `#/learning/how-networks-learn/stage-1/N` (N = 1…5).
+  - Reachable from Home ("Learning · How Neural Networks Learn") and the navigation ("Learning"), and on the ADR-115 allow-list.
+  - Stage 2 and 3 addresses answer "not found" until those stages exist.
+- **One experiment for all three stages (`src/learn/learning/experiment.ts`).**
+  - The same dataset: three houses, (100 m², ₹45 lakh), (140 m², ₹60 lakh), (210 m², ₹80 lakh).
+  - The same network: a single neuron with no activation, price = w · area + b. It starts at w = 0.4 lakh per m², b = 0, and so predicts 40, 56 and 84 lakh, the spec's figures.
+  - The same parameter state: one session-wide store (`useParams`, `setParams`, `resetParams`). Stage 1 only reads it; Stage 3 will write it.
+  - The network's predictions and its loss are run on the engine (`probe`, MSE loss: the mean of (ŷ − y)²). The same run records the backward instructions Stage 2 will read.
+  - Nothing in Stage 1 has to be rebuilt for Stages 2 and 3.
+- **Learner's predictions (`loss.ts`).** The predictions the learner tries are scored with:
+  - signed error e = y − ŷ;
+  - absolute error |e|;
+  - squared error L = (y − ŷ)²;
+  - MSE = (1/n) Σ (yᵢ − ŷᵢ)².
+
+  These are plain functions, and the unit tests check them against the engine's MSE wherever both apply.
+- **Slides (one integrated slide per section, in the shared passage shell, under a stage bar).** The stage bar shows Stage 1 as current, and Stages 2 and 3 as "not yet available", not as links.
+  1. The network's prediction (₹40 lakh, from the engine) against the actual price (₹45 lakh) for a 100 m² house. "How well did the network perform?", then the need to measure error. No formula yet.
+  2. A number line with the actual price fixed and a movable prediction (slider, exact value, and "Try 40 / 45 / 50"), with the distance shown. Signed error and absolute error, and whether the network under- or over-estimates. No squared error yet.
+  3. Why signed errors can cancel (+5 and −5). Squared error L = (y − ŷ)² is introduced, shown against the prediction as a curve with the current point marked. Also shown: absolute and squared error, errors 1–5 squared, and the three observations. No gradients.
+  4. The three houses, with a slider each and a way back to the network's predictions. Each squared error is shown in a table and as a bar, and the MSE as a line across the bars. MSE = (25 + 16 + 16) / 3 = 19 lakh² at the start. The slide shows the sum and why it is averaged, how to read MSE, its squared units, and the engine's MSE for the network's own predictions.
+  5. MSE, binary and categorical cross-entropy, and the task each suits (information only). The closing question, and Stage 2 named as next and not yet available.
+- **Navigation.** With seven entries the header no longer fit on one row. The curriculum pages' links are now "Page 2.1", "Page 2.2", "Page 2.3" and "Learning", each with its full name as a tooltip. The header fits on one row from 1024 px.
+- **Tests.**
+  - `tests/unit/learning-stage1.test.ts` (7).
+  - `tests/e2e/learning-stage1.spec.ts` (14).
+  - The stripped-UI, Page 2.2 and Page 2.3 specs were updated for the new link names.

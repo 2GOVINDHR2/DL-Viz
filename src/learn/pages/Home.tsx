@@ -25,6 +25,9 @@ export function Home() {
           <a className="lv-btn" href={href.page23()} data-control="go-page-2-3">
             Page 2.3 · From Inputs to Predictions
           </a>
+          <a className="lv-btn" href={href.learning()} data-control="go-learning">
+            Learning · How Neural Networks Learn
+          </a>
         </div>
       </section>
       <section

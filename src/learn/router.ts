@@ -15,6 +15,7 @@ export type Route =
   | { page: 'page21'; passage: number }
   | { page: 'page22'; passage: number }
   | { page: 'page23'; passage: number }
+  | { page: 'learning'; stage: 1; passage: number }
   | { page: 'notFound'; path: string };
 
 export function parseRoute(hash: string): Route {
@@ -48,6 +49,14 @@ export function parseRoute(hash: string): Route {
     if (n >= 1 && n <= PAGE23_PASSAGES) return { page: 'page23', passage: n };
     return { page: 'notFound', path };
   }
+  // Learning phase · How Neural Networks Learn (ADR-120). Only Stage 1 exists:
+  // /learning/how-networks-learn and /learning/how-networks-learn/stage-1 open its first passage.
+  const lr = /^\/learning\/how-networks-learn(?:\/stage-1(?:\/(\d{1,2}))?)?$/.exec(path);
+  if (lr) {
+    const n = lr[1] === undefined ? 1 : Number(lr[1]);
+    if (n >= 1 && n <= LEARNING_STAGE1_PASSAGES) return { page: 'learning', stage: 1, passage: n };
+    return { page: 'notFound', path };
+  }
   const m = /^\/level-([1234])\/experiment-(\d\d)$/.exec(path);
   if (m) return { page: 'experiment', level: Number(m[1]) as 1 | 2 | 3 | 4, id: m[2] };
   return { page: 'notFound', path };
@@ -59,6 +68,8 @@ export const PAGE21_PASSAGES = 16;
 export const PAGE22_PASSAGES = 7;
 /** Number of passages of Page 2.3. */
 export const PAGE23_PASSAGES = 9;
+/** Number of passages of the Learning phase's Stage 1. */
+export const LEARNING_STAGE1_PASSAGES = 5;
 
 export const href = {
   home: '#/',
@@ -78,6 +89,7 @@ export const href = {
   page21: (n = 1) => `#/page-2-1/${n}`,
   page22: (n = 1) => `#/page-2-2/${n}`,
   page23: (n = 1) => `#/page-2-3/${n}`,
+  learning: (n = 1) => `#/learning/how-networks-learn/stage-1/${n}`,
 };
 
 /**

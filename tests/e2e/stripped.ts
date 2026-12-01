@@ -18,6 +18,8 @@ export const REACHABLE: readonly string[] = [
   ...Array.from({ length: 7 }, (_, i) => `/#/page-2-2/${i + 1}`),
   // Page 2.3 · From Inputs to Predictions (ADR-119).
   ...Array.from({ length: 9 }, (_, i) => `/#/page-2-3/${i + 1}`),
+  // Learning phase · How Neural Networks Learn, Stage 1 (ADR-120).
+  ...Array.from({ length: 5 }, (_, i) => `/#/learning/how-networks-learn/stage-1/${i + 1}`),
 ];
 
 /** Whether a learning page can be reached in this version. */
