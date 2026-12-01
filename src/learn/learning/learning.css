@@ -376,7 +376,7 @@
 }
 .lr-net .p22-net {
   max-width: 980px;
-  max-height: max(280px, min(52vh, calc(100vh - 470px)));
+  max-height: max(280px, min(52vh, calc(100vh - 500px)));
 }
 .lr-chain-net .p22-net {
   max-width: 520px;
@@ -565,4 +565,19 @@
 .lr-pick-label {
   font-size: 0.9rem;
   color: var(--lv-muted);
+}
+/* A gradient with several paths: a smaller, tighter equation, so a six-term path fits beside the side panel. */
+.eq:has(.eq-rows) {
+  font-size: 1rem;
+  padding: var(--lv-s2);
+}
+.eq:has(.eq-rows) .eq-row,
+.eq:has(.eq-rows) .eq-term {
+  gap: 2px;
+}
+.eq:has(.eq-rows) .eq-sym {
+  padding: 0 3px;
+}
+.eq:has(.eq-rows) .eq-paren {
+  font-size: 1.8rem;
 }

@@ -20,7 +20,7 @@ const set = async (page: Page, control: string, v: number) => {
 };
 const net = runNetwork(START);
 
-test('navigation: the stage bar shows Stage 1, and Stages 2 and 3 as not yet available (not links)', async ({
+test('navigation: the stage bar shows Stage 1, Stage 2 as a link, and Stage 3 as not yet available', async ({
   page,
 }) => {
   await page.goto('/#/');
@@ -28,10 +28,13 @@ test('navigation: the stage bar shows Stage 1, and Stages 2 and 3 as not yet ava
   await expect(page).toHaveURL(/#\/learning\/how-networks-learn\/stage-1\/1$/);
   const bar = page.locator('[data-value="stage-bar"]');
   await expect(bar.locator('[data-stage="1"]')).toHaveAttribute('aria-current', 'step');
-  for (const n of [2, 3]) {
-    await expect(bar.locator(`[data-stage="${n}"]`)).toContainText('not yet available');
-    await expect(bar.locator(`[data-stage="${n}"] a`)).toHaveCount(0);
-  }
+  await expect(bar.locator('[data-stage="2"] a')).toHaveAttribute(
+    'href',
+    '#/learning/how-networks-learn/stage-2/1',
+  );
+  await expect(bar.locator('[data-stage="2"]')).not.toContainText('not yet available');
+  await expect(bar.locator('[data-stage="3"]')).toContainText('not yet available');
+  await expect(bar.locator('[data-stage="3"] a')).toHaveCount(0);
   await expect(page.locator('[data-value="passage-count"]')).toContainText('Stage 1 · Section 1');
   await expect(page.locator('.p21-seg')).toHaveCount(5);
   await page.locator('[data-control="p21-next"]').click();
@@ -39,8 +42,8 @@ test('navigation: the stage bar shows Stage 1, and Stages 2 and 3 as not yet ava
   await expect(
     page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Learning' }),
   ).toHaveAttribute('aria-current', 'page');
-  // Stage 2 has no address yet.
-  await page.goto('/#/learning/how-networks-learn/stage-2/1');
+  // Stage 3 has no address yet.
+  await page.goto('/#/learning/how-networks-learn/stage-3/1');
   await expect(page.locator('main')).toContainText(/not found/i);
 });
 
@@ -187,7 +190,7 @@ test('4: each squared error and the MSE follow all three predictions; reset; the
   await expect(s4).toContainText('lakh² (not in lakh)');
 });
 
-test('5: other loss functions, and the transition to a Stage 2 that is not built yet', async ({ page }) => {
+test('5: other loss functions, and the transition to Stage 2', async ({ page }) => {
   await page.goto(P(5));
   const s5 = passage(page, 5);
   for (const [name, use] of [
@@ -200,9 +203,10 @@ test('5: other loss functions, and the transition to a Stage 2 that is not built
     'How can it determine which weights need to change, and by how much?',
   );
   await expect(s5.locator('[data-value="s5-next"]')).toContainText('Stage 2 · Gradients and Backpropagation');
-  await expect(s5.locator('[data-value="s5-next"]')).toContainText('not available yet');
-  await expect(s5.locator('[data-value="s5-next"] a')).toHaveCount(0);
+  await expect(s5.locator('[data-value="s5-next"]')).not.toContainText('not available yet');
   await expect(page.locator('[data-control="p21-next"]')).toBeDisabled();
+  await s5.locator('[data-control="go-stage-2"]').click();
+  await expect(page).toHaveURL(/#\/learning\/how-networks-learn\/stage-2\/1$/);
 });
 
 test('accessibility of every slide after interaction, both themes (axe, WCAG 2.1 AA)', async ({ page }) => {

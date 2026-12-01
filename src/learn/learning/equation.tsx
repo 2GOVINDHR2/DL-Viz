@@ -172,7 +172,13 @@ export function InteractiveEquation({
           sel={sel}
           onSel={onSel}
           name={name}
-          value={showValues && allShown && complete ? fmt(chain.total) : showValues ? '?' : undefined}
+          value={
+            showValues && allShown && complete && (revealed ? revealed('lhs') : true)
+              ? fmt(chain.total)
+              : showValues
+                ? '?'
+                : undefined
+          }
         />
         <span className="eq-op">=</span>
         <span className={multi ? 'eq-rows' : 'eq-row-one'}>

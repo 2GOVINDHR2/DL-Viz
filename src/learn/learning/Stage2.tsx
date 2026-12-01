@@ -648,11 +648,11 @@ function S4() {
           />
         </div>
         <div className="p21-side">
-          <Guide name="s4" steps={steps} />
           <IntroGraph
             label={`x to a to L${marks ? `; highlighted: ${marks.join(', ')}` : ''}`}
             highlight={marks}
           />
+          <Guide name="s4" steps={steps} />
           {seen.has('lhs') && (
             <Closing>
               ∂L/∂x = ∂L/∂a × ∂a/∂x = 12 × 2 = 24: when x changes slightly, L changes about 24 times as much
@@ -698,9 +698,9 @@ function S5() {
   return (
     <div className="p21-body">
       <p className="p21-lede">
-        A network with a hidden layer: two inputs (area and rooms), two hidden neurons with the sigmoid, one
-        output neuron (no activation) that predicts the price, and the loss L = (ŷ − y)² for one house. Select
-        a connection to follow its weight.
+        A hidden layer: inputs A (area) and R (rooms), two sigmoid hidden neurons, a linear output that
+        predicts the price ŷ, and the loss L = (ŷ − y)² for one house. Select a connection to follow its
+        weight.
       </p>
       <div className="p21-two p21-two-wide">
         <div data-no-swipe>
