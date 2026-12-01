@@ -134,7 +134,7 @@ The spec's two main passages and closing activity are three sections:
 | Lint, format, typecheck, build | Pass |
 | Unit tests (1098), including 14 Page 2.3 maths tests; gradient check (54), parity (18), determinism (8) | All pass |
 | `tests/e2e/page23.spec.ts` | 19 passed |
-| Full active browser suite (Chromium) | __E2E__ |
+| Full active browser suite (Chromium) | 144 passed, 7 skipped (hidden pages, ADR-115), 0 failed. After a last Passage 4 change (one email picker), the Page 2.3 and stripped-UI specs were re-run on the final build: 22 passed. |
 
 **Mathematical (unit tests)**
 - **Network values:** every neuron of the 4–2–2–1 network matches a by-hand calculation to 12 decimal places (contributions, sum, bias, z, output), on all 8 emails.
