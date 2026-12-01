@@ -13,6 +13,7 @@ export type Route =
   | { page: 'experiment'; level: 1 | 2 | 3 | 4; id: string }
   | { page: 'assessment' }
   | { page: 'page21'; passage: number }
+  | { page: 'page22'; passage: number }
   | { page: 'notFound'; path: string };
 
 export function parseRoute(hash: string): Route {
@@ -32,6 +33,13 @@ export function parseRoute(hash: string): Route {
     if (n >= 1 && n <= PAGE21_PASSAGES) return { page: 'page21', passage: n };
     return { page: 'notFound', path };
   }
+  // Page 2.2 · Understanding Network Architecture (ADR-118): /page-2-2 opens passage 1; /page-2-2/N opens passage N.
+  const p22 = /^\/page-2-2(?:\/(\d{1,2}))?$/.exec(path);
+  if (p22) {
+    const n = p22[1] === undefined ? 1 : Number(p22[1]);
+    if (n >= 1 && n <= PAGE22_PASSAGES) return { page: 'page22', passage: n };
+    return { page: 'notFound', path };
+  }
   const m = /^\/level-([1234])\/experiment-(\d\d)$/.exec(path);
   if (m) return { page: 'experiment', level: Number(m[1]) as 1 | 2 | 3 | 4, id: m[2] };
   return { page: 'notFound', path };
@@ -39,6 +47,8 @@ export function parseRoute(hash: string): Route {
 
 /** Number of passages of Page 2.1. */
 export const PAGE21_PASSAGES = 16;
+/** Number of passages of Page 2.2. */
+export const PAGE22_PASSAGES = 7;
 
 export const href = {
   home: '#/',
@@ -56,6 +66,7 @@ export const href = {
   /** The full workbench (Levels 2+ and expert inspection). A real navigation: it is a separate application. */
   workbench: '?mode=novice',
   page21: (n = 1) => `#/page-2-1/${n}`,
+  page22: (n = 1) => `#/page-2-2/${n}`,
 };
 
 /**

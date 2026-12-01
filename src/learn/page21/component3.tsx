@@ -4,6 +4,7 @@
  * forward pass (`networkTrace`); the prediction comes from the threshold.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { href } from '../router';
 import type { PassageProps } from './Page21';
 import { classify, networkTrace, type NeuronTrace } from './compute';
 import { EMAILS, FEATURES, MAIN, NETWORK, THRESHOLD, byId } from './data';
@@ -814,7 +815,13 @@ export function P16() {
               How does the arrangement of neurons and layers affect what a network can represent?
             </strong>
           </p>
-          <p className="p21-hint">That is the question of Page 2.2 · Understanding Network Architecture.</p>
+          <p className="p21-hint">
+            That is the question of{' '}
+            <a href={href.page22()} data-control="go-page-2-2">
+              Page 2.2 · Understanding Network Architecture
+            </a>
+            .
+          </p>
         </div>
       )}
     </div>

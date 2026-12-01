@@ -1443,3 +1443,45 @@ Also clarified:
   - reduced motion;
   - axe in both themes;
   - layout at 1920, 1440, 1366, 1280 and 1024 px (no overflow, no clipped control, full width), and on-screen experiments at 1280×800 (Passages 8, 9, 11, 13, 15, and every stage of 16, measured from the top of the page).
+
+## ADR-118 — 2026-12-01 — Page 2.2 · Understanding Network Architecture: XOR from one neuron to a hidden layer
+- **Decision (requested).** A new page, `#/page-2-2/N` (N = 1…7): seven passages in six sections. It is reachable from Home ("Page 2.2 · Understanding Network Architecture"), from the navigation ("Network Architecture"), and from the last passage of Page 2.1, and it is on the ADR-115 allow-list. XOR is the central problem.
+- **Shared shell.** Page 2.1's passage shell moved to `src/learn/passages/PassagePage.tsx`, unchanged in behaviour (progress bar by group, previous and next, keys, swipe, kept state, gates). Page 2.1 and Page 2.2 are both configurations of it. Page 2.2 gates Passage 1 until all three layers have been inspected.
+- **Computation (`src/learn/page22/compute.ts`).**
+  - Neurons and networks run on the engine's `probe`, as in Page 2.1, with the sigmoid activation and a threshold of 0.5.
+  - Single illustrative neuron: score = sigmoid(A + B − 0.5). It is wrong on (1, 1).
+  - The 2–2–1 XOR network:
+    - H1 = sigmoid(6A + 6B − 3);
+    - H2 = sigmoid(−6A − 6B + 9);
+    - Out = sigmoid(8·H1 + 8·H2 − 12), with its inputs the hidden outputs of the same forward pass.
+    - Scores: (0,0) 0.026, (0,1) 0.962, (1,0) 0.962, (1,1) 0.026. This is XOR on all four rows.
+  - Passage 7's shaded regions are the engine's scores on a 40 × 40 grid.
+  - Passage 3's straight line is plain geometry:
+    - each point's side comes from the sign of the cross product;
+    - each side gets the class that separates more points correctly;
+    - a point on the line counts as not separated.
+- **Proved (unit tests).**
+  - For any weights and bias, z(0,1) + z(1,0) = z(0,0) + z(1,1), so no single neuron separates XOR.
+  - A 200,000-neuron search tops out at 3 of 4.
+  - The line counter never reaches 4 over 50,000 random lines.
+  - The network matches a by-hand calculation at every step, consumes the hidden outputs, predicts XOR with a margin above 0.4, and is deterministic.
+- **Passages.**
+  1. Page 2.1's 4–3–1 network: select each layer (✓ inspected), then the conclusion; the passage is gated.
+  2. The XOR truth table with Inspect per row, and input switches, both driving the same A and B. The illustrative neuron's score, predicted output and expected XOR output are shown apart. Instructions and progress are shown prominently, and the conclusion appears once all four rows are inspected.
+  3. The four points on the A–B plane, with a straight line moved by its handles, by the line itself, or with the arrow keys. Each side is shaded, each point marked ✓/✕, with the count and the best so far. "Reveal why" (after a move) names the decision boundary; "Continue" gives the limitation.
+  4. The 2–2–1 network on any input:
+     - inspect H1 and H2 (next/inspected marks, "input × weight" on the connections, the calculation);
+     - send their outputs as labelled packets;
+     - Out's calculation, predicted against expected;
+     - all four rows from the network.
+  5. Width: two against four hidden neurons, with the added neurons marked. No accuracy is claimed.
+  6. Depth: one against two hidden layers, with the added layer and its connections marked, and an illustrated flow through each stage. No performance is claimed.
+  7. Architecture A against B, side by side: diagram, the engine's predicted regions, a results table (3 of 4 against 4 of 4), a focus switch, the takeaway, and the question that leads to Page 2.3.
+- **Layout.**
+  - Desktop first: the window's width up to 1560 px.
+  - Passage 2 has three columns (controls, neuron, output). The other passages have two (figure beside its controls and results), and Passage 7 has two cards.
+  - Figures are capped to the window's height. At 1280×800, every passage's main figure and its result are on screen together, measured from the top of the page.
+- **Tests.**
+  - `tests/unit/page22-math.test.ts` (11).
+  - `tests/e2e/page22.spec.ts` (18): navigation and the gate; every passage against `compute.ts`; reduced motion; axe in light and dark; layout at five desktop sizes.
+  - `stripped.ts` lists the 7 passages; the navigation test expects five links.

@@ -1,0 +1,498 @@
+/* Page 2.2 · Understanding Network Architecture (ADR-118): additions to Page 2.1's visual language, on the site's
+   colour tokens (both themes). Class 1 is blue squares, class 0 orange circles; shape always repeats the colour. */
+
+:root {
+  --p22-c1: #1d5fd1;
+  --p22-c0: #b45309;
+  --p22-r1: color-mix(in srgb, #1d5fd1 16%, transparent);
+  --p22-r0: color-mix(in srgb, #b45309 14%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --p22-c1: #8ab4ff;
+    --p22-c0: #ffb547;
+    --p22-r1: color-mix(in srgb, #8ab4ff 20%, transparent);
+    --p22-r0: color-mix(in srgb, #ffb547 16%, transparent);
+  }
+}
+:root[data-theme='dark'] {
+  --p22-c1: #8ab4ff;
+  --p22-c0: #ffb547;
+  --p22-r1: color-mix(in srgb, #8ab4ff 20%, transparent);
+  --p22-r0: color-mix(in srgb, #ffb547 16%, transparent);
+}
+
+/* The layered network. */
+.p22-net {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* Below the page's header and title, the diagram fits the rest of the window (never smaller than 260 px). */
+  max-height: max(260px, min(58vh, calc(100vh - 500px)));
+  max-width: 820px;
+}
+.p22-band rect {
+  fill: color-mix(in srgb, var(--lv-text) 3%, transparent);
+  stroke: var(--lv-border);
+  stroke-dasharray: 6 4;
+}
+.p22-band-on rect {
+  fill: color-mix(in srgb, var(--lv-focus) 9%, transparent);
+  stroke: var(--lv-focus);
+  stroke-dasharray: none;
+  stroke-width: 2;
+}
+.p22-band-added rect {
+  stroke: var(--lv-focus);
+  stroke-width: 2.5;
+}
+.p22-band-name {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--lv-muted);
+}
+.p22-band-on .p22-band-name,
+.p22-band-added .p22-band-name {
+  fill: var(--lv-text);
+}
+.p22-in-value {
+  font-family: var(--lv-mono);
+  font-weight: 700;
+  font-size: 15px;
+  fill: var(--lv-text);
+}
+.p22-node[role='button'] {
+  cursor: pointer;
+}
+.p22-node[role='button']:focus-visible {
+  outline: none;
+}
+.p22-node[role='button']:focus-visible circle.p21-neuron {
+  stroke: var(--lv-focus);
+  stroke-width: 4;
+}
+.p22-added circle.p21-neuron {
+  stroke: var(--lv-focus);
+  stroke-width: 3;
+  stroke-dasharray: 5 3;
+  animation: p22-grow 500ms ease-out both;
+}
+.p22-edge-added .p21-edge {
+  animation: p21-fade 500ms ease-out both;
+}
+@keyframes p22-grow {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The XOR plane. */
+.p22-plot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* The plot fits below the page's header and title (never smaller than 300 px). */
+  max-height: max(300px, min(62vh, calc(100vh - 420px)));
+  max-width: 520px;
+  touch-action: none;
+}
+.p22-plot-bg {
+  fill: var(--lv-surface);
+  stroke: var(--lv-border);
+}
+.p22-region-1 {
+  fill: var(--p22-r1);
+}
+.p22-region-0 {
+  fill: var(--p22-r0);
+}
+.p22-gridline {
+  stroke: var(--lv-border);
+  stroke-width: 1;
+}
+.p22-tick {
+  font-family: var(--lv-mono);
+  font-size: 12px;
+  fill: var(--lv-muted);
+}
+.p22-axis {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--lv-text);
+}
+.p22-pt {
+  stroke-width: 2.5;
+}
+.p22-pt-1 {
+  fill: var(--p22-c1);
+  stroke: var(--lv-surface);
+}
+.p22-pt-0 {
+  fill: var(--lv-surface);
+  stroke: var(--p22-c0);
+  stroke-width: 3.5;
+}
+.p22-pt-label {
+  font-family: var(--lv-mono);
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--lv-text);
+  paint-order: stroke;
+  stroke: var(--lv-surface);
+  stroke-width: 4px;
+}
+.p22-pt-mark {
+  font-size: 13px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--lv-surface);
+  stroke-width: 4px;
+}
+.p22-ok {
+  fill: var(--p21-legit-text);
+}
+.p22-bad {
+  fill: var(--p21-susp-text);
+}
+.p22-line {
+  stroke: var(--lv-text);
+  stroke-width: 3;
+}
+.p22-line-hit {
+  stroke: transparent;
+  stroke-width: 18;
+  cursor: move;
+}
+.p22-handle {
+  fill: var(--lv-text);
+  stroke: var(--lv-surface);
+  stroke-width: 3;
+  cursor: grab;
+}
+.p22-handle:focus-visible {
+  outline: none;
+  stroke: var(--lv-focus);
+  stroke-width: 4;
+}
+.p22-plot-caption {
+  font-size: 0.85rem;
+  color: var(--lv-muted);
+  margin-top: var(--lv-s1);
+}
+.p22-mark {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.p22-mark-1 {
+  color: var(--p22-c1);
+}
+.p22-mark-0 {
+  color: var(--p22-c0);
+}
+.p22-legend {
+  margin: 0;
+}
+
+/* Instructions, modes, switches, results. */
+.p22-steps {
+  margin: 0;
+  padding: var(--lv-s2) var(--lv-s3) var(--lv-s2) var(--lv-s6);
+  border-left: 4px solid var(--lv-focus);
+  background: var(--lv-surface-2);
+  border-radius: var(--lv-radius-sm, 6px);
+}
+.p22-steps li + li {
+  margin-top: var(--lv-s1);
+}
+.p22-steps li > span:first-child {
+  font-weight: 600;
+}
+.p22-step-status {
+  margin-left: var(--lv-s2);
+  font-size: 0.85rem;
+  color: var(--lv-muted);
+}
+.p22-step-done .p22-step-status {
+  color: var(--p21-legit-text);
+  font-weight: 600;
+}
+.p22-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.p22-modes [role='radio'][aria-checked='true'] {
+  border-color: var(--lv-focus);
+  border-width: 3px;
+  background: color-mix(in srgb, var(--lv-focus) 10%, var(--lv-surface));
+}
+.p22-modes [role='radio'] {
+  padding: 0 14px;
+}
+.p22-truth {
+  width: auto;
+}
+.p22-truth td,
+.p22-truth th {
+  text-align: center;
+  padding: 2px 12px;
+}
+.p22-truth caption {
+  text-align: left;
+  font-weight: 700;
+  padding-bottom: 2px;
+}
+.p22-btn-sm {
+  min-height: 32px;
+  padding: 2px 12px;
+}
+.p22-toggles {
+  display: flex;
+  gap: var(--lv-s3);
+}
+.p22-switch {
+  font: inherit;
+  min-height: 48px;
+  min-width: 140px;
+  border: 2px solid var(--lv-border-strong, var(--lv-muted));
+  border-radius: 999px;
+  background: var(--lv-surface);
+  color: var(--lv-text);
+  cursor: pointer;
+}
+.p22-switch-on {
+  border-color: var(--lv-focus);
+  background: color-mix(in srgb, var(--lv-focus) 14%, var(--lv-surface));
+}
+.p22-switch:focus-visible {
+  outline: 3px solid var(--lv-focus);
+  outline-offset: 2px;
+}
+.p22-outcome {
+  padding: var(--lv-s2) var(--lv-s3);
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius);
+  background: var(--lv-surface);
+}
+.p22-outcome[data-correct='false'] {
+  border-style: dashed;
+  border-width: 2px;
+}
+.p22-outcome dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--lv-s2);
+  margin: 0;
+}
+.p22-outcome dt {
+  font-size: 0.8rem;
+  color: var(--lv-muted);
+}
+.p22-outcome dd {
+  margin: 2px 0 0;
+  font-family: var(--lv-mono);
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+.p22-verdict {
+  margin: var(--lv-s2) 0 0;
+  font-weight: 600;
+}
+.p22-complete {
+  font-weight: 700;
+  color: var(--p21-legit-text);
+}
+.p22-count {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.p22-best {
+  font-size: 0.9rem;
+  color: var(--lv-muted);
+}
+.p22-points {
+  margin: 0;
+  padding-left: var(--lv-s5);
+  font-family: var(--lv-mono);
+  font-size: 0.9rem;
+}
+.p22-points [data-correct='true'] {
+  color: var(--p21-legit-text);
+}
+.p22-points [data-correct='false'] {
+  color: var(--p21-susp-text);
+}
+.p22-calc .p21-line {
+  margin-bottom: 2px;
+}
+.p22-card {
+  padding: var(--lv-s3);
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius);
+  background: var(--lv-surface);
+}
+.p22-card > * + * {
+  margin-top: var(--lv-s2);
+}
+.p22-card-title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.p22-results {
+  width: auto;
+}
+.p22-results td,
+.p22-results th {
+  padding: 3px 12px;
+}
+.p22-closing > * {
+  margin: 0;
+}
+.p22-closing > * + * {
+  margin-top: var(--lv-s2);
+}
+.p22-transition {
+  font-style: italic;
+  font-size: 1.05rem;
+}
+.p22-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.p22-path li {
+  padding: 3px 10px;
+  border: 1.5px solid var(--lv-border-strong, var(--lv-muted));
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+.p22-path li + li::before {
+  content: '→ ';
+  color: var(--lv-muted);
+}
+.p22-path-added {
+  border-color: var(--lv-focus) !important;
+  border-style: dashed !important;
+}
+.p22-path-on {
+  background: color-mix(in srgb, var(--lv-focus) 14%, var(--lv-surface));
+  border-color: var(--lv-focus) !important;
+  font-weight: 700;
+}
+
+/* Passage 7: the two architectures side by side. */
+.p22-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--lv-s4);
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .p22-compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.p22-arch {
+  padding: var(--lv-s3);
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius);
+  background: var(--lv-surface);
+  display: grid;
+  gap: var(--lv-s2);
+  transition: opacity 0.2s;
+}
+.p22-arch-on {
+  border: 3px solid var(--lv-focus);
+}
+.p22-arch-off {
+  /* Not in focus: a quieter frame (contrast is kept: no transparency). */
+  border-style: dashed;
+}
+.p22-arch-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--lv-s3);
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .p22-arch-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.p22-arch .p22-plot svg {
+  max-height: 44vh;
+}
+.p22-arch .p22-net {
+  max-height: 24vh;
+  margin: 0 auto;
+}
+/* The comparison plots are drawn smaller: their labels are drawn larger to stay readable. */
+.p22-arch .p22-pt-label {
+  font-size: 15px;
+}
+.p22-arch .p22-tick {
+  font-size: 15px;
+}
+.p22-arch .p22-axis {
+  font-size: 16px;
+}
+.p22-arch .p22-pt-mark {
+  font-size: 17px;
+}
+.p22-takeaways {
+  margin: 0;
+  padding-left: var(--lv-s5);
+}
+@media (prefers-reduced-motion: reduce) {
+  .p22-added circle.p21-neuron,
+  .p22-edge-added .p21-edge {
+    animation: none;
+  }
+}
+.p22-arch .p22-results {
+  font-size: 0.9rem;
+}
+.p22-arch .p22-results th,
+.p22-arch .p22-results td {
+  padding: 3px 7px;
+  white-space: nowrap;
+}
+/* Passage 2: controls, the neuron, and its output side by side. */
+.p22-three {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr) minmax(0, 0.9fr);
+  gap: var(--lv-s4);
+  align-items: start;
+}
+.p22-three .p22-outcome dl {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+.p22-three .p22-outcome dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--lv-s2);
+}
+.p22-three .p22-outcome dd {
+  font-size: 1.05rem;
+}
+@media (max-width: 1199px) {
+  .p22-three {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .p22-three > :last-child {
+    grid-column: 2;
+  }
+}
+@media (max-width: 760px) {
+  .p22-three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .p22-three > :last-child {
+    grid-column: auto;
+  }
+}

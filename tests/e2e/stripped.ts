@@ -14,6 +14,8 @@ export const REACHABLE: readonly string[] = [
   '/#/level-1/experiment-01',
   // Page 2.1 · From a Neuron to a Network (ADR-116), passage by passage.
   ...Array.from({ length: 16 }, (_, i) => `/#/page-2-1/${i + 1}`),
+  // Page 2.2 · Understanding Network Architecture (ADR-118).
+  ...Array.from({ length: 7 }, (_, i) => `/#/page-2-2/${i + 1}`),
 ];
 
 /** Whether a learning page can be reached in this version. */

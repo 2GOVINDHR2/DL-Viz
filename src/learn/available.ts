@@ -1,7 +1,7 @@
 /**
  * The stripped learning interface (ADR-115): the only pages a learner can reach while the UI is being redesigned.
  *
- * - Home, the Orientation (shown as Experiment 0), Level 1 Experiment 01 and Page 2.1 (ADR-116).
+ * - Home, the Orientation (shown as Experiment 0), Level 1 Experiment 01, Page 2.1 (ADR-116) and Page 2.2 (ADR-118).
  * - Everything else (the levels overview, the level pages, Level 1 Experiments 02–04, the assessment and every
  *   Level 2–4 experiment) answers with "not available". Their code stays in the repository, unreachable, for the
  *   audit after the redesign; the complete application is backed up in the DL-viz-temp repository.
@@ -18,6 +18,7 @@ export function isAvailable(route: Route): boolean {
     case 'home':
     case 'orientation':
     case 'page21':
+    case 'page22':
       return true;
     case 'experiment':
       return route.level === 1 && AVAILABLE_EXPERIMENTS.has(route.id);

@@ -32,6 +32,7 @@ import { L3Experiment03 } from './level3/Experiment03';
 import { L3Experiment04 } from './level3/Experiment04';
 import { Assessment } from './pages/Assessment';
 import { Page21 } from './page21/Page21';
+import { Page22 } from './page22/Page22';
 import { Home } from './pages/Home';
 import { Level1Landing } from './pages/Level1Landing';
 import { Levels } from './pages/Levels';
@@ -95,6 +96,8 @@ function Page({ route }: { route: Route }) {
       return <Assessment />;
     case 'page21':
       return <Page21 passage={route.passage} />;
+    case 'page22':
+      return <Page22 passage={route.passage} />;
     case 'experiment': {
       if (route.level === 4) {
         const C4 = L4_EXPERIMENTS[route.id];

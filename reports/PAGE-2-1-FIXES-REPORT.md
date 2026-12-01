@@ -107,7 +107,7 @@ Stages that move values show their numbers when the values arrive, and at once u
 | Lint, format, typecheck, build | Pass |
 | Unit (1073, including the 12 Page 2.1 maths tests), gradient check (54), parity (18), determinism (8) | All pass |
 | `tests/e2e/page21.spec.ts` | 31 passed |
-| Full active browser suite (Chromium), final build | __E2E__ |
+| Full active browser suite (Chromium), final build | 107 passed, 7 skipped (hidden pages, ADR-115), 0 failed |
 
 **Functional tests (browser).**
 - **Navigation.** Progress bar, previous and next, arrow keys, swipe, kept state. A jump past Passage 13 lands on it.
@@ -157,7 +157,7 @@ Stages that move values show their numbers when the values arrive, and at once u
 
   Testing ran only in Chromium (headless), so Firefox and Safari were not checked.
 - **Passage 13 gate.** It covers the page's own navigation (Next, →, swipe, progress bar). Typing or bookmarking a later passage's address, or reloading on one, still opens it directly.
-- **Smaller windows (1366×768).** __SMALL__ A browser's toolbars make the usable window smaller than the screen, so on a 768-px-high laptop screen some passages need a short scroll.
+- **Smaller windows (1366×768).** Measured at 1366×768: Passages 8, 9, 11, 13 and 15 and Passage 16’s diagram all fit. One thing does not: Passage 16’s stage-2 panel ends 21 px below the window, so its last table row needs a short scroll. A browser's toolbars make the usable window smaller than the screen, so on a 768-px-high laptop screen some passages need a short scroll.
 - **Mobile.** Not optimised or tested, as asked. The existing narrow-screen fallbacks are kept but were not reworked.
 - **Passage 16 replay timing.** Values travel for 1.3 s, and each stage holds for 3.4 s before the next. These are fixed values, and Pause is the way to read longer.
 - **A testing note.** Clicking during a passage's 240 ms entrance animation makes the test tool scroll the page while it retries the click. Learners never see this: keyboard presses and real clicks do not scroll. The layout tests therefore measure positions from the top of the page.

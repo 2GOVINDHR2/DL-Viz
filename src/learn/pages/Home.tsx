@@ -19,6 +19,9 @@ export function Home() {
           <a className="lv-btn" href={href.page21()} data-control="go-page-2-1">
             Page 2.1 · From a Neuron to a Network
           </a>
+          <a className="lv-btn" href={href.page22()} data-control="go-page-2-2">
+            Page 2.2 · Understanding Network Architecture
+          </a>
         </div>
       </section>
       <section
