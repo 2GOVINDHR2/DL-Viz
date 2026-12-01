@@ -97,7 +97,7 @@ A **stage bar** sits above the slides. It shows "Learning · How Neural Networks
 | Lint, format, typecheck, build | Pass |
 | Unit tests (1105), including 7 for Stage 1; gradient check (54), parity (18), determinism (8) | All pass |
 | `tests/e2e/learning-stage1.spec.ts` + `stripped-ui.spec.ts` | 14 + 3 passed |
-| Full active browser suite (Chromium) | __E2E__ |
+| Full active browser suite (Chromium) | 156 passed, 7 skipped, 2 failed: a temporary screenshot script (since removed) and Level 1 Experiment 01's touch test, which fails intermittently on the commits before this one too (it then passed 4 times out of 4). After Stage 2 (ADR-121), the full suite gives 175 passed, 7 skipped, 0 failed. |
 
 **Unit tests**
 - **Houses and network:** the houses and network are as specified. The engine's predictions equal w · area + b, which gives 40, 56 and 84.
