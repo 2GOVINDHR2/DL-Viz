@@ -1195,3 +1195,50 @@ button.p21-part[aria-pressed='true'] {
   font-weight: 600;
   margin-right: var(--lv-s2);
 }
+/* Passage 16: stage navigation in one row above the diagram; the stage-2 calculation in two columns. */
+.p21-stagenav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lv-s2);
+}
+.p21-stagenav .p21-steps {
+  margin: 0;
+}
+.p21-controls + .p21-stagepanel {
+  margin-top: var(--lv-s2);
+}
+.p21-stagepanel .p21-calc {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--lv-s4);
+}
+.p21-stagepanel .p21-calc > [data-value$='-z'],
+.p21-stagepanel .p21-calc > [data-value$='-out'] {
+  grid-column: 1 / -1;
+}
+.p21-subhead {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.p21-stagepanel .p21-pair {
+  margin-top: var(--lv-s2);
+  padding: var(--lv-s2) var(--lv-s3);
+}
+.p21-calc-grid .p21-calc {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--lv-s4);
+}
+.p21-calc-grid .p21-calc > [data-value$='-z'],
+.p21-calc-grid .p21-calc > [data-value$='-out'] {
+  grid-column: 1 / -1;
+}
+.p21-stagepanel .p21-table {
+  font-size: 0.9rem;
+}
+.p21-stagepanel .p21-table th,
+.p21-stagepanel .p21-table td {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}

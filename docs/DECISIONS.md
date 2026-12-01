@@ -1388,7 +1388,9 @@ Also clarified:
     - Passage 8: scale and slider beside the explanation and prediction.
     - Passage 9: diagram, result and controls side by side.
     - Passage 11: challenge on top, table beside the controls.
-    - Passages 13 and 16: network beside the calculations.
+    - Passages 13 and 16: network beside the calculations (Passage 13's neuron picker and Passage 15's layer picker sit beside their diagrams).
+    - Passage 16: one row of stage navigation above the diagram, playback controls above the stage panel.
+  - The page kicker, which repeated the breadcrumb, is visually hidden.
   - Sliders are one compact row each (name, track, value), under "Weights" and "Bias" headings.
   - At 1280×800, each experiment's diagram, controls and result are on screen together. Narrower windows (below 1200, 860 and 760 px) fall back to fewer columns, without overflow.
   - Mobile was not worked on further.
@@ -1440,4 +1442,4 @@ Also clarified:
   - back, stage list, inspect, restart, replay, pause and resume;
   - reduced motion;
   - axe in both themes;
-  - layout at 1920, 1440, 1366, 1280 and 1024 px (no overflow, no clipped control, full width), and on-screen experiments at 1280×800.
+  - layout at 1920, 1440, 1366, 1280 and 1024 px (no overflow, no clipped control, full width), and on-screen experiments at 1280×800 (Passages 8, 9, 11, 13, 15, and every stage of 16, measured from the top of the page).

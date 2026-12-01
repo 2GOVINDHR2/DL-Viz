@@ -11,9 +11,9 @@ Decision record: ADR-117 in `docs/DECISIONS.md`. Screenshots: `reports/page21-fi
 
 | File | Change |
 |---|---|
-| `src/learn/page21/Page21.tsx` | Passages receive `setDone`. Navigation gate: forward moves past Passage 13 wait until it is done, with a message by the Next button. |
+| `src/learn/page21/Page21.tsx` | Passages receive `setDone`. Navigation gate: forward moves past Passage 13 wait until it is done, with a message by the Next button. The page kicker, which repeated the breadcrumb, is now visually hidden, to save height. |
 | `src/learn/page21/component2.tsx` | Passage 8 (one threshold), `ParamSliders` (compact rows), Passage 9 (three-area layout), Passage 11 (challenge card, restore) |
-| `src/learn/page21/component3.tsx` | Passage 12 (back to the single neuron), Passage 13 (guided inspection), Passage 16 (five-stage pass, controls) |
+| `src/learn/page21/component3.tsx` | Passage 12 (back to the single neuron), Passage 13 (guided inspection; the picker sits beside the diagram), Passage 15 (layer picker and role beside the diagram), Passage 16 (five-stage pass, controls) |
 | `src/learn/page21/viz.tsx` | `num.threshold`; `ScoreScale` (labels kept inside the figure, threshold data attributes); `NetworkFigure` (connection labels, active connections, labelled travelling values, next/inspected marks, incoming connections of a selected neuron highlighted, fixed-size arrowheads); `Packet` duration |
 | `src/learn/page21/page21.css` | Desktop width; experiment grid; compact sliders; challenge card; guided-inspection marks; gate message; stage panel, tabs and number tables |
 | `tests/e2e/page21.spec.ts` | Updated and new tests (section 4) |
@@ -25,7 +25,7 @@ No other page, shared component, engine file or dependency was changed.
 
 **Whole page (desktop layout).**
 - Page 2.1 now uses the window's width, up to 1560 px, instead of the site's 1180 px reading column.
-- Experiments sit in columns, so the diagram, controls and result are on screen together. At 1280×800 this holds for Passages 8, 9 and 11, and it is tested.
+- Experiments sit in columns, so the diagram, controls and result are on screen together. At 1280×800 this holds for Passages 8, 9, 11, 13, 15 and every stage of Passage 16, and it is tested.
 - Narrower desktop windows fall back to two columns, then one, without overflow or clipped controls.
 - No mobile work was done.
 
@@ -57,17 +57,21 @@ No other page, shared component, engine file or dependency was changed.
 - Any inspected neuron can be selected again.
 - Until all three are inspected, the Next button is disabled with "Inspect H1, H2 and H3 to continue.". The → key, swipes and the progress bar cannot move past the passage either; a jump from an earlier passage lands on Passage 13.
 
-**Passage 16 · Follow the complete network.** Five stages, every number from the same engine forward pass:
-1. **Input values.** The four inputs, in the diagram and a table, with the 12 connections carrying them highlighted.
-2. **Hidden neurons compute.**
+**Passage 15 · How is a network organized?** The layer buttons and the role text sit beside the diagram instead of above and below it. The content is unchanged.
+
+**Passage 16 · Follow the complete network.**
+- **Layout:** the email picker on one row, then one row of stage navigation (← Previous stage, the five stages, Step forward →), the diagram on the left, and on the right the playback controls above the stage's calculation panel.
+- Five stages, every number from the same engine forward pass:
+  1. **Input values.** The four inputs, in the diagram and a table, with the 12 connections carrying them highlighted.
+  2. **Hidden neurons compute.**
    - The four values travel as numbered packets to H1, H2 and H3.
    - On arrival, tabs H1/H2/H3 each show that neuron's contributions, sum, bias, z and sigmoid output, with "input × weight" written on its four connections.
    - A table compares all three neurons: weighted sum, bias, z and output.
-3. **Hidden outputs travel to Out.**
+  3. **Hidden outputs travel to Out.**
    - Each hidden output travels to Out as a numbered packet. The connections then read "carries 0.953" and so on.
    - A table shows each neuron's computed output beside the value Out received: the same numbers, taken from the trace.
-4. **Out computes.** "hidden output × weight" on each connection, then Out's contributions, sum, bias, z and score.
-5. **Classification.** The score on the scale against the page's threshold, and the predicted and actual labels shown separately, with whether they match.
+  4. **Out computes.** "hidden output × weight" on each connection, then Out's contributions, sum, bias, z and score.
+  5. **Classification.** The score on the scale against the page's threshold, and the predicted and actual labels shown separately, with whether they match.
 
 **Passage 16 controls.**
 - Previous stage, Step forward, and the stage list (any stage reached so far).
@@ -103,7 +107,7 @@ Stages that move values show their numbers when the values arrive, and at once u
 | Lint, format, typecheck, build | Pass |
 | Unit (1073, including the 12 Page 2.1 maths tests), gradient check (54), parity (18), determinism (8) | All pass |
 | `tests/e2e/page21.spec.ts` | 31 passed |
-| Full active browser suite (Chromium) | __E2E__ |
+| Full active browser suite (Chromium), final build | __E2E__ |
 
 **Functional tests (browser).**
 - **Navigation.** Progress bar, previous and next, arrow keys, swipe, kept state. A jump past Passage 13 lands on it.
@@ -139,7 +143,11 @@ Stages that move values show their numbers when the values arrive, and at once u
 - **Accessibility.** axe (WCAG 2.1 AA) on all 16 passages after interaction, light and dark: no violations. This includes the guided Passage 13 and Passage 16 with the inspector open.
 - **Desktop layout.**
   - At 1920×1080, 1440×900, 1366×768, 1280×800 and 1024×768, on all 16 passages: no horizontal overflow, no control outside its passage, and content as wide as the window allows.
-  - At 1280×800: Passages 8, 9 and 11 have their scale, prediction, diagram and all sliders on screen together.
+  - At 1280×800, measured from the top of the page:
+    - Passages 8, 9 and 11: scale, prediction, diagram and all five sliders are on screen together.
+    - Passage 13: the diagram and the selected neuron's output.
+    - Passage 15: the diagram and the layer's role.
+    - Passage 16, each of the five stages: the diagram, the stage panel, Step forward and Restart.
 
 ## 5. Remaining issues and limitations
 
@@ -149,6 +157,7 @@ Stages that move values show their numbers when the values arrive, and at once u
 
   Testing ran only in Chromium (headless), so Firefox and Safari were not checked.
 - **Passage 13 gate.** It covers the page's own navigation (Next, →, swipe, progress bar). Typing or bookmarking a later passage's address, or reloading on one, still opens it directly.
-- **Passage 16 tall stages.** At 1280×800, the hidden-neuron stage (calculation plus comparison table) and the classification stage need a short scroll to see their last rows. At 1440×900 they fit.
+- **Smaller windows (1366×768).** __SMALL__ A browser's toolbars make the usable window smaller than the screen, so on a 768-px-high laptop screen some passages need a short scroll.
 - **Mobile.** Not optimised or tested, as asked. The existing narrow-screen fallbacks are kept but were not reworked.
 - **Passage 16 replay timing.** Values travel for 1.3 s, and each stage holds for 3.4 s before the next. These are fixed values, and Pause is the way to read longer.
+- **A testing note.** Clicking during a passage's 240 ms entrance animation makes the test tool scroll the page while it retries the click. Learners never see this: keyboard presses and real clicks do not scroll. The layout tests therefore measure positions from the top of the page.

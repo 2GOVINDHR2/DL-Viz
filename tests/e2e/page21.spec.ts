@@ -677,14 +677,19 @@ test.describe('desktop layout', () => {
     });
   }
 
-  test('1280×800: each experiment’s diagram, controls and result are on screen together', async ({
+  test('1280×800: each experiment’s diagram, controls and calculations are on screen together', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
+    // Measured from the top of the page (the window is never scrolled by the learner here), so a scroll made by the
+    // test tool itself cannot hide content below the window.
     const inView = async (sel: string) => {
-      const b = (await page.locator(sel).boundingBox())!;
-      expect(b.y, sel).toBeGreaterThanOrEqual(0);
-      expect(b.y + b.height, sel).toBeLessThanOrEqual(800);
+      const [top, bottom] = await page.locator(sel).evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.top + window.scrollY, r.bottom + window.scrollY];
+      });
+      expect(top, sel).toBeGreaterThanOrEqual(0);
+      expect(bottom, sel).toBeLessThanOrEqual(800);
     };
     await page.goto(P(8));
     for (const sel of ['score-scale', 'prediction-pair'])
@@ -697,5 +702,22 @@ test.describe('desktop layout', () => {
     await page.goto(P(11));
     await inView('[data-value="p11-challenge"]');
     for (const c of ['w0', 'w1', 'w2', 'w3', 'b']) await inView(`[data-control="p11:${c}"]`);
+    await page.goto(P(13));
+    await page.locator('[data-control="p13-neuron:H1"]').click();
+    await inView('[data-passage="13"] [data-figure="network"]');
+    await inView('[data-passage="13"] [data-value="calc-H1-out"]');
+    await page.goto(P(15));
+    await inView('[data-passage="15"] [data-figure="network"]');
+    await inView('[data-value="p15-role"]');
+    await page.goto(P(16));
+    for (let k = 1; k <= 5; k++) {
+      if (k > 1) await page.locator('[data-control="p16-step"]').click();
+      if (k === 2) await expect(page.locator('[data-value="p16-hidden-table"]')).toBeVisible();
+      if (k === 3) await expect(page.locator('[data-value="p16-handover"]')).toBeVisible();
+      await inView('[data-passage="16"] [data-figure="network"]');
+      await inView('[data-value="p16-stage"]');
+      await inView('[data-control="p16-step"]');
+      await inView('[data-control="p16-restart"]');
+    }
   });
 });

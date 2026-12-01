@@ -141,7 +141,7 @@ export function Page21({ passage }: { passage: number }) {
   return (
     <div className="p21" data-page="page-2-1">
       <header className="p21-head">
-        <p className="p21-kicker">Page 2.1 · From a Neuron to a Network</p>
+        <p className="p21-kicker lv-visually-hidden">Page 2.1 · From a Neuron to a Network</p>
         <nav className="p21-progress" aria-label="Passages">
           {COMPONENTS.map((c, ci) => (
             <div key={c} className="p21-progress-group">

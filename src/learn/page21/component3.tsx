@@ -136,42 +136,6 @@ export function P13({ setDone }: PassageProps) {
         All three hidden neurons receive the same four inputs from our email, but each has its own weights and
         bias. Inspect each one in turn.
       </p>
-      <p className="p21-task" aria-live="polite" data-value="p13-task">
-        {next ? (
-          <>
-            <strong>Step {HID.indexOf(next) + 1} of 3:</strong> select <strong>{next}</strong> to inspect its
-            computation.
-          </>
-        ) : (
-          <>
-            <strong>✓ All three inspected.</strong> Compare their outputs below, then continue.
-          </>
-        )}
-      </p>
-      <div className="p21-emails" role="radiogroup" aria-label="Hidden neurons" data-own-arrows>
-        {HID.map((h) => (
-          <button
-            key={h}
-            type="button"
-            role="radio"
-            aria-checked={h === id}
-            className={`p21-email-pick${h === next ? ' p21-pick-next' : ''}${seen.has(h) ? ' p21-pick-done' : ''}`}
-            onClick={() => pick(h)}
-            data-control={`p13-neuron:${h}`}
-            data-state={seen.has(h) ? 'inspected' : h === next ? 'next' : 'waiting'}
-          >
-            <span className="p21-pick-from">
-              {h}{' '}
-              <span className="p21-pick-state">
-                {seen.has(h) ? '✓ inspected' : h === next ? '← inspect next' : 'not yet'}
-              </span>
-            </span>
-            <span className="p21-pick-subject">
-              {seen.has(h) ? `output ${num.score(t.hidden[hIndex(h)].score)}` : 'output ?'}
-            </span>
-          </button>
-        ))}
-      </div>
       <div className="p21-two p21-two-wide">
         <div data-no-swipe>
           <NetworkFigure
@@ -187,14 +151,52 @@ export function P13({ setDone }: PassageProps) {
             }
           />
         </div>
-        <div>
+        <div className="p21-side">
+          <p className="p21-task" aria-live="polite" data-value="p13-task">
+            {next ? (
+              <>
+                <strong>Step {HID.indexOf(next) + 1} of 3:</strong> select <strong>{next}</strong> to inspect
+                its computation.
+              </>
+            ) : (
+              <>
+                <strong>✓ All three inspected.</strong> Compare their outputs below, then continue.
+              </>
+            )}
+          </p>
+          <div className="p21-emails" role="radiogroup" aria-label="Hidden neurons" data-own-arrows>
+            {HID.map((h) => (
+              <button
+                key={h}
+                type="button"
+                role="radio"
+                aria-checked={h === id}
+                className={`p21-email-pick${h === next ? ' p21-pick-next' : ''}${seen.has(h) ? ' p21-pick-done' : ''}`}
+                onClick={() => pick(h)}
+                data-control={`p13-neuron:${h}`}
+                data-state={seen.has(h) ? 'inspected' : h === next ? 'next' : 'waiting'}
+              >
+                <span className="p21-pick-from">
+                  {h}{' '}
+                  <span className="p21-pick-state">
+                    {seen.has(h) ? '✓ inspected' : h === next ? '← inspect next' : 'not yet'}
+                  </span>
+                </span>
+                <span className="p21-pick-subject">
+                  {seen.has(h) ? `output ${num.score(t.hidden[hIndex(h)].score)}` : 'output ?'}
+                </span>
+              </button>
+            ))}
+          </div>
           {id ? (
             <>
               <p className="p21-note" data-value="p13-params">
                 <strong>{id}</strong>: inputs ({t.x.map(num.input).join(', ')}); weights{' '}
                 {NETWORK.hidden[j].w.map(num.param).join(', ')}; bias {num.param(NETWORK.hidden[j].b)}.
               </p>
-              <NeuronCalc t={t.hidden[j]} inputs={FEATURES.map((f) => f.glyph)} name={id} />
+              <div className="p21-calc-grid">
+                <NeuronCalc t={t.hidden[j]} inputs={FEATURES.map((f) => f.glyph)} name={id} />
+              </div>
             </>
           ) : (
             <p className="p21-note">Select H1 in the diagram or above to see its calculation here.</p>
@@ -352,33 +354,42 @@ export function P15() {
   return (
     <div className="p21-body">
       <p className="p21-lede">The same network, organized into layers. Select a layer to see its role.</p>
-      <div className="p21-emails" role="radiogroup" aria-label="Layers" data-own-arrows>
-        {(['input', 'hidden', 'output'] as const).map((l) => (
-          <button
-            key={l}
-            type="button"
-            role="radio"
-            aria-checked={layer === l}
-            className="p21-email-pick"
-            onClick={() => setSel({ kind: 'layer', id: l })}
-            data-control={`p15-layer:${l}`}
-          >
-            <span className="p21-pick-from">{l[0].toUpperCase() + l.slice(1)} layer</span>
-          </button>
-        ))}
+      <div className="p21-two p21-two-wide">
+        <div
+          data-no-swipe
+          onMouseOver={(e) => {
+            const l = (e.target as Element).closest('[data-layer]')?.getAttribute('data-layer');
+            if (l) setSel({ kind: 'layer', id: l as 'input' | 'hidden' | 'output' });
+          }}
+        >
+          <NetworkFigure
+            trace={t}
+            layers
+            selection={sel}
+            onSelect={(s) => s?.kind === 'layer' && setSel(s)}
+          />
+        </div>
+        <div className="p21-side">
+          <div className="p21-emails" role="radiogroup" aria-label="Layers" data-own-arrows>
+            {(['input', 'hidden', 'output'] as const).map((l) => (
+              <button
+                key={l}
+                type="button"
+                role="radio"
+                aria-checked={layer === l}
+                className="p21-email-pick"
+                onClick={() => setSel({ kind: 'layer', id: l })}
+                data-control={`p15-layer:${l}`}
+              >
+                <span className="p21-pick-from">{l[0].toUpperCase() + l.slice(1)} layer</span>
+              </button>
+            ))}
+          </div>
+          <p className="p21-note" aria-live="polite" data-value="p15-role">
+            {layer ? LAYER_TEXT[layer] : 'Select a layer.'}
+          </p>
+        </div>
       </div>
-      <div
-        data-no-swipe
-        onMouseOver={(e) => {
-          const l = (e.target as Element).closest('[data-layer]')?.getAttribute('data-layer');
-          if (l) setSel({ kind: 'layer', id: l as 'input' | 'hidden' | 'output' });
-        }}
-      >
-        <NetworkFigure trace={t} layers selection={sel} onSelect={(s) => s?.kind === 'layer' && setSel(s)} />
-      </div>
-      <p className="p21-note" aria-live="polite" data-value="p15-role">
-        {layer ? LAYER_TEXT[layer] : 'Select a layer.'}
-      </p>
     </div>
   );
 }
@@ -389,6 +400,14 @@ const STAGE16 = [
   'Hidden outputs travel to Out',
   'The output neuron computes',
   'The classification',
+];
+/** The same stages, named briefly for the stage list. */
+const STAGE16_SHORT = [
+  'Inputs',
+  'Hidden neurons compute',
+  'Outputs travel to Out',
+  'Out computes',
+  'Classification',
 ];
 const LAST = STAGE16.length;
 /** How long a value takes to travel along a connection in Passage 16, and how long a stage stays on screen in Replay. */
@@ -566,8 +585,8 @@ export function P16() {
           ))}
         </div>
         <NeuronCalc t={t.hidden[hj]} inputs={FEATURES.map((f) => f.glyph)} name={hid} />
+        <p className="p21-subhead">All three hidden neurons</p>
         <table className="p21-table p21-table-tight p21-num-table" data-value="p16-hidden-table">
-          <caption>All three hidden neurons</caption>
           <thead>
             <tr>
               <th scope="col">Neuron</th>
@@ -638,7 +657,6 @@ export function P16() {
   };
   return (
     <div className="p21-body">
-      <p className="p21-lede">Follow the whole network as it processes an email, one stage at a time.</p>
       <div className="p21-emails" role="radiogroup" aria-labelledby="p16-emails-label" data-own-arrows>
         <span id="p16-emails-label" className="p21-emails-label">
           Email:
@@ -660,26 +678,7 @@ export function P16() {
           </button>
         ))}
       </div>
-      <ol className="p21-steps" aria-label="Stages of the forward pass" data-own-arrows>
-        {STAGE16.map((name, i) => (
-          <li key={name}>
-            <button
-              type="button"
-              aria-current={stage === i + 1 ? 'step' : undefined}
-              className={`p21-step${stage === i + 1 ? ' p21-step-on' : ''}${i + 1 <= reached && stage !== i + 1 ? ' p21-step-done' : ''}`}
-              disabled={i + 1 > reached}
-              onClick={() => {
-                setPlaying(false);
-                goStage(i + 1);
-              }}
-              data-control={`p16-stage:${i + 1}`}
-            >
-              {i + 1} · {name}
-            </button>
-          </li>
-        ))}
-      </ol>
-      <div className="p21-row p21-controls" data-value="p16-controls">
+      <div className="p21-stagenav" data-value="p16-nav">
         <button
           type="button"
           className="lv-btn"
@@ -692,6 +691,26 @@ export function P16() {
         >
           ← Previous stage
         </button>
+        <ol className="p21-steps" aria-label="Stages of the forward pass" data-own-arrows>
+          {STAGE16_SHORT.map((name, i) => (
+            <li key={name}>
+              <button
+                type="button"
+                aria-current={stage === i + 1 ? 'step' : undefined}
+                aria-label={`Stage ${i + 1}: ${STAGE16[i]}`}
+                className={`p21-step${stage === i + 1 ? ' p21-step-on' : ''}${i + 1 <= reached && stage !== i + 1 ? ' p21-step-done' : ''}`}
+                disabled={i + 1 > reached}
+                onClick={() => {
+                  setPlaying(false);
+                  goStage(i + 1);
+                }}
+                data-control={`p16-stage:${i + 1}`}
+              >
+                {i + 1} · {name}
+              </button>
+            </li>
+          ))}
+        </ol>
         <button
           type="button"
           className="lv-btn lv-btn-primary"
@@ -703,33 +722,6 @@ export function P16() {
           data-control="p16-step"
         >
           Step forward →
-        </button>
-        {stage === LAST ? null : playing ? (
-          <button type="button" className="lv-btn" onClick={() => setPlaying(false)} data-control="p16-pause">
-            ❚❚ Pause
-          </button>
-        ) : (
-          <button type="button" className="lv-btn" onClick={() => setPlaying(true)} data-control="p16-play">
-            ▶ {stage === 1 && reached === 1 ? 'Play' : 'Resume'}
-          </button>
-        )}
-        <button
-          type="button"
-          className="lv-btn"
-          aria-pressed={inspect}
-          onClick={() => {
-            setPlaying(false);
-            setInspect((v) => !v);
-          }}
-          data-control="p16-inspect"
-        >
-          Inspect
-        </button>
-        <button type="button" className="lv-btn" onClick={replay} data-control="p16-replay">
-          ↻ Replay
-        </button>
-        <button type="button" className="lv-btn" onClick={restart} data-control="p16-restart">
-          ⟲ Restart example
         </button>
       </div>
       <div className="p21-two p21-two-wide">
@@ -752,6 +744,45 @@ export function P16() {
           />
         </div>
         <div>
+          <div className="p21-controls" data-value="p16-controls">
+            {stage === LAST ? null : playing ? (
+              <button
+                type="button"
+                className="lv-btn"
+                onClick={() => setPlaying(false)}
+                data-control="p16-pause"
+              >
+                ❚❚ Pause
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="lv-btn"
+                onClick={() => setPlaying(true)}
+                data-control="p16-play"
+              >
+                ▶ {stage === 1 && reached === 1 ? 'Play' : 'Resume'}
+              </button>
+            )}
+            <button
+              type="button"
+              className="lv-btn"
+              aria-pressed={inspect}
+              onClick={() => {
+                setPlaying(false);
+                setInspect((v) => !v);
+              }}
+              data-control="p16-inspect"
+            >
+              Inspect
+            </button>
+            <button type="button" className="lv-btn" onClick={replay} data-control="p16-replay">
+              ↻ Replay
+            </button>
+            <button type="button" className="lv-btn" onClick={restart} data-control="p16-restart">
+              ⟲ Restart example
+            </button>
+          </div>
           <div className="p21-stagepanel" aria-live="polite" data-value="p16-stage" data-stage={stage}>
             <p className="p21-stagepanel-title">
               <strong>
