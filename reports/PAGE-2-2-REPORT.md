@@ -134,7 +134,7 @@ Each value comes from one engine forward pass. The unit tests check every value 
 | Lint, format, typecheck, build | Pass |
 | Unit tests (1084), including 11 Page 2.2 maths tests; gradient check (54), parity (18), determinism (8) | All pass |
 | `tests/e2e/page22.spec.ts` | 18 passed |
-| Full active browser suite (Chromium) | __E2E__ |
+| Full active browser suite (Chromium) | 125 passed, 7 skipped (hidden pages, ADR-115), 0 failed. Includes all of Page 2.1 (31) and Page 2.2 (18). A temporary measuring script of mine was picked up during the run and failed; it is not part of the suite and has been removed. |
 
 **Mathematical**
 - The truth table is XOR.
