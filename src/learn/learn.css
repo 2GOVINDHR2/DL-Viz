@@ -210,6 +210,16 @@ body:has(.lv-root) {
   display: inline-flex;
   align-items: center;
 }
+/* Six pages in the navigation (ADR-119): on narrower desktop windows the links sit closer, so they keep to one row. */
+@media (max-width: 1199px) {
+  .lv-nav a {
+    padding: var(--lv-s2) var(--lv-s2);
+    font-size: 0.92rem;
+  }
+  .lv-header-inner {
+    gap: var(--lv-s2);
+  }
+}
 .lv-nav a[aria-current='page'] {
   color: var(--lv-text);
   background: var(--lv-surface-2);

@@ -8,3 +8,4 @@ Things worth building that are out of scope for this project (see B3 non-goals).
 - A delayed retention test (e.g. two weeks) in addition to the immediate post-test.
 - Editing convolutional architectures in the Structure View (P5 edits cover dense hidden layers only; ADR-019).
 - **Lower peak memory for CNNs:** the remaining allocator high-water mark comes from the per-example tensors the trace records (ADR-035). Options are float32 storage for cached trace tensors, or streaming generation with a smaller cache; both must preserve the float64 evidence.
+- **Activation-function exploration (planned curriculum addition, ADR-119):** a later page, after gradient-based parameter updates have been taught. Learners try Step, ReLU, Sigmoid and Tanh in a small network and observe its actual outputs and its decision boundary, generated from the network over a grid. Page 2.3 deliberately introduces the four functions without this experiment.

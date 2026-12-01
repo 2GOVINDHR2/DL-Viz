@@ -1485,3 +1485,62 @@ Also clarified:
   - `tests/unit/page22-math.test.ts` (11).
   - `tests/e2e/page22.spec.ts` (18): navigation and the gate; every passage against `compute.ts`; reduced motion; axe in light and dark; layout at five desktop sizes.
   - `stripped.ts` lists the 7 passages; the navigation test expects five links.
+
+## ADR-119 — 2026-12-01 — Page 2.3 · From Inputs to Predictions: forward propagation, bias and activation functions
+- **Decision (requested).**
+  - A new page, `#/page-2-3/N` (N = 1…9), in the shared passage shell (ADR-118). It is reachable from Home ("Page 2.3 · From Inputs to Predictions") and the navigation ("Inputs to Predictions"), and is on the ADR-115 allow-list.
+  - The spec's two main passages and closing activity are three sections of 4, 4 and 1 passages.
+  - No gate.
+  - Pages 2.1 and 2.2 are unchanged.
+- **Computation (`src/learn/page23/compute.ts`).**
+  - `runNet`: one engine `probe` forward pass gives each layer's u, z and a. Each neuron's contributions come from engine runs of that layer alone, on its actual inputs, one input at a time, and layer k's inputs are layer k − 1's outputs of the same pass.
+  - `scoreGrid`: the network's score over an n × n grid, one engine pass for all cells.
+  - `composeLinear`: the single affine map a network with linear hidden layers computes, checked against the engine's z.
+  - `activationValues`: the engine's sigmoid, tanh and ReLU (one neuron, weight 1, bias 0). Step is not an engine activation, so it is defined here (z ≥ 0 → 1) and used only for its graph.
+- **Networks (`data.ts`, all fixed and set by hand).**
+  - **4–2–2–1 email network** (sigmoid, threshold 0.5) on Page 2.1's L, W, S, F:
+    - H1 = σ(6L + 6W + S + 6F − 3);
+    - H2 = σ(6L − 6W − 6F + 9);
+    - G1 = σ(8H1 + 8H2 − 12);
+    - G2 = σ(−8H1 − 8H2 + 12);
+    - Out = σ(5G1 − 5G2).
+
+    All eight emails are classified correctly, each with a margin above 0.45. It encodes "suspicious when there are suspicious links, or exactly one of unusual wording and unusual formatting".
+  - **Bias neuron:** w = (1, 1), z = x₁ + x₂ + b. Its boundary is x₁ + x₂ = −b. Without bias it gets 4 of 8; with b = −2.5, 8 of 8.
+  - **Activation comparison, one 2–2–1 network:** H1 = 10A + 10B − 5, H2 = −4A − 4B + 6, Out = σ(10H1 + 10H2 − 14.5).
+    - With sigmoid hidden units it computes XOR.
+    - With linear hidden units it collapses to z = 60A + 60B − 4.5: one line, 3 of 4.
+    - Only the hidden activation differs between the two.
+- **Two-dimensional slice.** Passage 3 plots wording (W) against formatting (F), with links (L) and sender (S) held at fixed values the learner picks (0 or 1).
+  - Only the emails on that slice are drawn, and the page says the plot is a slice of a four-dimensional space.
+  - Selecting an email elsewhere moves the slice to it.
+  - L = 0, S = 0 shows the XOR-like pattern of four emails.
+- **Passages.**
+  1. The network and its four layers.
+  2. The forward pass in seven stages:
+     - inputs enter;
+     - hidden layer 1 computes, with values travelling as labelled packets;
+     - its outputs become hidden layer 2's inputs;
+     - hidden layer 2 computes;
+     - its outputs reach Out;
+     - Out's score;
+     - the threshold gives the prediction.
+
+     Every computed neuron can be inspected (incoming values, contributions, bias, pre-activation, activation, output). Controls: Back, Next, Replay (plays in order) and Restart.
+  3. The slice, with engine regions, selectable points, the network's values per layer, inspection, and the region agreeing with the prediction.
+  4. Forward propagation is named and defined here, after the experience. Output score, prediction and actual label are shown on three separate cards, and the forward pass can be replayed.
+  5. Bias: without bias the boundary goes through the origin; with bias, a slider shifts it. The weights are fixed and the boundary line is drawn from w·x + b = 0.
+  6. Linear and nonlinear relationships, in four steps:
+     - a separable set;
+     - XOR with one line;
+     - XOR with a small network's curved regions;
+     - a line, a plane (a labelled illustration) and a hyperplane.
+  7. Linear only against sigmoid hidden activations: the same weights, engine regions, the collapsed equation, results, and no accuracy claim.
+  8. Step, ReLU, Sigmoid and Tanh: each with its formula, a graph from computed values, its range and its typical use. Step's zero-or-undefined derivative is noted. No comparison experiment: it is recorded in `docs/FUTURE-WORK.md`.
+  9. Closing activity: a small network on any XOR input with Out's computation, and three questions (bias, activation, forward propagation) whose feedback cites the network's own numbers.
+- **Shared styling.** With six pages, the navigation had to fit:
+  - on passage pages the header spans the page's 1560 px width;
+  - below 1200 px the navigation links sit closer.
+- **Tests.**
+  - `tests/unit/page23-math.test.ts` (14).
+  - `tests/e2e/page23.spec.ts` (19): every passage against `compute.ts`, reduced motion, axe in light and dark, and desktop layout at five sizes, including on-screen checks at 1280×800.

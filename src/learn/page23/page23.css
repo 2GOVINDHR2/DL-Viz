@@ -1,0 +1,221 @@
+/* Page 2.3 · From Inputs to Predictions (ADR-119): additions to the visual language of Pages 2.1 and 2.2. */
+
+.p23-plot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 520px;
+  max-height: max(300px, min(62vh, calc(100vh - 470px)));
+}
+.p23-pt-pick {
+  cursor: pointer;
+}
+.p23-pt-pick:focus-visible {
+  outline: none;
+}
+.p23-pt-pick:focus-visible .p22-pt,
+.p23-pt-on .p22-pt {
+  stroke: var(--lv-focus);
+  stroke-width: 3.5;
+}
+.p23-pt-ring {
+  fill: none;
+  stroke: var(--lv-focus);
+  stroke-width: 3;
+}
+.p23-origin {
+  fill: var(--lv-text);
+}
+.p23-origin-label {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--lv-text);
+  paint-order: stroke;
+  stroke: var(--lv-surface);
+  stroke-width: 4px;
+}
+.p23-slicebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lv-s2) var(--lv-s4);
+}
+.p23-slice-note {
+  margin: 0;
+  flex: 1 1 520px;
+}
+.p23-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lv-s1) var(--lv-s4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.95rem;
+}
+.p23-fp > * + * {
+  margin-top: var(--lv-s3);
+}
+.p23-fp .p21-step {
+  min-width: 44px;
+}
+.p23-inspect {
+  margin-top: var(--lv-s2);
+  padding: var(--lv-s2) var(--lv-s3);
+  border: 1px dashed var(--lv-border-strong, var(--lv-muted));
+  border-radius: var(--lv-radius);
+}
+.p23-inspect-title {
+  margin: 0 0 var(--lv-s1);
+}
+.p23-calc-table {
+  font-family: var(--lv-mono);
+  font-size: 0.88rem;
+  width: auto;
+}
+.p23-calc-table th,
+.p23-calc-table td {
+  padding: 1px 10px;
+  text-align: right;
+}
+.p23-calc-table thead th {
+  font-family: var(--lv-sans, inherit);
+}
+.p23-definition {
+  padding: var(--lv-s3) var(--lv-s4);
+  border: 2px solid var(--lv-focus);
+  border-radius: var(--lv-radius);
+  background: color-mix(in srgb, var(--lv-focus) 7%, var(--lv-surface));
+}
+.p23-definition p {
+  margin: 0;
+}
+.p23-def-term {
+  font-size: 1.2rem;
+  font-weight: 700;
+  margin-bottom: var(--lv-s1) !important;
+}
+.p23-terms {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--lv-s3);
+  margin: 0;
+}
+.p23-terms > div {
+  padding: var(--lv-s2) var(--lv-s3);
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius);
+  background: var(--lv-surface);
+}
+.p23-terms dt {
+  font-weight: 700;
+}
+.p23-terms dd {
+  margin: var(--lv-s1) 0;
+  font-family: var(--lv-mono);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.p23-terms .p23-term-note {
+  margin: 0;
+  font-family: inherit;
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--lv-muted);
+}
+.p23-dims {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--lv-s3);
+  align-items: start;
+}
+.p23-dims figure {
+  margin: 0;
+}
+.p23-dims figcaption {
+  text-align: center;
+  font-weight: 600;
+}
+.p23-sketch {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  margin: 0 auto;
+}
+.p23-plane {
+  fill: color-mix(in srgb, var(--lv-focus) 22%, transparent);
+  stroke: var(--lv-focus);
+  stroke-width: 1.5;
+}
+.p23-acts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--lv-s3);
+}
+@media (max-width: 1199px) {
+  .p23-acts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.p23-act-card p {
+  margin: 0;
+  font-size: 0.92rem;
+}
+.p23-formula {
+  font-family: var(--lv-mono);
+  font-weight: 700;
+}
+.p23-act {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.p23-axis-line {
+  stroke: var(--lv-border-strong, var(--lv-muted));
+  stroke-width: 1.2;
+}
+.p23-guide {
+  stroke: var(--lv-border);
+  stroke-dasharray: 4 3;
+}
+.p23-curve {
+  fill: none;
+  stroke: var(--lv-focus);
+  stroke-width: 3;
+}
+.p23-q {
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius);
+  padding: var(--lv-s2) var(--lv-s3) var(--lv-s3);
+  margin: 0;
+  display: grid;
+  gap: var(--lv-s1);
+}
+.p23-q legend {
+  padding: 0 var(--lv-s1);
+}
+.p23-opt {
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 38px;
+  white-space: normal;
+}
+.p23-opt[aria-pressed='true'] {
+  border-color: var(--lv-focus);
+  border-width: 2px;
+}
+.p23-right,
+.p23-wrong {
+  margin: var(--lv-s1) 0 0;
+  font-weight: 600;
+}
+.p23-right {
+  color: var(--p21-legit-text);
+}
+.p23-wrong {
+  color: var(--p21-susp-text);
+}
+.p23-terms dd .p21-label {
+  font-family: var(--lv-sans, inherit);
+  font-size: 1rem;
+}

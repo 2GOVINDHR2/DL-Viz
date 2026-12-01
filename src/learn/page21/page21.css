@@ -1242,3 +1242,7 @@ button.p21-part[aria-pressed='true'] {
   padding-top: 2px;
   padding-bottom: 2px;
 }
+/* Passage pages use the window's width: the header above them does too, so its links fit on one row. */
+.lv-root:has(.p21) .lv-header-inner {
+  max-width: 1560px;
+}

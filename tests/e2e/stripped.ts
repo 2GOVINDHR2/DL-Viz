@@ -16,6 +16,8 @@ export const REACHABLE: readonly string[] = [
   ...Array.from({ length: 16 }, (_, i) => `/#/page-2-1/${i + 1}`),
   // Page 2.2 · Understanding Network Architecture (ADR-118).
   ...Array.from({ length: 7 }, (_, i) => `/#/page-2-2/${i + 1}`),
+  // Page 2.3 · From Inputs to Predictions (ADR-119).
+  ...Array.from({ length: 9 }, (_, i) => `/#/page-2-3/${i + 1}`),
 ];
 
 /** Whether a learning page can be reached in this version. */

@@ -22,6 +22,9 @@ export function Home() {
           <a className="lv-btn" href={href.page22()} data-control="go-page-2-2">
             Page 2.2 · Understanding Network Architecture
           </a>
+          <a className="lv-btn" href={href.page23()} data-control="go-page-2-3">
+            Page 2.3 · From Inputs to Predictions
+          </a>
         </div>
       </section>
       <section
