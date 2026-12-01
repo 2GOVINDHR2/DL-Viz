@@ -1379,3 +1379,65 @@ Also clarified:
   - `tests/unit/page21-math.test.ts` (12).
   - `tests/e2e/page21.spec.ts` (22): navigation, keys, swipe, kept state, every passage's interaction, displayed values against `neuronTrace`/`networkTrace`, reduced motion, and axe on all 16 passages in light and dark.
   - The stripped-UI spec now expects four navigation links.
+
+## ADR-117 — 2026-12-01 — Page 2.1: targeted fixes (desktop layout, threshold, sliders, challenge, reversibility, guided inspection, full network pass)
+- **Scope (requested).** Corrections to the existing Page 2.1 only. All 16 passages, the three components, the content and the engine-backed computation are unchanged. No other page, engine code or dependency was changed.
+- **Desktop first.**
+  - The page uses the window's width up to 1560 px (`.lv-main:has(.p21)`), not the site's 1180 px reading column.
+  - Experiments are laid out in columns:
+    - Passage 8: scale and slider beside the explanation and prediction.
+    - Passage 9: diagram, result and controls side by side.
+    - Passage 11: challenge on top, table beside the controls.
+    - Passages 13 and 16: network beside the calculations.
+  - Sliders are one compact row each (name, track, value), under "Weights" and "Bias" headings.
+  - At 1280×800, each experiment's diagram, controls and result are on screen together. Narrower windows (below 1200, 860 and 760 px) fall back to fewer columns, without overflow.
+  - Mobile was not worked on further.
+- **Passage 8: one threshold.**
+  - The passage's threshold is one value: the slider's, starting at the configured `THRESHOLD`. From it come:
+    - the sentence;
+    - the scale's line, its label and the caption;
+    - "at or above / below";
+    - the predicted label.
+  - The actual label never depends on it.
+  - "Back to the page's threshold" restores the configured value.
+  - Thresholds are written with two decimals everywhere (`num.threshold`).
+  - The scale's labels are anchored inside the figure, so nothing is cut off at 0.05 or 0.95.
+- **Sliders (Passages 9, 11).**
+  - The reported bias-drag fault could not be reproduced in Chromium. Mouse drags move every weight and bias slider continuously.
+  - What was fixed:
+    - The bias slider sat at, or past, the bottom of a laptop window. It is now on screen beside the diagram.
+    - Range inputs have `touch-action: none`, so a pen or touch drag on a touch laptop is never taken for a page gesture.
+  - Tests drag all ten sliders with the mouse and step them with the keys.
+- **Passage 11: the challenge.**
+  - "Challenge: can any setting get all eight right?" is a task card at the top, with "Correct now: N of 8", "best so far" and a ✓/✕ mark per email, updated on every change.
+  - "Restore the original single-neuron experiment" resets the whole experiment, not one slider: weights, bias, selected email, counts, change note and explanation.
+- **Passage 12: reversible.** "← Back to the single neuron" returns from the network to the single neuron; "Add more neurons" goes forward again.
+- **Passage 13: guided inspection.**
+  - H1, then H2, then H3: the next neuron is marked in the list and in the diagram, and inspected neurons are marked ✓.
+  - The selected neuron's four incoming connections are highlighted and labelled "input × weight". Its inputs, weights, bias, contributions, sum, z and output are shown.
+  - Inspected neurons can be revisited.
+- **Navigation gate.**
+  - Until all three hidden neurons are inspected, Next, →, swipe and the progress bar cannot go past Passage 13. The page says why: "Inspect H1, H2 and H3 to continue."
+  - A jump from earlier lands on Passage 13.
+  - Going back is never blocked. Typing a later passage's address directly is not blocked.
+- **Passage 16: the full forward pass, five stages, all from `networkTrace`.**
+  1. Input values, with the 12 connections that carry them highlighted.
+  2. The inputs travel, as numbered packets, to H1, H2 and H3. Then each hidden neuron's contributions, sum, bias, z and sigmoid output, one neuron per tab, with "input × weight" on its connections, plus a table of all three.
+  3. The hidden outputs travel to Out with their values. Each connection reads "carries …", and a table shows each hidden neuron's output beside what Out received (`run.L1.a`, the same numbers).
+  4. Out's computation: "hidden output × weight" on each connection, then sum, bias, z and score.
+  5. The score on the scale against `THRESHOLD`, with the predicted and actual labels apart and whether they match.
+- **Passage 16 controls.**
+  - A stage's numbers appear once its values have arrived (instantly under reduced motion).
+  - Controls: Previous stage, Step forward, the stage list (any stage reached), Play/Pause/Resume, Inspect (pauses; any neuron or connection, with the values of the stage reached), Replay, and Restart example.
+  - Restart returns to stage 1 of the same email and clears playback, the inspector, selections and the reached stages; animations start again.
+- **Tests.** `tests/e2e/page21.spec.ts` has 31 tests. They now cover:
+  - Passage 8's single threshold across all its displays, typed, dragged and reset, and its labels staying inside the figure;
+  - the slider drags;
+  - the challenge and the restore;
+  - Passage 12 there and back;
+  - the guided inspection and the gate;
+  - Passage 16 stage by stage on all 8 emails against the trace, including the hand-over `output.x = hidden outputs`;
+  - back, stage list, inspect, restart, replay, pause and resume;
+  - reduced motion;
+  - axe in both themes;
+  - layout at 1920, 1440, 1366, 1280 and 1024 px (no overflow, no clipped control, full width), and on-screen experiments at 1280×800.

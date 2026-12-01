@@ -223,41 +223,71 @@ export function P07() {
   );
 }
 
-/** Passage 8: the score against the configured threshold; the predicted label next to the actual one. */
+/**
+ * Passage 8: the score against a threshold; the predicted label next to the actual one. One value, `th`, is the
+ * threshold for everything on this passage: the sentence, the scale's line and label, the above/below text and the
+ * prediction. It starts at the page's configured threshold and can be put back there.
+ */
 export function P08() {
   const t = useMemo(() => neuronTrace(MAIN.x, NEURON.w, NEURON.b), []);
   const [th, setTh] = useState(THRESHOLD);
   const predicted = classify(t.score, th);
+  const above = t.score >= th;
   return (
     <div className="p21-body">
       <p className="p21-lede">
         The neuron gives a <strong>score</strong>, not a decision. A <strong>threshold</strong> turns the
-        score into a classification: at or above it, suspicious; below it, legitimate. This page’s threshold
-        is {num.score(THRESHOLD)}.
+        score into a classification: at or above it, suspicious; below it, legitimate. Move the threshold and
+        watch what changes, and what does not.
       </p>
-      <ScoreScale score={t.score} threshold={th} />
-      <div className="lv-sliders-lg p21-slider-one" data-no-swipe>
-        <ValueSlider
-          label="Decision threshold"
-          value={th}
-          min={0.05}
-          max={0.95}
-          step={0.05}
-          onChange={setTh}
-          control="p8-threshold"
-          digits={2}
-        />
+      <div className="p21-two p21-two-wide">
+        <div className="p21-panel">
+          <ScoreScale score={t.score} threshold={th} />
+          <div className="lv-sliders-lg p21-slider-one" data-no-swipe>
+            <ValueSlider
+              label="Decision threshold"
+              value={th}
+              min={0.05}
+              max={0.95}
+              step={0.05}
+              onChange={setTh}
+              control="p8-threshold"
+              digits={2}
+            />
+          </div>
+          <button
+            type="button"
+            className="lv-btn"
+            onClick={() => setTh(THRESHOLD)}
+            disabled={th === THRESHOLD}
+            data-control="p8-reset"
+          >
+            Back to the page’s threshold ({num.threshold(THRESHOLD)})
+          </button>
+        </div>
+        <div className="p21-side">
+          <p className="p21-note" aria-live="polite" data-value="p8-explain">
+            The threshold is now <strong data-value="p8-threshold-text">{num.threshold(th)}</strong>. The
+            neuron’s score for this email is <strong>{num.score(t.score)}</strong>, which is{' '}
+            <strong>{above ? 'at or above' : 'below'}</strong> the threshold, so the predicted classification
+            is <LabelText label={predicted} />.
+          </p>
+          <PredictionPair predicted={predicted} actual={MAIN.actual} />
+          <p className="p21-hint">
+            The score is a measure of how strongly the neuron leans towards “suspicious”; it is not a
+            calibrated probability. The actual classification is fixed: it belongs to the email, not to the
+            neuron, so the threshold never changes it.
+          </p>
+        </div>
       </div>
-      <PredictionPair predicted={predicted} actual={MAIN.actual} />
-      <p className="p21-hint">
-        The score is a measure of how strongly the neuron leans towards “suspicious”; it is not a calibrated
-        probability. The actual classification is fixed: it belongs to the email, not to the neuron.
-      </p>
     </div>
   );
 }
 
-/** Sliders for the neuron's weights and bias, shared by Passages 9 and 11. */
+/**
+ * Sliders for the neuron's weights and bias, shared by Passages 9 and 11: one compact row each (name, track, exact
+ * value), so all five fit beside the diagram on a desktop window.
+ */
 function ParamSliders({
   w,
   b,
@@ -273,10 +303,16 @@ function ParamSliders({
 }) {
   return (
     <div className="lv-sliders-lg lv-sliders-fill p21-sliders" data-no-swipe>
+      <p className="p21-sliders-head">Weights</p>
       {FEATURES.map((f, i) => (
         <ValueSlider
           key={f.id}
-          label={`Weight · ${f.name}`}
+          label={
+            <>
+              <span className="lv-visually-hidden">Weight · </span>
+              {f.name}
+            </>
+          }
           role="weight"
           value={w[i]}
           min={PARAM_RANGE.min}
@@ -286,6 +322,7 @@ function ParamSliders({
           control={`${prefix}:w${i}`}
         />
       ))}
+      <p className="p21-sliders-head">Bias</p>
       <ValueSlider
         label="Bias"
         role="bias"
@@ -311,18 +348,20 @@ export function P09() {
         Change the neuron’s weights and bias and watch the score and the classification follow. The email
         stays the same. This is you adjusting the neuron by hand: the neuron is not learning.
       </p>
-      <div className="p21-two p21-two-wide">
-        <div>
+      <div className="p21-exp">
+        <div className="p21-exp-fig">
           <NeuronFigure x={t.x} contributions={t.contributions} score={t.score} stage={5} />
-          <ScoreScale score={t.score} threshold={THRESHOLD} />
-          <PredictionPair predicted={classify(t.score)} actual={MAIN.actual} />
         </div>
-        <div>
-          <ParamSliders w={w} b={b} setW={setW} setB={setB} prefix="p9" />
+        <div className="p21-exp-result">
           <p className="p21-line" data-value="p9-z">
             z = {t.contributions.map(num.sum).join(' + ')} + ({num.param(t.b)}) = {num.sum(t.z)} → score{' '}
             {num.score(t.score)}
           </p>
+          <ScoreScale score={t.score} threshold={THRESHOLD} />
+          <PredictionPair predicted={classify(t.score)} actual={MAIN.actual} />
+        </div>
+        <div className="p21-exp-controls">
+          <ParamSliders w={w} b={b} setW={setW} setB={setB} prefix="p9" />
           <button
             type="button"
             className="lv-btn"
@@ -395,11 +434,20 @@ export function P10() {
   );
 }
 
-/** Passage 11: try to get every email right; the page names what each change fixes and breaks. */
+/** How many emails the page's neuron gets right: the starting point of Passage 11's challenge. */
+const START_RIGHT = EMAILS.filter(
+  (e) => classify(neuronTrace(e.x, NEURON.w, NEURON.b).score) === e.actual,
+).length;
+const START_EMAIL = 'bank-pin';
+
+/**
+ * Passage 11: the challenge, to get all eight emails right with one neuron. The page names what each change fixes and
+ * breaks. "Restore" puts the whole experiment back as it started (parameters, selected email, counts, explanation).
+ */
 export function P11() {
   const [w, setW] = useState<number[]>([...NEURON.w]);
   const [b, setB] = useState(NEURON.b);
-  const [sel, setSel] = useState<string>('bank-pin');
+  const [sel, setSel] = useState<string>(START_EMAIL);
   const [why, setWhy] = useState(false);
   const rows = useMemo(
     () =>
@@ -414,7 +462,16 @@ export function P11() {
   // What the last change did: compared with the rows just before it.
   const before = useRef(rows);
   const [note, setNote] = useState<string | null>(null);
-  const [best, setBest] = useState(right);
+  const [best, setBest] = useState(START_RIGHT);
+  const restore = () => {
+    setW([...NEURON.w]);
+    setB(NEURON.b);
+    setSel(START_EMAIL);
+    setWhy(false);
+    setNote(null);
+    setBest(START_RIGHT);
+  };
+  const changed = b !== NEURON.b || w.some((v, i) => v !== NEURON.w[i]) || sel !== START_EMAIL || why;
   const change = (nw: number[], nb: number) => {
     const prev = before.current;
     const next = EMAILS.map((e) => classify(neuronTrace(e.x, nw, nb).score) === e.actual);
@@ -438,10 +495,31 @@ export function P11() {
   const pair = ['bank-pin', 'supplier', 'newsletter', 'meeting'].map(byId);
   return (
     <div className="p21-body">
-      <p className="p21-lede">
-        Some emails are misclassified (✕). Change the weights and bias to get every email right. Select an
-        email to inspect it.
-      </p>
+      <section className="p21-challenge" aria-labelledby="p11-challenge" data-value="p11-challenge">
+        <div>
+          <h2 id="p11-challenge" className="p21-challenge-title">
+            Challenge: can any setting get all eight right?
+          </h2>
+          <p>
+            Find <strong>one</strong> set of four weights and one bias with which this neuron classifies{' '}
+            <strong>all eight emails</strong> correctly. Select an email in the table to inspect it.
+          </p>
+        </div>
+        <div className="p21-challenge-status">
+          <p className="p21-challenge-count" aria-live="polite" data-value="p11-score">
+            Correct now: <strong>{right} of 8</strong>
+            <br />
+            <span className="p21-challenge-best">best so far: {best} of 8</span>
+          </p>
+          <ol className="p21-challenge-dots" aria-hidden="true">
+            {rows.map((r) => (
+              <li key={r.e.id} className={r.ok ? 'p21-dot-ok' : 'p21-dot-bad'}>
+                {r.ok ? '✓' : '✕'}
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
       <div className="p21-two p21-two-wide">
         <div>
           <div className="p21-scroll" tabIndex={0} role="region" aria-label="The eight emails">
@@ -492,9 +570,6 @@ export function P11() {
               </tbody>
             </table>
           </div>
-          <p className="p21-note" aria-live="polite" data-value="p11-score">
-            Correct now: <strong>{right} of 8</strong> · best so far: <strong>{best} of 8</strong>
-          </p>
           {note && (
             <p className="p21-change" aria-live="polite" data-value="p11-change">
               {note}
@@ -511,9 +586,20 @@ export function P11() {
             </p>
             <PredictionPair predicted={s.predicted} actual={s.e.actual} />
           </div>
-          <button type="button" className="lv-btn" onClick={() => setWhy(true)} data-control="p11-why">
-            Can any setting get all eight right?
-          </button>
+          <div className="lv-row">
+            <button type="button" className="lv-btn" onClick={() => setWhy(true)} data-control="p11-why">
+              I’ve tried: show me the answer
+            </button>
+            <button
+              type="button"
+              className="lv-btn"
+              onClick={restore}
+              disabled={!changed}
+              data-control="p11-restore"
+            >
+              ↺ Restore the original single-neuron experiment
+            </button>
+          </div>
         </div>
       </div>
       {why && (

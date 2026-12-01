@@ -4,13 +4,14 @@
  * forward pass (`networkTrace`); the prediction comes from the threshold.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { PassageProps } from './Page21';
 import { classify, networkTrace, type NeuronTrace } from './compute';
 import { EMAILS, FEATURES, MAIN, NETWORK, THRESHOLD, byId } from './data';
 import {
-  LabelText,
   Line,
   NetworkFigure,
   PredictionPair,
+  ScoreScale,
   num,
   useReducedMotion,
   type NetSelection,
@@ -76,38 +77,76 @@ export function P12() {
         <button
           type="button"
           className="lv-btn lv-btn-primary"
-          onClick={() => setNet(true)}
+          onClick={() => {
+            setSel(null);
+            setNet(true);
+          }}
           data-control="p12-network"
         >
           Add more neurons
         </button>
       ) : (
-        <p className="p21-note" aria-live="polite" data-value="p12-note">
-          {name === 'Out'
-            ? 'Out, the output neuron, receives the outputs of H1, H2 and H3 and gives the final score.'
-            : name
-              ? `${name} receives all four inputs and sends its own output to the output neuron.`
-              : 'Point at, tap or select a neuron to see its connections.'}
-        </p>
+        <>
+          <p className="p21-note" aria-live="polite" data-value="p12-note">
+            {name === 'Out'
+              ? 'Out, the output neuron, receives the outputs of H1, H2 and H3 and gives the final score.'
+              : name
+                ? `${name} receives all four inputs and sends its own output to the output neuron.`
+                : 'Point at, tap or select a neuron to see its connections.'}
+          </p>
+          <button
+            type="button"
+            className="lv-btn"
+            onClick={() => {
+              setSel(null);
+              setNet(false);
+            }}
+            data-control="p12-single"
+          >
+            ← Back to the single neuron
+          </button>
+        </>
       )}
     </div>
   );
 }
 
-/** Passage 13: three hidden neurons, same inputs, different weights and biases, different outputs. */
-export function P13() {
+/**
+ * Passage 13: three hidden neurons, same inputs, different weights and biases, different outputs. A short guided
+ * inspection: H1, then H2, then H3 (any order works, the next one is marked); the page lets the learner move on once
+ * all three have been inspected (`setDone`). Inspected neurons can be revisited.
+ */
+export function P13({ setDone }: PassageProps) {
   const t = useMemo(() => networkTrace(MAIN.x), []);
-  const [id, setId] = useState<'H1' | 'H2' | 'H3'>('H1');
-  const j = hIndex(id);
+  const [id, setId] = useState<'H1' | 'H2' | 'H3' | null>(null);
+  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
+  const next = HID.find((h) => !seen.has(h)) ?? null;
+  useEffect(() => setDone(next === null), [next, setDone]);
+  const pick = (h: 'H1' | 'H2' | 'H3') => {
+    setId(h);
+    setSeen((v) => (v.has(h) ? v : new Set([...v, h])));
+  };
+  const j = id ? hIndex(id) : -1;
+  const marks = Object.fromEntries(
+    HID.map((h) => [h, seen.has(h) ? 'done' : h === next ? 'next' : undefined]).filter(([, m]) => m),
+  ) as Partial<Record<'H1' | 'H2' | 'H3', 'next' | 'done'>>;
   return (
     <div className="p21-body">
       <p className="p21-lede">
         All three hidden neurons receive the same four inputs from our email, but each has its own weights and
-        bias. Choose a neuron to compare.
+        bias. Inspect each one in turn.
       </p>
-      <p className="p21-hint" data-value="p13-params-note">
-        These weights and biases were set by hand for this example. How a network finds its own is a later
-        topic.
+      <p className="p21-task" aria-live="polite" data-value="p13-task">
+        {next ? (
+          <>
+            <strong>Step {HID.indexOf(next) + 1} of 3:</strong> select <strong>{next}</strong> to inspect its
+            computation.
+          </>
+        ) : (
+          <>
+            <strong>✓ All three inspected.</strong> Compare their outputs below, then continue.
+          </>
+        )}
       </p>
       <div className="p21-emails" role="radiogroup" aria-label="Hidden neurons" data-own-arrows>
         {HID.map((h) => (
@@ -116,12 +155,20 @@ export function P13() {
             type="button"
             role="radio"
             aria-checked={h === id}
-            className="p21-email-pick"
-            onClick={() => setId(h)}
+            className={`p21-email-pick${h === next ? ' p21-pick-next' : ''}${seen.has(h) ? ' p21-pick-done' : ''}`}
+            onClick={() => pick(h)}
             data-control={`p13-neuron:${h}`}
+            data-state={seen.has(h) ? 'inspected' : h === next ? 'next' : 'waiting'}
           >
-            <span className="p21-pick-from">{h}</span>
-            <span className="p21-pick-subject">output {num.score(t.hidden[hIndex(h)].score)}</span>
+            <span className="p21-pick-from">
+              {h}{' '}
+              <span className="p21-pick-state">
+                {seen.has(h) ? '✓ inspected' : h === next ? '← inspect next' : 'not yet'}
+              </span>
+            </span>
+            <span className="p21-pick-subject">
+              {seen.has(h) ? `output ${num.score(t.hidden[hIndex(h)].score)}` : 'output ?'}
+            </span>
           </button>
         ))}
       </div>
@@ -129,31 +176,49 @@ export function P13() {
         <div data-no-swipe>
           <NetworkFigure
             trace={t}
-            selection={{ kind: 'neuron', id }}
-            onSelect={(s) => s?.kind === 'neuron' && s.id !== 'Out' && setId(s.id)}
-            show={{ inputs: true, hidden: true }}
+            selection={id ? { kind: 'neuron', id } : null}
+            onSelect={(s) => s?.kind === 'neuron' && s.id !== 'Out' && pick(s.id)}
+            show={{ inputs: true, hidden: false }}
+            marks={marks}
+            edgeLabel={(from, to) =>
+              id && to === id && from.startsWith('x')
+                ? `${num.input(t.x[Number(from.slice(1))])} × ${num.param(NETWORK.hidden[j].w[Number(from.slice(1))])}`
+                : null
+            }
           />
         </div>
         <div>
-          <p className="p21-note">
-            <strong>{id}</strong>: weights {NETWORK.hidden[j].w.map(num.param).join(', ')}; bias{' '}
-            {num.param(NETWORK.hidden[j].b)}.
-          </p>
-          <NeuronCalc t={t.hidden[j]} inputs={FEATURES.map((f) => f.glyph)} name={id} />
-          <ul className="p21-bars" aria-label="The three hidden outputs" data-value="p13-bars">
+          {id ? (
+            <>
+              <p className="p21-note" data-value="p13-params">
+                <strong>{id}</strong>: inputs ({t.x.map(num.input).join(', ')}); weights{' '}
+                {NETWORK.hidden[j].w.map(num.param).join(', ')}; bias {num.param(NETWORK.hidden[j].b)}.
+              </p>
+              <NeuronCalc t={t.hidden[j]} inputs={FEATURES.map((f) => f.glyph)} name={id} />
+            </>
+          ) : (
+            <p className="p21-note">Select H1 in the diagram or above to see its calculation here.</p>
+          )}
+          <ul className="p21-bars" aria-label="The hidden outputs inspected so far" data-value="p13-bars">
             {HID.map((h, k) => (
               <li key={h} className={h === id ? 'p21-bar-on' : ''}>
                 <span>{h}</span>
                 <span className="p21-bar">
-                  <span style={{ width: `${t.hidden[k].score * 100}%` }} />
+                  <span style={{ width: seen.has(h) ? `${t.hidden[k].score * 100}%` : 0 }} />
                 </span>
-                <span className="p21-num">{num.score(t.hidden[k].score)}</span>
+                <span className="p21-num">{seen.has(h) ? num.score(t.hidden[k].score) : '?'}</span>
               </li>
             ))}
           </ul>
-          <p className="p21-takeaway">
-            <strong>Takeaway.</strong> Different neurons respond differently to the same information, because
-            each performs its own computation.
+          {next === null && (
+            <p className="p21-takeaway">
+              <strong>Takeaway.</strong> Different neurons respond differently to the same information,
+              because each performs its own computation.
+            </p>
+          )}
+          <p className="p21-hint" data-value="p13-params-note">
+            These weights and biases were set by hand for this example. How a network finds its own is a later
+            topic.
           </p>
         </div>
       </div>
@@ -319,94 +384,265 @@ export function P15() {
 }
 
 const STAGE16 = [
-  'The four inputs',
+  'The input values',
   'The hidden neurons compute',
-  'The hidden outputs',
-  'Passed to the output neuron',
-  'The final score',
+  'Hidden outputs travel to Out',
+  'The output neuron computes',
   'The classification',
 ];
+const LAST = STAGE16.length;
+/** How long a value takes to travel along a connection in Passage 16, and how long a stage stays on screen in Replay. */
+const TRAVEL_MS = 1300;
+const DWELL_MS = 3400;
 
-/** Passage 16: the whole forward pass, one stage at a time, on any email. */
+/**
+ * Passage 16: the whole forward pass on any email, five stages. Every number comes from one engine forward pass
+ * (`networkTrace`): the inputs, each hidden neuron's contributions, sum, bias, z and output, the values Out receives
+ * (the trace's own hidden outputs), Out's computation, and the score; the prediction uses the page's threshold.
+ * Values travel along the connections they belong to and are written on them; a stage's numbers appear when its
+ * values have arrived. Step forward and back, replay (with pause), inspect any neuron or connection, or restart.
+ */
 export function P16() {
   const [id, setId] = useState(MAIN.id);
   const e = byId(id);
   const t = useMemo(() => networkTrace(e.x), [e]);
   const [stage, setStage] = useState(1);
+  const [reached, setReached] = useState(1);
+  const [hid, setHid] = useState<'H1' | 'H2' | 'H3'>('H1');
   const [inspect, setInspect] = useState(false);
   const [sel, setSel] = useState<NetSelection>(null);
   const [playing, setPlaying] = useState(false);
+  const [run, setRun] = useState(0);
+  const [arrived, setArrived] = useState(true);
   const reduced = useReducedMotion();
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const stop = () => {
-    if (timer.current) clearInterval(timer.current);
-    timer.current = null;
-    setPlaying(false);
+  const travel = reduced ? 0 : TRAVEL_MS;
+  const moving = stage === 2 || stage === 3;
+  // Values in flight: a stage that moves values shows its numbers once they have arrived.
+  useEffect(() => {
+    if (!moving) {
+      setArrived(true);
+      return;
+    }
+    setArrived(false);
+    const tm = setTimeout(() => setArrived(true), travel + (stage === 2 ? 300 : 0));
+    return () => clearTimeout(tm);
+  }, [stage, run, id, moving, travel]);
+  const goStage = (k: number) => {
+    const to = Math.min(Math.max(k, 1), LAST);
+    setStage(to);
+    setReached((r) => Math.max(r, to));
   };
-  useEffect(() => stop, []);
-  const replay = () => {
-    stop();
-    setStage(1);
-    setPlaying(true);
-    timer.current = setInterval(
-      () =>
-        setStage((s) => {
-          if (s >= 6) {
-            stop();
-            return 6;
-          }
-          return s + 1;
-        }),
-      reduced ? 700 : 1100,
+  // Replay: one stage after another, until the classification.
+  useEffect(() => {
+    if (!playing) return;
+    if (stage >= LAST) {
+      setPlaying(false);
+      return;
+    }
+    const tm = setTimeout(
+      () => {
+        setStage(stage + 1);
+        setReached((r) => Math.max(r, stage + 1));
+      },
+      reduced ? 900 : DWELL_MS,
     );
+    return () => clearTimeout(tm);
+  }, [playing, stage, reduced]);
+  /** Back to the first stage of this email: no playback, no selection, no inspector, animations from the start. */
+  const restart = () => {
+    setPlaying(false);
+    setStage(1);
+    setReached(1);
+    setHid('H1');
+    setSel(null);
+    setInspect(false);
+    setRun((r) => r + 1);
+  };
+  const replay = () => {
+    restart();
+    setPlaying(true);
   };
   const predicted = classify(t.output.score);
-  const detail: Record<number, React.ReactNode> = {
+  const hj = hIndex(hid);
+  const xi = (from: string) => Number(from.slice(1));
+  const shown = arrived || !moving;
+  const figure = {
+    show: { inputs: true, hidden: stage > 2 || (stage === 2 && shown), output: stage >= 4 },
+    flow: stage === 2 && !arrived ? ('in' as const) : stage === 3 && !arrived ? ('out' as const) : null,
+    stageFocus: stage === 1 ? ('inputs' as const) : stage <= 3 ? ('hidden' as const) : ('output' as const),
+    edgeActive: (from: string, to: string) =>
+      stage === 1 ? from.startsWith('x') : stage === 2 ? to === hid : to === 'Out',
+    edgeLabel: (from: string, to: string): string | null => {
+      if (stage === 2 && shown && to === hid && from.startsWith('x'))
+        return `${num.input(t.x[xi(from)])} × ${num.param(NETWORK.hidden[hj].w[xi(from)])}`;
+      if (stage === 3 && shown && to === 'Out') return `carries ${num.score(t.output.x[hIndex(from)])}`;
+      if (stage === 4 && to === 'Out') {
+        const k = hIndex(from);
+        return `${num.score(t.output.x[k])} × ${num.param(NETWORK.output.w[k])}`;
+      }
+      return null;
+    },
+  };
+  const inspected = (() => {
+    if (!sel) return <p>Select a neuron or a connection in the network to inspect it.</p>;
+    if (sel.kind === 'neuron' && sel.id !== 'Out')
+      return stage >= 2 && (stage > 2 || shown) ? (
+        <NeuronCalc t={t.hidden[hIndex(sel.id)]} inputs={FEATURES.map((f) => f.glyph)} name={sel.id} />
+      ) : (
+        <p>{sel.id} has not computed yet: that happens at stage 2.</p>
+      );
+    if (sel.kind === 'neuron')
+      return stage >= 4 ? (
+        <NeuronCalc t={t.output} inputs={[...HID]} name="Out" />
+      ) : (
+        <p>Out has not computed yet: that happens at stage 4.</p>
+      );
+    if (sel.kind === 'edge' && sel.from.startsWith('x')) {
+      const i = xi(sel.from);
+      const k = hIndex(sel.to);
+      return (
+        <p data-value="p16-inspect-edge">
+          {FEATURES[i].name} → {sel.to}: carries the input {num.input(t.x[i])}; {sel.to} multiplies it by its
+          weight {num.param(NETWORK.hidden[k].w[i])} → {num.sum(t.hidden[k].contributions[i])}.
+        </p>
+      );
+    }
+    if (sel.kind === 'edge') {
+      const k = hIndex(sel.from);
+      return stage > 3 || (stage === 3 && shown) ? (
+        <p data-value="p16-inspect-edge">
+          {sel.from} → Out: carries {sel.from}’s output {num.score(t.output.x[k])}; Out multiplies it by its
+          weight {num.param(NETWORK.output.w[k])} → {num.score(t.output.contributions[k])}.
+        </p>
+      ) : (
+        <p>
+          {sel.from} → Out carries nothing yet: {sel.from}’s output travels at stage 3.
+        </p>
+      );
+    }
+    return null;
+  })();
+  const panel: Record<number, React.ReactNode> = {
     1: (
       <>
-        Inputs from {e.from}’s email: ({t.x.map(num.input).join(', ')}) for{' '}
-        {FEATURES.map((f) => f.glyph).join(', ')}.
+        <p>
+          The email from <strong>{e.from}</strong>, as four inputs. Each value is sent along four connections:
+          to H1, H2 and H3.
+        </p>
+        <table className="p21-table p21-table-tight" data-value="p16-inputs">
+          <tbody>
+            {FEATURES.map((f, i) => (
+              <tr key={f.id}>
+                <th scope="row">
+                  <span className="p21-glyph" aria-hidden="true">
+                    {f.glyph}
+                  </span>{' '}
+                  {f.name}
+                </th>
+                <td className="p21-num">{num.input(t.x[i])}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </>
     ),
-    2: (
+    2: !shown ? (
+      <p>The four input values are travelling to H1, H2 and H3…</p>
+    ) : (
       <>
-        {HID.map((h, j) => (
-          <span key={h} className="p21-block">
-            {h}: z = {t.hidden[j].contributions.map(num.sum).join(' + ')} + ({num.param(t.hidden[j].b)}) ={' '}
-            {num.sum(t.hidden[j].z)}
-          </span>
-        ))}
+        <div className="p21-tabs" role="tablist" aria-label="Hidden neuron to show" data-own-arrows>
+          {HID.map((h) => (
+            <button
+              key={h}
+              type="button"
+              role="tab"
+              aria-selected={h === hid}
+              className={`p21-tab${h === hid ? ' p21-tab-on' : ''}`}
+              onClick={() => setHid(h)}
+              data-control={`p16-hidden:${h}`}
+            >
+              {h}
+            </button>
+          ))}
+        </div>
+        <NeuronCalc t={t.hidden[hj]} inputs={FEATURES.map((f) => f.glyph)} name={hid} />
+        <table className="p21-table p21-table-tight p21-num-table" data-value="p16-hidden-table">
+          <caption>All three hidden neurons</caption>
+          <thead>
+            <tr>
+              <th scope="col">Neuron</th>
+              <th scope="col">Weighted sum</th>
+              <th scope="col">+ bias</th>
+              <th scope="col">z</th>
+              <th scope="col">sigmoid(z)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {HID.map((h, k) => (
+              <tr key={h} className={h === hid ? 'p21-row-on' : ''} data-hidden-row={h}>
+                <th scope="row">{h}</th>
+                <td>{num.sum(t.hidden[k].sum)}</td>
+                <td>{num.param(t.hidden[k].b)}</td>
+                <td>{num.sum(t.hidden[k].z)}</td>
+                <td>
+                  <strong>{num.score(t.hidden[k].score)}</strong>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </>
     ),
-    3: (
+    3: !shown ? (
+      <p>H1, H2 and H3 are sending their outputs to Out…</p>
+    ) : (
       <>
-        Hidden outputs (sigmoid of each z):{' '}
-        {HID.map((h, j) => `${h} = ${num.score(t.hidden[j].score)}`).join(', ')}.
+        <p>Out’s three inputs are exactly the hidden neurons’ outputs:</p>
+        <table className="p21-table p21-table-tight p21-num-table" data-value="p16-handover">
+          <thead>
+            <tr>
+              <th scope="col">From</th>
+              <th scope="col">Output computed</th>
+              <th scope="col">Received by Out</th>
+            </tr>
+          </thead>
+          <tbody>
+            {HID.map((h, k) => (
+              <tr key={h} data-handover={h}>
+                <th scope="row">{h}</th>
+                <td>{num.score(t.hidden[k].score)}</td>
+                <td>
+                  <strong>{num.score(t.output.x[k])}</strong>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </>
     ),
     4: (
       <>
-        Out receives exactly these three values: ({t.output.x.map(num.score).join(', ')}), and weighs them by{' '}
-        {NETWORK.output.w.map(num.param).join(', ')}.
+        <p>
+          Out weighs each hidden output, adds them up with its bias, and applies the sigmoid. Weights{' '}
+          {NETWORK.output.w.map(num.param).join(', ')}; bias {num.param(NETWORK.output.b)}.
+        </p>
+        <NeuronCalc t={t.output} inputs={[...HID]} name="Out" />
       </>
     ),
     5: (
       <>
-        Out: z ≈ {t.output.contributions.map(num.score).join(' + ')} + ({num.param(t.output.b)}) ≈{' '}
-        {num.sum(t.output.z)}; score = sigmoid(z) = {num.score(t.output.score)}.
-      </>
-    ),
-    6: (
-      <>
-        Score {num.score(t.output.score)} is {t.output.score >= THRESHOLD ? 'at or above' : 'below'} the
-        threshold {num.score(THRESHOLD)}: predicted <LabelText label={predicted} />.
+        <ScoreScale score={t.output.score} threshold={THRESHOLD} />
+        <PredictionPair predicted={predicted} actual={e.actual} />
       </>
     ),
   };
   return (
     <div className="p21-body">
       <p className="p21-lede">Follow the whole network as it processes an email, one stage at a time.</p>
-      <div className="p21-emails" role="radiogroup" aria-label="Emails" data-own-arrows>
+      <div className="p21-emails" role="radiogroup" aria-labelledby="p16-emails-label" data-own-arrows>
+        <span id="p16-emails-label" className="p21-emails-label">
+          Email:
+        </span>
         {EMAILS.map((m) => (
           <button
             key={m.id}
@@ -415,9 +651,8 @@ export function P16() {
             aria-checked={m.id === id}
             className="p21-email-pick"
             onClick={() => {
-              stop();
               setId(m.id);
-              setStage(1);
+              restart();
             }}
             data-control={`p16-email:${m.id}`}
           >
@@ -426,92 +661,117 @@ export function P16() {
         ))}
       </div>
       <ol className="p21-steps" aria-label="Stages of the forward pass" data-own-arrows>
-        {STAGE16.map((s, i) => (
-          <li key={s}>
+        {STAGE16.map((name, i) => (
+          <li key={name}>
             <button
               type="button"
               aria-current={stage === i + 1 ? 'step' : undefined}
-              className={`p21-step${stage === i + 1 ? ' p21-step-on' : ''}${stage > i + 1 ? ' p21-step-done' : ''}`}
-              disabled={i + 1 > stage}
+              className={`p21-step${stage === i + 1 ? ' p21-step-on' : ''}${i + 1 <= reached && stage !== i + 1 ? ' p21-step-done' : ''}`}
+              disabled={i + 1 > reached}
               onClick={() => {
-                stop();
-                setStage(i + 1);
+                setPlaying(false);
+                goStage(i + 1);
               }}
               data-control={`p16-stage:${i + 1}`}
             >
-              {i + 1} · {s}
+              {i + 1} · {name}
             </button>
           </li>
         ))}
       </ol>
+      <div className="p21-row p21-controls" data-value="p16-controls">
+        <button
+          type="button"
+          className="lv-btn"
+          onClick={() => {
+            setPlaying(false);
+            goStage(stage - 1);
+          }}
+          disabled={stage === 1}
+          data-control="p16-back"
+        >
+          ← Previous stage
+        </button>
+        <button
+          type="button"
+          className="lv-btn lv-btn-primary"
+          onClick={() => {
+            setPlaying(false);
+            goStage(stage + 1);
+          }}
+          disabled={stage === LAST}
+          data-control="p16-step"
+        >
+          Step forward →
+        </button>
+        {stage === LAST ? null : playing ? (
+          <button type="button" className="lv-btn" onClick={() => setPlaying(false)} data-control="p16-pause">
+            ❚❚ Pause
+          </button>
+        ) : (
+          <button type="button" className="lv-btn" onClick={() => setPlaying(true)} data-control="p16-play">
+            ▶ {stage === 1 && reached === 1 ? 'Play' : 'Resume'}
+          </button>
+        )}
+        <button
+          type="button"
+          className="lv-btn"
+          aria-pressed={inspect}
+          onClick={() => {
+            setPlaying(false);
+            setInspect((v) => !v);
+          }}
+          data-control="p16-inspect"
+        >
+          Inspect
+        </button>
+        <button type="button" className="lv-btn" onClick={replay} data-control="p16-replay">
+          ↻ Replay
+        </button>
+        <button type="button" className="lv-btn" onClick={restart} data-control="p16-restart">
+          ⟲ Restart example
+        </button>
+      </div>
       <div className="p21-two p21-two-wide">
         <div data-no-swipe>
           <NetworkFigure
+            key={`${id}-${stage}-${run}`}
             trace={t}
-            selection={sel}
-            onSelect={setSel}
-            show={{ inputs: stage >= 1, hidden: stage >= 3, output: stage >= 5 }}
-            flow={stage === 2 ? 'in' : stage === 4 ? 'out' : null}
-            stageFocus={stage <= 1 ? 'inputs' : stage <= 3 ? 'hidden' : 'output'}
-            key={`${id}-${stage}`}
+            selection={inspect ? sel : stage === 2 && shown ? { kind: 'neuron', id: hid } : null}
+            onSelect={(s) => {
+              if (inspect) setSel(s);
+              else if (stage === 2 && s?.kind === 'neuron' && s.id !== 'Out') setHid(s.id);
+            }}
+            show={figure.show}
+            flow={figure.flow}
+            flowLabels
+            flowMs={TRAVEL_MS}
+            stageFocus={figure.stageFocus}
+            edgeActive={figure.edgeActive}
+            edgeLabel={figure.edgeLabel}
           />
         </div>
         <div>
-          <p className="p21-line" aria-live="polite" data-value="p16-stage" data-stage={stage}>
-            <strong>
-              Stage {stage} · {STAGE16[stage - 1]}.
-            </strong>{' '}
-            {detail[stage]}
-          </p>
-          <div className="lv-row">
-            <button
-              type="button"
-              className="lv-btn lv-btn-primary"
-              onClick={() => setStage((s) => Math.min(6, s + 1))}
-              disabled={stage === 6 || playing}
-              data-control="p16-step"
-            >
-              Step forward →
-            </button>
-            <button
-              type="button"
-              className="lv-btn"
-              aria-pressed={inspect}
-              onClick={() => setInspect((v) => !v)}
-              data-control="p16-inspect"
-            >
-              Inspect
-            </button>
-            <button type="button" className="lv-btn" onClick={replay} data-control="p16-replay">
-              ↻ Replay
-            </button>
+          <div className="p21-stagepanel" aria-live="polite" data-value="p16-stage" data-stage={stage}>
+            <p className="p21-stagepanel-title">
+              <strong>
+                Stage {stage} of {LAST} · {STAGE16[stage - 1]}
+              </strong>
+              {playing && <span className="p21-playing"> · playing</span>}
+            </p>
+            {panel[stage]}
           </div>
           {inspect && (
             <div className="p21-inspect" data-value="p16-inspect">
-              {sel?.kind === 'neuron' && sel.id !== 'Out' && stage >= 3 ? (
-                <NeuronCalc
-                  t={t.hidden[hIndex(sel.id)]}
-                  inputs={FEATURES.map((f) => f.glyph)}
-                  name={sel.id}
-                />
-              ) : sel?.kind === 'neuron' && sel.id === 'Out' && stage >= 5 ? (
-                <NeuronCalc t={t.output} inputs={[...HID]} name="Out" />
-              ) : sel?.kind === 'edge' && !sel.from.startsWith('x') && stage >= 3 ? (
-                <p>
-                  {sel.from} → Out carries {num.score(t.hidden[hIndex(sel.from)].score)}.
-                </p>
-              ) : (
-                <p>
-                  Select a neuron or a connection in the network to inspect it (its values appear once that
-                  stage is reached).
-                </p>
-              )}
+              <p className="p21-inspect-title">
+                <strong>Inspector</strong> (playback paused): select any neuron or connection.
+              </p>
+              {inspected}
             </div>
           )}
-          {stage === 6 && <PredictionPair predicted={predicted} actual={e.actual} />}
         </div>
       </div>
-      {stage === 6 && (
+      {stage === LAST && (
         <div className="p21-reveal" data-value="p16-end">
           <p>
             Four inputs, three hidden neurons, one output neuron: each neuron does the same small computation,

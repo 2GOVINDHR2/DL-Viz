@@ -15,6 +15,8 @@ export const num = {
   param: (v: number) => fixed(v, 1),
   sum: (v: number) => fixed(v, 2),
   score: (v: number) => fixed(v, 3),
+  /** The decision threshold, written the same way everywhere (slider, scale, sentences). */
+  threshold: (v: number) => fixed(v, 2),
 };
 
 /** Whether the learner asked the system for less motion. */
@@ -204,32 +206,42 @@ export function ScoreScale({ score, threshold }: { score: number; threshold: num
   const pad = 20;
   const x = (v: number) => pad + v * (W - 2 * pad);
   const above = score >= threshold;
+  // Labels are anchored at the ends of their zones and the threshold label is kept inside the figure, so nothing is
+  // cut off at a threshold near 0 or 1.
+  const thX = Math.min(Math.max(x(threshold), pad + 62), W - pad - 62);
   return (
-    <figure className="p21-scale" data-value="score-scale" style={{ margin: 0 }}>
+    <figure className="p21-scale" data-value="score-scale" data-threshold={threshold} style={{ margin: 0 }}>
       <svg
-        viewBox={`0 0 ${W} 92`}
+        viewBox={`0 0 ${W} 100`}
         role="img"
-        aria-label={`Score ${num.score(score)} on a scale from 0 to 1. Threshold ${num.score(threshold)}. The score is ${above ? 'at or above' : 'below'} the threshold.`}
+        aria-label={`Score ${num.score(score)} on a scale from 0 to 1. Threshold ${num.threshold(threshold)}. The score is ${above ? 'at or above' : 'below'} the threshold.`}
       >
-        <rect x={x(0)} y={34} width={x(threshold) - x(0)} height={14} className="p21-scale-legit" />
-        <rect x={x(threshold)} y={34} width={x(1) - x(threshold)} height={14} className="p21-scale-susp" />
-        <text x={x(threshold / 2)} y={26} textAnchor="middle" className="p21-scale-zone">
-          below: Legitimate
+        <rect x={x(0)} y={44} width={x(threshold) - x(0)} height={14} className="p21-scale-legit" />
+        <rect x={x(threshold)} y={44} width={x(1) - x(threshold)} height={14} className="p21-scale-susp" />
+        <text x={x(0)} y={14} className="p21-scale-zone">
+          ← below: Legitimate
         </text>
-        <text x={x((1 + threshold) / 2)} y={26} textAnchor="middle" className="p21-scale-zone">
-          at or above: Suspicious
+        <text x={x(1)} y={14} textAnchor="end" className="p21-scale-zone">
+          at or above: Suspicious →
         </text>
-        <line x1={x(threshold)} x2={x(threshold)} y1={30} y2={54} className="p21-scale-threshold" />
-        <text x={x(threshold)} y={70} textAnchor="middle" className="p21-scale-tick">
-          threshold {num.score(threshold)}
+        <line
+          x1={x(threshold)}
+          x2={x(threshold)}
+          y1={40}
+          y2={64}
+          className="p21-scale-threshold"
+          data-value="threshold-line"
+        />
+        <text x={thX} y={80} textAnchor="middle" className="p21-scale-tick" data-value="threshold-label">
+          threshold {num.threshold(threshold)}
         </text>
-        <text x={x(0)} y={86} className="p21-scale-tick">
+        <text x={x(0)} y={96} className="p21-scale-tick">
           0
         </text>
-        <text x={x(1)} y={86} textAnchor="end" className="p21-scale-tick">
+        <text x={x(1)} y={96} textAnchor="end" className="p21-scale-tick">
           1
         </text>
-        <g transform={`translate(${x(score)}, 41)`} data-value="score-marker">
+        <g transform={`translate(${x(score)}, 51)`} data-value="score-marker">
           <path d="M0 -14 L7 -24 L-7 -24 Z" className="p21-scale-pointer" />
           <circle r={7} className="p21-scale-dot" />
         </g>
@@ -237,7 +249,7 @@ export function ScoreScale({ score, threshold }: { score: number; threshold: num
       <figcaption className="p21-scale-caption">
         Score <strong data-value="score">{num.score(score)}</strong> is{' '}
         <strong data-value="side">{above ? 'at or above' : 'below'}</strong> the threshold{' '}
-        <strong>{num.score(threshold)}</strong>.
+        <strong data-value="threshold">{num.threshold(threshold)}</strong>.
       </figcaption>
     </figure>
   );
@@ -343,6 +355,7 @@ function Packet({
   delay = 0,
   r = 6,
   label,
+  duration,
 }: {
   a: Pt;
   b: Pt;
@@ -350,6 +363,7 @@ function Packet({
   delay?: number;
   r?: number;
   label?: string;
+  duration?: number;
 }) {
   const style = (dy = 0) =>
     ({
@@ -358,6 +372,7 @@ function Packet({
       '--x2': `${b.x}px`,
       '--y2': `${b.y + dy}px`,
       animationDelay: `${delay}ms`,
+      animationDuration: duration ? `${duration}ms` : undefined,
       transform: reduced ? `translate(${b.x}px, ${b.y + dy}px)` : undefined,
     }) as React.CSSProperties;
   return (
@@ -576,6 +591,11 @@ export function NetworkFigure({
   layers = false,
   single = false,
   stageFocus = null,
+  edgeLabel,
+  edgeActive,
+  flowLabels = false,
+  flowMs,
+  marks,
 }: {
   trace: NetworkTrace;
   selection?: NetSelection;
@@ -589,6 +609,16 @@ export function NetworkFigure({
   single?: boolean;
   /** The part of the computation in focus, for highlighting. */
   stageFocus?: 'inputs' | 'hidden' | 'output' | null;
+  /** A value written on a connection (e.g. "1 × 4.0"); null for none. The caller passes the trace's own numbers. */
+  edgeLabel?: (from: string, to: string) => string | null;
+  /** Connections drawn as active (carrying values now). */
+  edgeActive?: (from: string, to: string) => boolean;
+  /** Values in flight carry their own number. */
+  flowLabels?: boolean;
+  /** How long one value takes to travel, in ms. */
+  flowMs?: number;
+  /** Guided inspection: which hidden neuron is next, which are done. */
+  marks?: Partial<Record<'H1' | 'H2' | 'H3', 'next' | 'done'>>;
 }) {
   const reduced = useReducedMotion();
   const narrow = useNarrow();
@@ -636,6 +666,12 @@ export function NetworkFigure({
     phase: 'in' | 'out',
   ) => {
     const on = edgeSelected(from, to);
+    // A selected neuron's incoming connections are highlighted, as are the ones the caller marks active.
+    const lit = on || !!edgeActive?.(from, to) || (sel?.kind === 'neuron' && sel.id === to);
+    const custom = edgeLabel?.(from, to) ?? null;
+    // Written labels sit at 40% along an input connection (where the four inputs' lines are still apart) and at the
+    // middle of a connection into Out.
+    const at = phase === 'in' ? 0.4 : 0.38;
     const known = phase === 'in' ? show.inputs !== false : !!show.hidden;
     const start = phase === 'in' ? a : rim(a, b, R + 2);
     const end = rim(b, a, R + 6);
@@ -649,7 +685,7 @@ export function NetworkFigure({
           y1={start.y}
           x2={end.x}
           y2={end.y}
-          className={`p21-edge${on ? ' p21-edge-active' : ''}`}
+          className={`p21-edge${lit ? ' p21-edge-active' : ''}`}
           markerEnd="url(#p21-arrow-n)"
         />
         {onSelect && (
@@ -667,8 +703,29 @@ export function NetworkFigure({
             )}
           />
         )}
-        {flow === phase && <Packet a={start} b={end} reduced={reduced} />}
-        {on && known && (
+        {flow === phase && (
+          <Packet
+            a={start}
+            b={end}
+            reduced={reduced}
+            r={flowLabels ? (phase === 'in' ? 11 : 21) : 6}
+            label={flowLabels ? shown : undefined}
+            delay={phase === 'in' ? Number(from.slice(1)) * 90 : 0}
+            duration={flowMs}
+          />
+        )}
+        {custom !== null && (
+          <text
+            x={start.x + (end.x - start.x) * at}
+            y={start.y + (end.y - start.y) * at - 7}
+            textAnchor="middle"
+            className="p21-edge-label"
+            data-value={`edge-label-${from}-${to}`}
+          >
+            {custom}
+          </text>
+        )}
+        {custom === null && on && known && (
           <text
             x={(start.x + end.x) / 2}
             y={(start.y + end.y) / 2 - 8}
@@ -708,8 +765,9 @@ export function NetworkFigure({
           viewBox="0 0 10 10"
           refX="9"
           refY="5"
-          markerWidth="6"
-          markerHeight="6"
+          markerUnits="userSpaceOnUse"
+          markerWidth="11"
+          markerHeight="11"
           orient="auto-start-reverse"
         >
           <path d="M0 0 L10 5 L0 10 z" className="p21-arrowhead" />
@@ -763,8 +821,9 @@ export function NetworkFigure({
         !single || j === 1 ? (
           <g
             key={h}
-            className={`p21-node${nodeRelated(h) ? '' : ' p21-dim'}`}
+            className={`p21-node${nodeRelated(h) || marks?.[h] === 'next' ? '' : ' p21-dim'}${marks?.[h] ? ` p21-node-${marks[h]}` : ''}`}
             data-neuron={single ? 'N' : h}
+            data-mark={marks?.[h]}
             {...(onSelect && !single
               ? pressable(
                   `Hidden neuron ${h}${show.hidden ? `, output ${num.score(trace.hidden[j].score)}` : ''}`,
@@ -779,14 +838,28 @@ export function NetworkFigure({
               r={R}
               className={`p21-neuron${neuronSelected(h) ? ' p21-selected' : ''}${stageFocus === 'hidden' ? ' p21-stage-on' : ''}`}
             />
+            {marks?.[h] === 'next' && (
+              <circle cx={hPos(j).x} cy={hPos(j).y} r={R + 7} className="p21-next-ring" aria-hidden="true" />
+            )}
             <text x={hPos(j).x} y={hPos(j).y + 5} textAnchor="middle" className="p21-neuron-id">
               {single ? 'N' : h}
             </text>
+            {marks?.[h] && !narrow && (
+              <text
+                x={hPos(j).x}
+                y={hPos(j).y - R - 12}
+                textAnchor="middle"
+                className={`p21-mark-text p21-mark-${marks[h]}`}
+                aria-hidden="true"
+              >
+                {marks[h] === 'done' ? '✓ inspected' : 'inspect next'}
+              </text>
+            )}
             {show.hidden && !single && (
               <text
-                x={narrow ? hPos(j).x : hPos(j).x + 34}
-                y={narrow ? hPos(j).y + 46 : hPos(j).y - 24}
-                textAnchor={narrow ? 'middle' : 'start'}
+                x={hPos(j).x}
+                y={narrow ? hPos(j).y + 46 : hPos(j).y - R - 7}
+                textAnchor="middle"
                 className="p21-node-value"
                 data-value={`hidden-${h}`}
               >

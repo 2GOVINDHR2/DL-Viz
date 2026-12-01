@@ -5,19 +5,36 @@
  * left and right arrow keys (not while a slider or text field has focus). The address follows the passage
  * (`#/page-2-1/N`), so the browser's back button and links work. A passage, once visited, stays mounted (hidden
  * when not shown): going back finds it as the learner left it.
+ *
+ * Gates: a passage listed in `GATES` asks for one interaction before the learner moves past it (Passage 13: inspect H1,
+ * H2 and H3). Until the passage reports it done, Next, →, a swipe and the progress bar cannot move beyond it; a jump
+ * from earlier lands on the gate instead. Going back is always possible. Opening a later passage's address directly
+ * is not blocked.
  */
-import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { href, PAGE21_PASSAGES } from '../router';
 import { P01, P02, P03, P04 } from './component1';
 import { P05, P06, P07, P08, P09, P10, P11 } from './component2';
 import { P12, P13, P14, P15, P16 } from './component3';
 import './page21.css';
 
+/** What a passage receives from the page. `setDone` reports whether a gated passage's interaction is complete. */
+export interface PassageProps {
+  active: boolean;
+  go: (n: number) => void;
+  setDone: (done: boolean) => void;
+}
+
 interface Passage {
   title: string;
   component: 1 | 2 | 3;
-  Body: ComponentType<{ active: boolean; go: (n: number) => void }>;
+  Body: ComponentType<PassageProps>;
 }
+
+/** Passages that ask for an interaction before moving on, and what the learner is told. */
+export const GATES: Record<number, string> = {
+  13: 'Inspect H1, H2 and H3 to continue.',
+};
 
 export const PASSAGES: Passage[] = [
   { title: 'Can we identify a suspicious email?', component: 1, Body: P01 },
@@ -66,10 +83,32 @@ export function Page21({ passage }: { passage: number }) {
     const t = setTimeout(() => setEntering(false), 260);
     return () => clearTimeout(t);
   }, [n]);
+  const [done, setDoneMap] = useState<Record<number, boolean>>({});
+  const doneSetters = useRef<Record<number, (d: boolean) => void>>({});
+  const setDoneFor = useCallback((p: number) => {
+    doneSetters.current[p] ??= (d: boolean) => setDoneMap((m) => (m[p] === d ? m : { ...m, [p]: d }));
+    return doneSetters.current[p];
+  }, []);
+  /** The first gated passage, from the current one up to (not including) `k`, whose interaction is not done. */
+  const gateBefore = (k: number) => {
+    for (let p = n; p < k; p++) if (GATES[p] && !done[p]) return p;
+    return null;
+  };
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => setNotice(null), [n]);
   const go = (k: number) => {
-    const to = Math.min(Math.max(k, 1), PASSAGES.length);
+    let to = Math.min(Math.max(k, 1), PASSAGES.length);
+    const gate = to > n ? gateBefore(to) : null;
+    if (gate !== null) {
+      if (gate === n) {
+        setNotice(GATES[n]);
+        return;
+      }
+      to = gate;
+    }
     if (to !== n) window.location.hash = href.page21(to);
   };
+  const blocked = !!GATES[n] && !done[n];
   // Keyboard: ← and → move between passages, unless a control uses the arrows itself.
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
@@ -115,6 +154,12 @@ export function Page21({ passage }: { passage: number }) {
                     <li key={i}>
                       <a
                         href={href.page21(i + 1)}
+                        onClick={(e) => {
+                          if (i + 1 > n && gateBefore(i + 1) !== null) {
+                            e.preventDefault();
+                            go(i + 1);
+                          }
+                        }}
                         className={`p21-seg${i + 1 === n ? ' p21-seg-current' : ''}${i + 1 < n ? ' p21-seg-done' : ''}`}
                         aria-current={i + 1 === n ? 'step' : undefined}
                         aria-label={`Passage ${i + 1} of ${PASSAGES.length}: ${p.title}`}
@@ -149,7 +194,7 @@ export function Page21({ passage }: { passage: number }) {
               <h1 id={`p21-title-${i + 1}`} className="p21-title">
                 {p.title}
               </h1>
-              <p.Body active={i + 1 === n} go={go} />
+              <p.Body active={i + 1 === n} go={go} setDone={setDoneFor(i + 1)} />
             </section>
           ) : null,
         )}
@@ -167,11 +212,16 @@ export function Page21({ passage }: { passage: number }) {
         <span className="p21-nav-count" aria-hidden="true">
           {n} / {PASSAGES.length}
         </span>
+        {blocked && (
+          <span className="p21-gate" role="status" data-value="p21-gate">
+            {notice ?? GATES[n]}
+          </span>
+        )}
         <button
           type="button"
           className="lv-btn lv-btn-primary"
           onClick={() => go(n + 1)}
-          disabled={n === PASSAGES.length}
+          disabled={n === PASSAGES.length || blocked}
           data-control="p21-next"
         >
           Next →
