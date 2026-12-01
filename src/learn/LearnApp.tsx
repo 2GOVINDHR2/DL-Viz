@@ -35,6 +35,7 @@ import { Page21 } from './page21/Page21';
 import { Page22 } from './page22/Page22';
 import { Page23 } from './page23/Page23';
 import { LearningStage1 } from './learning/Stage1';
+import { LearningStage2 } from './learning/Stage2';
 import { Home } from './pages/Home';
 import { Level1Landing } from './pages/Level1Landing';
 import { Levels } from './pages/Levels';
@@ -103,7 +104,11 @@ function Page({ route }: { route: Route }) {
     case 'page23':
       return <Page23 passage={route.passage} />;
     case 'learning':
-      return <LearningStage1 passage={route.passage} />;
+      return route.stage === 2 ? (
+        <LearningStage2 passage={route.passage} />
+      ) : (
+        <LearningStage1 passage={route.passage} />
+      );
     case 'experiment': {
       if (route.level === 4) {
         const C4 = L4_EXPERIMENTS[route.id];

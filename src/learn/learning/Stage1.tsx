@@ -11,9 +11,10 @@ import { PassagePage, type Passage } from '../passages/PassagePage';
 import '../page22/page22.css';
 import { LayeredNet } from '../page22/viz';
 import { href, LEARNING_STAGE1_PASSAGES } from '../router';
-import { HOUSES, STAGES, runNetwork, useParams } from './experiment';
+import { HOUSES, runNetwork, useParams } from './experiment';
 import { lakh, signed, sq } from './format';
 import { absoluteError, mse, signedError, squaredError, sumSquared } from './loss';
+import { StageBar } from './StageBar';
 import { LossCurve, PriceLine, SquaredBars } from './viz';
 import './learning.css';
 
@@ -27,7 +28,7 @@ function useNetwork() {
   return useMemo(() => ({ params: p, run: runNetwork(p) }), [p]);
 }
 
-function Closing({ children, transition }: { children: ReactNode; transition?: ReactNode }) {
+export function Closing({ children, transition }: { children: ReactNode; transition?: ReactNode }) {
   return (
     <div className="p22-closing" data-value="closing">
       <p className="p21-takeaway">{children}</p>
@@ -36,7 +37,7 @@ function Closing({ children, transition }: { children: ReactNode; transition?: R
   );
 }
 
-function Formula({ children, label }: { children: ReactNode; label: string }) {
+export function Formula({ children, label }: { children: ReactNode; label: string }) {
   return (
     <p className="lr-formula" aria-label={label} data-value="formula">
       {children}
@@ -500,9 +501,12 @@ function S5() {
             <p className="lr-next-kicker">Next in this experiment</p>
             <p className="lr-next-title">Stage 2 · Gradients and Backpropagation</p>
             <p className="p21-hint">
-              It will continue with this same network, these houses and these predictions. It is not available
-              yet.
+              It continues with these same houses, predictions and loss, and finds out how each weight affects
+              the loss.
             </p>
+            <a className="lv-btn lv-btn-primary" href={href.learning2()} data-control="go-stage-2">
+              Continue to Stage 2 →
+            </a>
           </div>
         </div>
       </div>
@@ -526,33 +530,11 @@ export const PASSAGES: Passage[] = [
   { title: 'Loss functions, and what comes next', group: 5, Body: S5 },
 ];
 
-/** Where Stage 1 sits in the experiment: the current stage, then the stages still to come (not links). */
-function StageBar() {
-  return (
-    <nav className="lr-stages" aria-label="How Neural Networks Learn: stages" data-value="stage-bar">
-      <p className="lr-phase">Learning · How Neural Networks Learn</p>
-      <ol>
-        {STAGES.map((s) => (
-          <li
-            key={s.n}
-            className={s.n === 1 ? 'lr-stage-on' : 'lr-stage-later'}
-            aria-current={s.n === 1 ? 'step' : undefined}
-            data-stage={s.n}
-          >
-            <span className="lr-stage-n">Stage {s.n}</span> {s.title}
-            {!s.built && <span className="lr-stage-soon"> · not yet available</span>}
-          </li>
-        ))}
-      </ol>
-    </nav>
-  );
-}
-
 export function LearningStage1({ passage }: { passage: number }) {
   if (PASSAGES.length !== LEARNING_STAGE1_PASSAGES) throw new Error('Stage 1 must have 5 passages');
   return (
     <div className="lr" data-page="learning-stage-1">
-      <StageBar />
+      <StageBar current={1} />
       <PassagePage
         passage={passage}
         name="Learning · How Neural Networks Learn · Stage 1: Loss and Prediction Error"

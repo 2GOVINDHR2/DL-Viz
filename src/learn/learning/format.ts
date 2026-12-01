@@ -9,3 +9,10 @@ export const lakh = (v: number) => trim(v, 2);
 export const signed = (v: number) => (v > 0 ? `+${trim(v, 2)}` : trim(v, 2));
 /** A squared quantity (up to 2 decimals). */
 export const sq = (v: number) => trim(v, 2);
+/** A network value (Stage 2): 3 decimals, or 1 when it is 100 or more; a true minus sign. */
+export const f3 = (v: number) => {
+  const s = Math.abs(v) >= 100 ? v.toFixed(1) : v.toFixed(3);
+  return (s === '-0.000' ? '0.000' : s).replace('-', '−');
+};
+/** A plain number, up to 3 decimals (Stage 2's illustrative chain). */
+export const num = (v: number) => trim(v, 3);

@@ -15,7 +15,7 @@ export type Route =
   | { page: 'page21'; passage: number }
   | { page: 'page22'; passage: number }
   | { page: 'page23'; passage: number }
-  | { page: 'learning'; stage: 1; passage: number }
+  | { page: 'learning'; stage: 1 | 2; passage: number }
   | { page: 'notFound'; path: string };
 
 export function parseRoute(hash: string): Route {
@@ -49,12 +49,14 @@ export function parseRoute(hash: string): Route {
     if (n >= 1 && n <= PAGE23_PASSAGES) return { page: 'page23', passage: n };
     return { page: 'notFound', path };
   }
-  // Learning phase · How Neural Networks Learn (ADR-120). Only Stage 1 exists:
-  // /learning/how-networks-learn and /learning/how-networks-learn/stage-1 open its first passage.
-  const lr = /^\/learning\/how-networks-learn(?:\/stage-1(?:\/(\d{1,2}))?)?$/.exec(path);
+  // Learning phase · How Neural Networks Learn (ADR-120, ADR-121). Stages 1 and 2 exist:
+  // /learning/how-networks-learn opens Stage 1; /stage-N opens that stage's first passage.
+  const lr = /^\/learning\/how-networks-learn(?:\/stage-([12])(?:\/(\d{1,2}))?)?$/.exec(path);
   if (lr) {
-    const n = lr[1] === undefined ? 1 : Number(lr[1]);
-    if (n >= 1 && n <= LEARNING_STAGE1_PASSAGES) return { page: 'learning', stage: 1, passage: n };
+    const stage = lr[1] === '2' ? 2 : 1;
+    const n = lr[2] === undefined ? 1 : Number(lr[2]);
+    const max = stage === 2 ? LEARNING_STAGE2_PASSAGES : LEARNING_STAGE1_PASSAGES;
+    if (n >= 1 && n <= max) return { page: 'learning', stage, passage: n };
     return { page: 'notFound', path };
   }
   const m = /^\/level-([1234])\/experiment-(\d\d)$/.exec(path);
@@ -70,6 +72,8 @@ export const PAGE22_PASSAGES = 7;
 export const PAGE23_PASSAGES = 9;
 /** Number of passages of the Learning phase's Stage 1. */
 export const LEARNING_STAGE1_PASSAGES = 5;
+/** Number of passages of the Learning phase's Stage 2. */
+export const LEARNING_STAGE2_PASSAGES = 9;
 
 export const href = {
   home: '#/',
@@ -90,6 +94,7 @@ export const href = {
   page22: (n = 1) => `#/page-2-2/${n}`,
   page23: (n = 1) => `#/page-2-3/${n}`,
   learning: (n = 1) => `#/learning/how-networks-learn/stage-1/${n}`,
+  learning2: (n = 1) => `#/learning/how-networks-learn/stage-2/${n}`,
 };
 
 /**

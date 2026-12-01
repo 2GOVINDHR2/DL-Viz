@@ -43,7 +43,7 @@ export function crumbs(route: Route): { label: string; href?: string }[] {
     case 'page23':
       return [...base, { label: 'Page 2.3 · From Inputs to Predictions' }];
     case 'learning':
-      return [...base, { label: 'Learning · How Neural Networks Learn · Stage 1' }];
+      return [...base, { label: `Learning · How Neural Networks Learn · Stage ${route.stage}` }];
     case 'experiment': {
       const e = level1ById(route.id);
       return [...base, { label: e ? `Experiment ${e.id}` : 'Experiment' }];

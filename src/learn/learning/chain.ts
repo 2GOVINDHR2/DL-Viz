@@ -9,6 +9,7 @@
  * input rather than a trainable weight.
  */
 import { NODES, type Layer, type NetId } from './experiment';
+import { f3 } from './format';
 import type { Trace } from './gradients';
 
 export interface Sym {
@@ -32,6 +33,8 @@ export interface Term {
   uses: string;
   /** Its formula. */
   formula: string;
+  /** The formula with the forward values substituted, when that is more than the value itself. */
+  sub?: string;
   value: number;
   /** What it measures. */
   meaning: string;
@@ -51,7 +54,6 @@ export interface Chain {
   total: number;
 }
 
-const f3 = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(1) : v.toFixed(3)).replace('-', '−');
 const prod = (ts: Term[]) => ts.reduce((p, t) => p * t.value, 1);
 
 /* ------------------------------------------------------------------ Section 2: x → a → L */
@@ -84,6 +86,7 @@ export function introChain(x = 3) {
     expr: 'L = a²',
     uses: `a = ${a} (from the forward computation)`,
     formula: '2a',
+    sub: `2 × ${a}`,
     value: 2 * a,
     meaning: 'How much L changes when a changes slightly.',
     marks: ['a-L', 'L'],
@@ -209,9 +212,10 @@ export function weightChain(net: NetId, layers: Layer[], t: Trace, from: string,
     expr: 'L = (ŷ − y)²',
     uses: `ŷ = ${f3(t.yhat)}, y = ${t.y}`,
     formula: '2(ŷ − y)',
+    sub: `2 × (${f3(t.yhat)} − ${t.y})`,
     value: 2 * (t.yhat - t.y),
     meaning: 'How much the loss changes when the prediction changes slightly.',
-    marks: ['L', 'Out'],
+    marks: ['L', 'Out', 'Out-L'],
   };
   const outW = (n: string): Term => {
     const [, j] = at(net, n);
@@ -237,6 +241,7 @@ export function weightChain(net: NetId, layers: Layer[], t: Trace, from: string,
       expr: `a = σ(z) (${n}'s sigmoid)`,
       uses: `a = ${f3(a)}`,
       formula: 'a(1 − a)',
+      sub: `${f3(a)} × (1 − ${f3(a)})`,
       value: a * (1 - a),
       meaning: `How much ${n}'s output changes when its pre-activation changes slightly.`,
       marks: [n],
@@ -306,4 +311,18 @@ export function allWeights(net: NetId): [string, string][] {
   return L.slice(1).flatMap((ids, l) =>
     ids.flatMap((to) => L[l].map((from) => [from, to] as [string, string])),
   );
+}
+
+/** Every node and connection on a weight's paths to the loss: the weight's source, the weight, and onwards. */
+export function chainMarks(chain: Chain, from?: string): string[] {
+  const s = new Set<string>(from ? [from] : []);
+  chain.rows.forEach((r) => r.terms.forEach((t) => t.marks.forEach((m) => s.add(m))));
+  return [...s];
+}
+
+/** The nodes and connections of one path (row) of a weight's chain. */
+export function rowMarks(row: ChainRow, from?: string): string[] {
+  const s = new Set<string>(from ? [from] : []);
+  row.terms.forEach((t) => t.marks.forEach((m) => s.add(m)));
+  return [...s];
 }

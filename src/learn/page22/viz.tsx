@@ -55,6 +55,14 @@ export function LayeredNet({
   label,
   output,
   height = 300,
+  onSelectEdge,
+  selectedEdge = null,
+  edgeName,
+  highlight,
+  backward = [],
+  notes = {},
+  boxIds = [],
+  maxGap = 78,
 }: {
   layers: NetLayer[];
   /** Text written by a neuron (its output, a score). */
@@ -78,6 +86,22 @@ export function LayeredNet({
   /** A word written after the output neuron's arrow (e.g. "output"). */
   output?: string;
   height?: number;
+  /** Connections can be selected (Learning Stage 2): each gets a press target. */
+  onSelectEdge?: (from: string, to: string) => void;
+  /** The selected connection, as "from-to". */
+  selectedEdge?: string | null;
+  /** Accessible name of a selectable connection. */
+  edgeName?: (from: string, to: string) => string;
+  /** Nodes and connections ("from-to") to highlight; everything else fades. */
+  highlight?: string[];
+  /** Connections drawn as carrying information backwards (dashed, reversed arrow). */
+  backward?: string[];
+  /** A short text under a node (e.g. a gradient). */
+  notes?: Record<string, string | undefined>;
+  /** Non-input nodes drawn as boxes (e.g. the loss). */
+  boxIds?: string[];
+  /** Largest vertical distance between neurons of a layer. */
+  maxGap?: number;
 }) {
   const reduced = useReducedMotion();
   // The drawing is as wide as its layers need, so a two-layer network is not stretched (and its text not shrunk).
@@ -89,12 +113,15 @@ export function LayeredNet({
   const lx = (l: number) => x0 + ((x1 - x0) * l) / Math.max(1, layers.length - 1);
   const pos: Record<string, { x: number; y: number; layer: number }> = {};
   layers.forEach((L, l) => {
-    const gap = Math.min(78, (H - 80) / Math.max(1, L.ids.length - 1));
+    const gap = Math.min(maxGap, (H - 80) / Math.max(1, L.ids.length - 1));
     L.ids.forEach((id, k) => {
       pos[id] = { x: lx(l), y: (H - 30) / 2 + (k - (L.ids.length - 1) / 2) * gap, layer: l };
     });
   });
-  const isInput = (id: string) => pos[id].layer === 0;
+  const boxes = new Set(boxIds);
+  const isInput = (id: string) => pos[id].layer === 0 || boxes.has(id);
+  const lit = highlight ? new Set(highlight) : null;
+  const back = new Set(backward);
   const radius = (id: string) => (isInput(id) ? 26 : R);
   const end = (a: { x: number; y: number }, b: { x: number; y: number }, r: number) => {
     const d = Math.hypot(b.x - a.x, b.y - a.y) || 1;
@@ -144,26 +171,54 @@ export function LayeredNet({
       {edges.map(({ from, to, l }) => {
         const a = end(pos[from], pos[to], radius(from) + 2);
         const b = end(pos[to], pos[from], radius(to) + 6);
-        const lit = !!edgeActive?.(from, to) || (selected !== null && selected === to);
-        const dim = dimOthers && selected !== null && selected !== to && selected !== from;
+        const key = `${from}-${to}`;
+        const on =
+          !!edgeActive?.(from, to) ||
+          (selected !== null && selected === to) ||
+          selectedEdge === key ||
+          !!lit?.has(key);
+        const dim =
+          (dimOthers && selected !== null && selected !== to && selected !== from) ||
+          (lit !== null && !lit.has(key));
+        const isBack = back.has(key);
         const text = edgeLabel?.(from, to) ?? null;
         // Labels sit near the start of a connection, where connections from the same neuron are still apart.
         const at = l === 0 ? 0.3 : 0.42;
         const fl = flow === l ? flowLabel?.(from) : undefined;
         return (
           <g
-            key={`${from}-${to}`}
+            key={key}
             className={`${dim ? 'p21-dim' : ''}${added.has(from) || added.has(to) ? ' p22-edge-added' : ''}`}
+            data-lit={lit ? String(lit.has(key)) : undefined}
           >
             <line
               x1={a.x}
               y1={a.y}
               x2={b.x}
               y2={b.y}
-              className={`p21-edge${lit ? ' p21-edge-active' : ''}`}
-              markerEnd="url(#p22-arrow)"
-              data-edge={`${from}-${to}`}
+              className={`p21-edge${on ? ' p21-edge-active' : ''}${selectedEdge === key ? ' p22-edge-selected' : ''}${isBack ? ' p22-edge-back' : ''}`}
+              markerEnd={isBack ? undefined : 'url(#p22-arrow)'}
+              markerStart={isBack ? 'url(#p22-arrow)' : undefined}
+              data-edge={key}
+              data-back={isBack || undefined}
             />
+            {onSelectEdge && (
+              // A rotated rectangle rather than a thick line: it has an area, so it can be found and pressed.
+              <rect
+                x={a.x}
+                y={a.y - 8}
+                width={Math.hypot(b.x - a.x, b.y - a.y)}
+                height={16}
+                transform={`rotate(${(Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI} ${a.x} ${a.y})`}
+                className="p22-edge-hit"
+                data-control={`edge:${key}`}
+                {...pressable(
+                  edgeName?.(from, to) ?? `Connection ${from} to ${to}`,
+                  selectedEdge === key,
+                  () => onSelectEdge(from, to),
+                )}
+              />
+            )}
             {text !== null && (
               <text
                 x={a.x + (b.x - a.x) * at}
@@ -207,8 +262,9 @@ export function LayeredNet({
         return (
           <g
             key={id}
-            className={`p22-node${added.has(id) ? ' p22-added' : ''}${mark ? ` p22-node-${mark}` : ''}`}
+            className={`p22-node${added.has(id) ? ' p22-added' : ''}${mark ? ` p22-node-${mark}` : ''}${lit && !lit.has(id) ? ' p21-dim' : ''}${lit?.has(id) ? ' p22-node-lit' : ''}`}
             data-neuron={id}
+            data-lit={lit ? String(lit.has(id)) : undefined}
             data-mark={mark}
             {...(can
               ? pressable(
@@ -228,14 +284,14 @@ export function LayeredNet({
                 width={52}
                 height={44}
                 rx={8}
-                className={`p21-in-box${sel ? ' p21-selected' : ''}`}
+                className={`p21-in-box${sel || lit?.has(id) ? ' p21-selected' : ''}`}
               />
             ) : (
               <circle
                 cx={p.x}
                 cy={p.y}
                 r={R}
-                className={`p21-neuron${sel ? ' p21-selected' : ''}${highlightLayer === p.layer ? ' p21-stage-on' : ''}`}
+                className={`p21-neuron${sel || lit?.has(id) ? ' p21-selected' : ''}${highlightLayer === p.layer ? ' p21-stage-on' : ''}`}
               />
             )}
             <text
@@ -268,6 +324,17 @@ export function LayeredNet({
                   {values[id]}
                 </text>
               ))}
+            {notes[id] !== undefined && (
+              <text
+                x={p.x}
+                y={p.y + R + 18}
+                textAnchor="middle"
+                className="p22-node-note"
+                data-value={`note-${id}`}
+              >
+                {notes[id]}
+              </text>
+            )}
             {mark && (
               <text
                 x={p.x}

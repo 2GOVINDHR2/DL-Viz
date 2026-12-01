@@ -496,3 +496,34 @@
     grid-column: auto;
   }
 }
+
+/* Learning Stage 2 (ADR-121): selected connections, backward flow, notes under nodes. */
+.p22-edge-selected {
+  stroke-width: 5 !important;
+}
+.p22-edge-back {
+  stroke: var(--lv-weight);
+  stroke-dasharray: 7 4;
+  stroke-width: 3;
+}
+.p22-node-note {
+  font-family: var(--lv-mono);
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--lv-weight);
+  paint-order: stroke;
+  stroke: var(--lv-bg);
+  stroke-width: 5px;
+}
+.p22-edge-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+.p22-edge-hit:hover,
+.p22-edge-hit:focus-visible {
+  outline: none;
+  fill: color-mix(in srgb, var(--lv-focus) 22%, transparent);
+}
+.p22-edge-hit[aria-pressed='true'] {
+  fill: color-mix(in srgb, var(--lv-focus) 14%, transparent);
+}

@@ -3,7 +3,8 @@
  * state, shared by every stage:
  *
  * - Stage 1 (built): loss and prediction error, on this network's predictions.
- * - Stage 2 (planned): gradients and backpropagation, on the same network, data and parameters.
+ * - Stage 2 (built, ADR-121): gradients and backpropagation, on the same data and loss; it starts from this
+ *   neuron and continues on networks with hidden layers (below), whose parameters it never changes.
  * - Stage 3 (planned): weight updates, changing these same parameters.
  *
  * The dataset is three houses (area in square metres → price in lakh). The network is a single neuron with no
@@ -98,7 +99,7 @@ export function useParams(): Params {
   );
 }
 
-/** The experiment's stages. Only Stage 1 is built; the others are named so the learner sees where this leads. */
+/** The experiment's stages. Stages 1 and 2 are built; Stage 3 is named so the learner sees where this leads. */
 export const STAGES = [
   { n: 1, title: 'Loss and Prediction Error', built: true },
   { n: 2, title: 'Gradients and Backpropagation', built: true },
