@@ -63,6 +63,8 @@ export function LayeredNet({
   notes = {},
   boxIds = [],
   maxGap = 78,
+  soft = [],
+  focus = [],
 }: {
   layers: NetLayer[];
   /** Text written by a neuron (its output, a score). */
@@ -102,6 +104,10 @@ export function LayeredNet({
   boxIds?: string[];
   /** Largest vertical distance between neurons of a layer. */
   maxGap?: number;
+  /** With `highlight`: nodes and connections shown half-lit (a path already followed, kept in view). */
+  soft?: string[];
+  /** Nodes and connections singled out within the highlight (e.g. one chain-rule term's step). */
+  focus?: string[];
 }) {
   const reduced = useReducedMotion();
   // The drawing is as wide as its layers need, so a two-layer network is not stretched (and its text not shrunk).
@@ -121,6 +127,8 @@ export function LayeredNet({
   const boxes = new Set(boxIds);
   const isInput = (id: string) => pos[id].layer === 0 || boxes.has(id);
   const lit = highlight ? new Set(highlight) : null;
+  const half = new Set(soft);
+  const foc = new Set(focus);
   const back = new Set(backward);
   const radius = (id: string) => (isInput(id) ? 26 : R);
   const end = (a: { x: number; y: number }, b: { x: number; y: number }, r: number) => {
@@ -176,10 +184,11 @@ export function LayeredNet({
           !!edgeActive?.(from, to) ||
           (selected !== null && selected === to) ||
           selectedEdge === key ||
-          !!lit?.has(key);
+          !!lit?.has(key) ||
+          (lit !== null && half.has(key));
         const dim =
           (dimOthers && selected !== null && selected !== to && selected !== from) ||
-          (lit !== null && !lit.has(key));
+          (lit !== null && !lit.has(key) && !half.has(key));
         const isBack = back.has(key);
         const text = edgeLabel?.(from, to) ?? null;
         // Labels sit near the start of a connection, where connections from the same neuron are still apart.
@@ -188,15 +197,16 @@ export function LayeredNet({
         return (
           <g
             key={key}
-            className={`${dim ? 'p21-dim' : ''}${added.has(from) || added.has(to) ? ' p22-edge-added' : ''}`}
-            data-lit={lit ? String(lit.has(key)) : undefined}
+            className={`${dim ? 'p21-dim' : ''}${added.has(from) || added.has(to) ? ' p22-edge-added' : ''}${lit && !lit.has(key) && half.has(key) ? ' p22-soft' : ''}`}
+            data-lit={lit ? (lit.has(key) ? 'true' : half.has(key) ? 'soft' : 'false') : undefined}
+            data-focus={foc.has(key) || undefined}
           >
             <line
               x1={a.x}
               y1={a.y}
               x2={b.x}
               y2={b.y}
-              className={`p21-edge${on ? ' p21-edge-active' : ''}${selectedEdge === key ? ' p22-edge-selected' : ''}${isBack ? ' p22-edge-back' : ''}`}
+              className={`p21-edge${on ? ' p21-edge-active' : ''}${selectedEdge === key ? ' p22-edge-selected' : ''}${foc.has(key) ? ' p22-edge-focus' : ''}${isBack ? ' p22-edge-back' : ''}`}
               markerEnd={isBack ? undefined : 'url(#p22-arrow)'}
               markerStart={isBack ? 'url(#p22-arrow)' : undefined}
               data-edge={key}
@@ -262,9 +272,10 @@ export function LayeredNet({
         return (
           <g
             key={id}
-            className={`p22-node${added.has(id) ? ' p22-added' : ''}${mark ? ` p22-node-${mark}` : ''}${lit && !lit.has(id) ? ' p21-dim' : ''}${lit?.has(id) ? ' p22-node-lit' : ''}`}
+            className={`p22-node${added.has(id) ? ' p22-added' : ''}${mark ? ` p22-node-${mark}` : ''}${lit && !lit.has(id) ? (half.has(id) ? ' p22-soft' : ' p21-dim') : ''}${lit?.has(id) ? ' p22-node-lit' : ''}`}
             data-neuron={id}
-            data-lit={lit ? String(lit.has(id)) : undefined}
+            data-lit={lit ? (lit.has(id) ? 'true' : half.has(id) ? 'soft' : 'false') : undefined}
+            data-focus={foc.has(id) || undefined}
             data-mark={mark}
             {...(can
               ? pressable(
@@ -274,6 +285,9 @@ export function LayeredNet({
                 )
               : {})}
           >
+            {foc.has(id) && (
+              <circle cx={p.x} cy={p.y} r={R + 7} className="p22-focus-ring" aria-hidden="true" />
+            )}
             {mark === 'next' && (
               <circle cx={p.x} cy={p.y} r={R + 8} className="p21-next-ring" aria-hidden="true" />
             )}

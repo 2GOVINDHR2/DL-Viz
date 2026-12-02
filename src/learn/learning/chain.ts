@@ -40,6 +40,15 @@ export interface Term {
   meaning: string;
   /** Graph elements on its step of the path. */
   marks: string[];
+  /**
+   * What kind of step it is, and the full-precision numbers it is built from (for the detailed explanations of
+   * ADR-124): the loss, the output's linear sum, a sigmoid, a weighted sum, or the weight's own input.
+   */
+  kind?: 'loss' | 'out' | 'sigmoid' | 'between' | 'weight';
+  /** The neuron the step is about (for 'weight': the neuron the weight feeds), and the earlier neuron or input. */
+  at?: string;
+  from?: string;
+  nums?: Record<string, number>;
 }
 
 export interface ChainRow {
@@ -216,6 +225,9 @@ export function weightChain(net: NetId, layers: Layer[], t: Trace, from: string,
     value: 2 * (t.yhat - t.y),
     meaning: 'How much the loss changes when the prediction changes slightly.',
     marks: ['L', 'Out', 'Out-L'],
+    kind: 'loss',
+    at: 'Out',
+    nums: { yhat: t.yhat, y: t.y, loss: t.loss },
   };
   const outW = (n: string): Term => {
     const [, j] = at(net, n);
@@ -230,6 +242,9 @@ export function weightChain(net: NetId, layers: Layer[], t: Trace, from: string,
       value: v,
       meaning: `How much the prediction changes when ${n}'s output changes slightly.`,
       marks: [`${n}-Out`, 'Out'],
+      kind: 'out',
+      at: n,
+      nums: { w: v, a: out(net, t, n), yhat: t.yhat },
     };
   };
   const act = (n: string): Term => {
@@ -245,6 +260,9 @@ export function weightChain(net: NetId, layers: Layer[], t: Trace, from: string,
       value: a * (1 - a),
       meaning: `How much ${n}'s output changes when its pre-activation changes slightly.`,
       marks: [n],
+      kind: 'sigmoid',
+      at: n,
+      nums: { a, z: t.layers[at(net, n)[0] - 1].z[at(net, n)[1]] },
     };
   };
   const between = (prev: string, n: string): Term => {
@@ -261,6 +279,10 @@ export function weightChain(net: NetId, layers: Layer[], t: Trace, from: string,
       value: w,
       meaning: `How much ${n}'s pre-activation changes when ${prev}'s output changes slightly.`,
       marks: [`${prev}-${n}`, n],
+      kind: 'between',
+      at: n,
+      from: prev,
+      nums: { w, a: out(net, t, prev) },
     };
   };
   const wrtW = (): Term => {
@@ -277,6 +299,10 @@ export function weightChain(net: NetId, layers: Layer[], t: Trace, from: string,
       value: v,
       meaning: `How much ${to === 'Out' ? 'the prediction' : `${to}'s pre-activation`} changes when this weight changes slightly: by the value it multiplies.`,
       marks: [`${from}-${to}`, to],
+      kind: 'weight',
+      at: to,
+      from,
+      nums: { x: v, w: W.w },
     };
   };
   const rows: ChainRow[] =

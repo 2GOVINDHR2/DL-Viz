@@ -1328,3 +1328,113 @@
   font-size: 1rem;
   line-height: 1.8;
 }
+
+/* ------------------------------------------------------------------ Stage 2, Section 4: paths (ADR-124) */
+.lr-s6 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: var(--lv-s5);
+  align-items: start;
+}
+.lr-s6-main > * + * {
+  margin-top: var(--lv-s3);
+}
+.lr-s6-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lv-s2);
+}
+.lr-s6-step {
+  flex: 1 1 14rem;
+  font-weight: 700;
+}
+.lr-s6-narrative {
+  margin: var(--lv-s3) 0;
+}
+.lr-eq-after {
+  margin: var(--lv-s2) 0 0;
+  font-family: var(--lv-mono);
+  color: var(--lv-muted);
+}
+.lr-eq-words p {
+  margin: 0;
+  padding: var(--lv-s3);
+  border: 1px dashed var(--lv-border);
+  border-radius: var(--lv-radius);
+  font-family: var(--lv-mono);
+  font-size: 1.1rem;
+  line-height: 1.8;
+}
+.eq-row-soft {
+  opacity: 0.55;
+  transition: opacity 0.35s;
+}
+.eq-row-soft:focus-within,
+.eq-row-soft:hover {
+  opacity: 1;
+}
+.lr-term-detail .lr-term-path {
+  font-weight: 400;
+  color: var(--lv-muted);
+  font-size: 0.9rem;
+}
+.lr-term-parts {
+  display: grid;
+  gap: var(--lv-s2);
+  margin: 0;
+}
+.lr-term-parts dt {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--lv-muted);
+}
+.lr-term-parts dd {
+  margin: 2px 0 0;
+  line-height: 1.55;
+}
+.lr-term-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.9rem;
+  color: var(--lv-muted);
+}
+.lr-term-num {
+  font-family: var(--lv-mono);
+  font-size: 1.05rem;
+  line-height: 1.8 !important;
+}
+.lr-s6-below {
+  margin-top: var(--lv-s4);
+}
+.lr-s6-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: var(--lv-s3);
+  align-items: start;
+}
+.lr-why {
+  margin: 0;
+  padding: var(--lv-s3) var(--lv-s4);
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius);
+  background: var(--lv-surface);
+  line-height: 1.55;
+}
+.lr-why > * {
+  margin: 0;
+}
+.lr-why > * + * {
+  margin-top: var(--lv-s2);
+}
+.lr-why-title {
+  font-weight: 700;
+}
+.lr-ripple {
+  font-family: var(--lv-mono);
+  font-size: 0.95rem;
+  line-height: 1.8;
+  padding-left: 1.6em;
+}

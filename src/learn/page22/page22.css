@@ -527,3 +527,24 @@
 .p22-edge-hit[aria-pressed='true'] {
   fill: color-mix(in srgb, var(--lv-focus) 14%, transparent);
 }
+/* Half-lit: a path already followed, kept in view while the next one is shown (ADR-124). */
+.p22-soft {
+  opacity: 0.5;
+}
+.p22-net g {
+  transition: opacity 0.35s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .p22-net g {
+    transition: none;
+  }
+}
+.p22-edge-focus {
+  stroke: var(--lv-weight) !important;
+  stroke-width: 6 !important;
+}
+.p22-focus-ring {
+  fill: none;
+  stroke: var(--lv-weight);
+  stroke-width: 3.5;
+}

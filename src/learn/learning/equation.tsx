@@ -143,6 +143,8 @@ export function InteractiveEquation({
   showValues = true,
   fmt = f3,
   complete = true,
+  rowClass,
+  rowMore,
 }: {
   chain: Chain;
   sel: EqSel;
@@ -157,6 +159,10 @@ export function InteractiveEquation({
   fmt?: (v: number) => string;
   /** False while only some of the terms are written: the result stays unknown and the rows end in "× …". */
   complete?: boolean;
+  /** An extra class for a row (e.g. a path already followed, shown subdued). */
+  rowClass?: (row: number) => string | undefined;
+  /** Whether a row ends in "× …" (terms still to come); by default, every row while the equation is incomplete. */
+  rowMore?: (row: number) => boolean;
 }) {
   const show = (k: string) => showValues && (revealed ? revealed(k) : true);
   const allShown = chain.rows.every((r, ri) => r.terms.every((_, ti) => show(`term:${ri}:${ti}`)));
@@ -183,7 +189,7 @@ export function InteractiveEquation({
         <span className="eq-op">=</span>
         <span className={multi ? 'eq-rows' : 'eq-row-one'}>
           {chain.rows.map((r, ri) => (
-            <span key={ri} className="eq-row" data-row={ri}>
+            <span key={ri} className={`eq-row${rowClass?.(ri) ? ` ${rowClass(ri)}` : ''}`} data-row={ri}>
               {ri > 0 && <span className="eq-op">+</span>}
               {multi && <span className="eq-paren">(</span>}
               {r.terms.map((t, ti) => (
@@ -201,7 +207,7 @@ export function InteractiveEquation({
                   />
                 </span>
               ))}
-              {!complete && <span className="eq-op eq-more">× …</span>}
+              {(rowMore ? rowMore(ri) : !complete) && <span className="eq-op eq-more">× …</span>}
               {multi && <span className="eq-paren">)</span>}
               {multi && (
                 <button
@@ -306,7 +312,7 @@ export function EquationExplain({
     const calc =
       chain.rows.length === 1
         ? chain.rows[0].terms.map((x) => fmt(x.value)).join(' × ')
-        : chain.rows.map((row) => fmt(row.product)).join(' + ');
+        : chain.rows.map((row) => (row.product < 0 ? `(${fmt(row.product)})` : fmt(row.product))).join(' + ');
     return (
       <div className="eq-explain" aria-live="polite" data-value={`${name}-explain`} data-kind="result">
         <p className="eq-explain-title">

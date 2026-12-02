@@ -6,7 +6,8 @@
  * 4–5   Section 2 (`section2.tsx`, ADR-123): a photo editor's two steps; the chain x → a → L (a = 2x, L = a²).
  * 6     The chain rule on x → a → L, with the equation itself as the control.
  * 7     A 2–2–1 network: select a weight, follow its effect forward to the prediction and the loss.
- * 8     A 2–2–2–1 network: a first-layer weight reaches the loss along two paths, a second-layer weight along one.
+ * 8     A 2–2–2–1 network (`section4.tsx`, ADR-124): one path for a second-layer weight, then a first-layer weight's
+ *       two paths followed one at a time, and why their contributions add.
  * 9     Backpropagation, step by step from the loss back to the first layer.
  * 10    One weight's gradient, written out as an interactive chain-rule equation.
  * 11    Forward pass, loss, backward pass and every weight's gradient over the three houses.
@@ -21,162 +22,21 @@ import '../page22/page22.css';
 import '../page23/page23.css';
 import { LayeredNet, type NetLayer } from '../page22/viz';
 import { href, LEARNING_STAGE2_PASSAGES } from '../router';
-import { allWeights, chainMarks, introChain, weightChain, weightInfo, type Chain } from './chain';
+import { allWeights, chainMarks, introChain, weightChain, weightInfo } from './chain';
 import { EquationExplain, InteractiveEquation, selectionMarks, type EqSel } from './equation';
-import { HOUSES, NODES, useNet, type House, type Layer, type NetId } from './experiment';
+import { HOUSES, NODES, useNet } from './experiment';
 import { f3, lakh, num } from './format';
-import { datasetGradients, traceHouse, type Trace } from './gradients';
+import { datasetGradients, traceHouse } from './gradients';
 import { Closing } from './Stage1';
 import { Guide, type Step } from './guide';
 import { S1Nudge, S2Graph, S2Rate } from './section1';
 import { S3Chain, S3Photo } from './section2';
+import { S6Paths } from './section4';
 import { StageBar } from './StageBar';
+import { HouseLine, HousePicker, NetDrawing, forwardPath, withWeight } from './netdraw';
 import './learning.css';
 
 /* ================================================================== shared pieces */
-
-const LAYER_NAMES: Record<NetId, string[]> = {
-  n221: ['Input', 'Hidden', 'Output', 'Loss'],
-  n2221: ['Input', 'Hidden 1', 'Hidden 2', 'Output', 'Loss'],
-};
-/** A network's layers as drawn: its neurons, then the loss as a box. */
-const drawn = (id: NetId): NetLayer[] =>
-  [...NODES[id], ['L']].map((ids, l) => ({ name: LAYER_NAMES[id][l], ids }));
-
-/** The forward values written on the drawing: inputs, neuron outputs, the prediction and the loss. */
-function forwardValues(id: NetId, t: Trace): Record<string, string> {
-  const v: Record<string, string> = {};
-  NODES[id].forEach((ids, l) =>
-    ids.forEach((n, j) => (v[n] = l === 0 ? lakh(t.x[j]) : f3(t.layers[l - 1].a[j]))),
-  );
-  v.Out = f3(t.yhat);
-  v.L = f3(t.loss);
-  return v;
-}
-
-const weightOf = (id: NetId, layers: Layer[]) => (from: string, to: string) =>
-  to === 'L' ? null : weightInfo(id, layers, from, to).w;
-
-function HousePicker({ value, set, name }: { value: number; set: (i: number) => void; name: string }) {
-  return (
-    <div className="lv-row lr-houses-pick" role="group" aria-label="House" data-no-swipe>
-      <span className="lr-pick-label">House:</span>
-      {HOUSES.map((h, i) => (
-        <button
-          key={h.id}
-          type="button"
-          className="lv-btn p22-btn-sm"
-          aria-pressed={value === i}
-          onClick={() => set(i)}
-          data-control={`${name}-house:${i}`}
-        >
-          {h.area} m² · {h.rooms} rooms
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** The house's facts as the network sees them. */
-function HouseLine({ h }: { h: House }) {
-  return (
-    <p className="p21-hint" data-value="house-line">
-      House: {h.area} m², {h.rooms} rooms, sold for ₹{h.actual} lakh. Inputs: A = area ÷ 100 ={' '}
-      {lakh(h.area / 100)}, R = rooms = {h.rooms}. Target y = {h.actual}.
-    </p>
-  );
-}
-
-/** A copy of the layers with one weight changed (never stored: Stage 2 changes no parameter). */
-function withWeight(layers: Layer[], layer: number, j: number, i: number, w: number): Layer[] {
-  return layers.map((l, k) => ({
-    ...l,
-    w: l.w.map((row, jj) => row.map((v, ii) => (k === layer && jj === j && ii === i ? w : v))),
-  }));
-}
-
-function NetDrawing({
-  id,
-  layers,
-  t,
-  label,
-  selectedEdge = null,
-  onSelectEdge,
-  highlight,
-  backward,
-  notes,
-  edgeLabel,
-  height = 330,
-  hideValues = false,
-}: {
-  id: NetId;
-  layers: Layer[];
-  t: Trace;
-  label: string;
-  selectedEdge?: string | null;
-  onSelectEdge?: (from: string, to: string) => void;
-  highlight?: string[];
-  backward?: string[];
-  notes?: Record<string, string | undefined>;
-  edgeLabel?: (from: string, to: string) => string | null;
-  height?: number;
-  /** Leave the neurons' values out (before the forward pass has been run). */
-  hideValues?: boolean;
-}) {
-  const w = weightOf(id, layers);
-  return (
-    <div className={`lr-net lr-net-${id}`} data-no-swipe>
-      <LayeredNet
-        label={label}
-        layers={drawn(id)}
-        values={hideValues ? {} : forwardValues(id, t)}
-        boxIds={['L']}
-        edgeLabel={edgeLabel ?? ((f, to) => (to === 'L' ? null : lakh(w(f, to)!)))}
-        selectedEdge={selectedEdge}
-        onSelectEdge={onSelectEdge ? (f, to) => to !== 'L' && onSelectEdge(f, to) : undefined}
-        edgeName={(f, to) =>
-          to === 'L' ? 'Prediction to loss (not a weight)' : `Weight ${f} to ${to}, ${lakh(w(f, to)!)}`
-        }
-        highlight={highlight}
-        backward={backward}
-        notes={notes}
-        height={height}
-        maxGap={notes ? 112 : 92}
-      />
-    </div>
-  );
-}
-
-/** Every connection and node from a weight forward to the loss (the forward path of its effect). */
-function forwardPath(id: NetId, from: string, to: string): string[] {
-  const out = new Set<string>([from, to, `${from}-${to}`]);
-  const L = NODES[id];
-  const walk = (n: string) => {
-    const l = L.findIndex((ids) => ids.includes(n));
-    if (l === L.length - 1) {
-      out.add(`${n}-L`);
-      out.add('L');
-      return;
-    }
-    for (const next of L[l + 1]) {
-      out.add(`${n}-${next}`);
-      out.add(next);
-      walk(next);
-    }
-  };
-  walk(to);
-  return [...out];
-}
-
-/** A path written out: the weight's source and destination, the neurons named in the row's label, Out, L. */
-const pathText = ([from, to]: [string, string], label: string) =>
-  [
-    from,
-    to,
-    ...(label ? label.replace('through ', '').split(', ') : []),
-    ...(to === 'Out' ? [] : ['Out']),
-    'L',
-  ].join(' → ');
 
 const sgn = (v: number) => (v > 0 ? `+${f3(v)}` : f3(v));
 
@@ -415,138 +275,6 @@ function S5() {
             <Closing>
               A weight into the output neuron reaches the loss in two steps; a weight into a hidden neuron
               needs one more: through its hidden neuron, then the output. Each step is a link in a chain.
-            </Closing>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ================================================================== Section 4: a 2–2–2–1 network */
-
-/** Slide 6: paths to the loss in a deeper network, and the chain-rule terms along them. */
-function S6() {
-  const layers = useNet('n2221');
-  const t = useMemo(() => traceHouse(layers, HOUSES[0]), [layers]);
-  const [edge, setEdge] = useState<[string, string] | null>(null);
-  const [shown, setShown] = useState(1);
-  const [picked, setPicked] = useState<Set<number>>(new Set());
-  const [sel, setSel] = useState<EqSel>(null);
-  const info = edge ? weightInfo('n2221', layers, edge[0], edge[1]) : null;
-  const chain = useMemo(
-    () => (edge ? weightChain('n2221', layers, t, edge[0], edge[1]) : null),
-    [edge, layers, t],
-  );
-  const n = chain ? chain.rows[0].terms.length : 0;
-  const partial: Chain | null = chain && {
-    ...chain,
-    rows: chain.rows.map((r) => ({ ...r, terms: r.terms.slice(0, shown) })),
-  };
-  const select = (f: string, to: string) => {
-    setEdge([f, to]);
-    setShown(1);
-    setSel(null);
-    const li = weightInfo('n2221', layers, f, to).layer;
-    setPicked(new Set(picked).add(li));
-  };
-  const marks =
-    partial && sel
-      ? selectionMarks(partial, sel, edge![0])
-      : edge
-        ? forwardPath('n2221', edge[0], edge[1])
-        : undefined;
-  return (
-    <div className="p21-body">
-      <p className="p21-lede">
-        A second hidden layer (G1, G2) lengthens the chain. Compare a weight in the second layer with a weight
-        in the first: how many paths lead from each to the loss?
-      </p>
-      <div className="p21-two p21-two-wide">
-        <div data-no-swipe>
-          <NetDrawing
-            id="n2221"
-            layers={layers}
-            t={t}
-            label={`2–2–2–1 network for the 100 m² house: prediction ${f3(t.yhat)}, loss ${f3(t.loss)}`}
-            selectedEdge={edge ? `${edge[0]}-${edge[1]}` : null}
-            onSelectEdge={select}
-            highlight={marks}
-          />
-          {partial && (
-            <div className="lr-eq-wrap" data-no-swipe>
-              <InteractiveEquation
-                chain={partial}
-                sel={sel}
-                onSel={setSel}
-                name="s6"
-                label={`Chain rule for the weight ${edge![0]} to ${edge![1]}, ${shown} of ${n} terms per path`}
-                complete={shown === n}
-              />
-            </div>
-          )}
-        </div>
-        <div className="p21-side">
-          <Guide
-            name="s6"
-            steps={[
-              {
-                text: 'Select a weight in the second layer (from H1 or H2 to G1 or G2).',
-                done: picked.has(1),
-              },
-              { text: 'Select a weight in the first layer (from A or R to H1 or H2).', done: picked.has(0) },
-              {
-                text: 'Reveal its chain-rule terms one by one, from the loss backwards.',
-                done: !!chain && shown === n,
-              },
-            ]}
-          />
-          {info && chain && (
-            <div className="lr-weight" data-value="s6-weight">
-              <p className="eq-explain-title">
-                Weight {edge![0]} → {edge![1]} (
-                {info.layer === 0 ? 'first layer' : info.layer === 1 ? 'second layer' : 'output layer'})
-              </p>
-              <p data-value="s6-paths">
-                {chain.rows.length === 1
-                  ? `One path to the loss: ${pathText(edge!, chain.rows[0].label)}.`
-                  : `${chain.rows.length} paths to the loss: ${chain.rows
-                      .map((r) => pathText(edge!, r.label))
-                      .join(', and ')}. Its effect reaches the loss along both, so the chain rule adds them.`}
-              </p>
-              <div className="lv-row">
-                <button
-                  type="button"
-                  className="lv-btn p22-btn-sm"
-                  onClick={() => setShown(Math.min(n, shown + 1))}
-                  disabled={shown >= n}
-                  data-control="s6-reveal"
-                >
-                  Reveal the next term ({shown} of {n})
-                </button>
-                <button
-                  type="button"
-                  className="lv-btn p22-btn-sm"
-                  onClick={() => setShown(n)}
-                  disabled={shown >= n}
-                  data-control="s6-reveal-all"
-                >
-                  Reveal all
-                </button>
-              </div>
-              <p className="p21-hint">
-                Each term is one step of the path, read from the loss back towards the weight. Select any
-                symbol or fraction bar in the equation to see it in the network.
-              </p>
-              <EquationExplain chain={partial!} sel={sel} name="s6" empty={null} />
-            </div>
-          )}
-          {picked.has(0) && picked.has(1) && (
-            <Closing>
-              A second-layer weight has {weightChain('n2221', layers, t, 'H1', 'G1').rows[0].terms.length}{' '}
-              terms on one path; a first-layer weight has{' '}
-              {weightChain('n2221', layers, t, 'A', 'H1').rows[0].terms.length} terms on each of two paths.
-              The deeper the weight, the longer the chain, and the more paths it can have.
             </Closing>
           )}
         </div>
@@ -1015,7 +743,7 @@ export const PASSAGES: Passage[] = [
   { title: 'A mathematical chain of effects', group: 2, Body: S3Chain },
   { title: 'The chain rule, step by step', group: 2, Body: S4 },
   { title: 'Following a weight through a 2–2–1 network', group: 3, Body: S5 },
-  { title: 'Paths through a 2–2–2–1 network', group: 4, Body: S6 },
+  { title: 'Paths through a 2–2–2–1 network', group: 4, Body: S6Paths },
   { title: 'Backpropagation, step by step', group: 5, Body: S7 },
   { title: 'Tracing one weight’s gradient', group: 6, Body: S8 },
   { title: 'Putting it together', group: 7, Body: S9 },
