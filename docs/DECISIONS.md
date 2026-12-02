@@ -1618,3 +1618,28 @@ Also clarified:
 - **Multiplication and addition explained with numbers.** Under each completed path, a change of 0.001 in the weight is followed step by step (each local derivative rescales it) to show why the terms multiply. In step 5 the two path contributions are shown, then their sum, then the engine's backward-pass gradient. Every product and sum uses full-precision values; only the display is rounded (three decimals throughout this slide).
 - **Three highlight levels in `LayeredNet`** (optional props; other slides unchanged): lit, half-lit (`soft`, a path already followed) and focused (`focus`, the selected term's step), with an opacity transition. `InteractiveEquation` gained `rowClass` (a subdued row) and `rowMore` (which rows still have terms to come). The network drawing helpers moved from `Stage2.tsx` to `netdraw.tsx`.
 - **Tests.** `tests/unit/learning-stage2-section4.test.ts` (4): path structure, every term's value from its own numbers, products and sums against the engine for every weight and house, and that rounded terms would not give the same total. The Slide 8 browser test follows all six steps, checks highlights, revisiting and the sum against the engine.
+
+## ADR-125 — 2026-12-02 — Stage 2, Sections 5–6 redesigned; Section 7 removed
+- **Decision (requested).** Stage 2 now has 10 slides and 6 sections. Slide 9 (Section 5, Backpropagation) and Slide 10 (Section 6, Tracing one weight’s gradient) are rebuilt; the former Slide 11, "Putting it together" (Section 7), is removed: its route answers "not found", and its content belongs to Stage 3. Stage 3 stays "not yet available" and is not linked.
+- **Section 5 (`section5.tsx`).**
+  - The forward pass, layer by layer: inputs, H, G, output, loss. Values appear only as each layer is reached, with packets carrying the previous layer's outputs and the weighted sums and activations written out. Play advances one layer every 2.6 s; Pause, Resume, Replay and "Next layer" are available.
+  - "Why go backwards": the purpose of backpropagation, ∂ and partial derivatives, variable vs value vs derivative vs gradient, and the two visual codes (solid and above for forward; dashed purple and below for backward).
+  - Four backward stages as calculation cards, revealed one at a time:
+    1. ∂L/∂ŷ.
+    2. ∂L/∂a and ∂L/∂z for G1 and G2.
+    3. For H1 and H2: each route via G1 and G2, their Σ, then the sigmoid.
+    4. The weight rule, derived from z_j = Σ w·a + b, then all ten weight gradients in three groups (input → H, H → G, G → Out), with "Finish this group".
+  - Each card's derivation (`buildItems`) states what is calculated, why, the relationship, the differentiation steps, the numbers, the meaning, and how the result is used next. Gradients stay on the network (∂L/∂z under neurons, ∇ on connections, backward connections dashed). Any card, including earlier stages', can be reopened without changing progress.
+  - All values are the engine's backward pass for the house; route contributions are engine ∂L/∂z × weight, and unit tests check every displayed relationship.
+- **Section 6 (`section6.tsx`).** Starts from Section 5's final state, shared through `backprop.ts` (the house and whether the pass was completed): the network with all forward values, ∂L/∂z and ten ∇ labels, nothing replayed. If opened directly, the same state is computed from the engine.
+  - Select any weight (A → H1 to start) to see its paths from `weightChain`. Select one path (the others stay half-lit and their equation rows muted) or all of them.
+  - Select any term for Section 4's five-part explanation (`TermDetail`), plus its place in the path.
+  - Path contributions, their sum and the engine's gradient are shown side by side.
+  - It ends with the transition to Stage 3 and its question.
+- **Shared changes.**
+  - A muted equation row now uses the muted text colour instead of opacity, so it keeps WCAG contrast.
+  - `TermDetail` (Section 4) is exported and takes an optional extra part.
+- **Tests.**
+  - `tests/unit/learning-stage2-section5.test.ts` (4).
+  - Slides 9 and 10 rewritten in `learning-stage2.spec.ts`: forward pacing and controls, every value, persistence, revisiting, the ten gradients, the hand-over to Section 6, all ten weights inspected, paths, terms, totals, and no parameter changes.
+  - Navigation updated to 10 slides.
