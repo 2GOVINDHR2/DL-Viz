@@ -1660,3 +1660,21 @@ Also clarified:
 - **Tests.**
   - Unit: running products equal the engine at G; the two paths' shares add up to the engine at H1 and at the weight; and a single share differs from the total.
   - Browser: the panel's parts and the roles (incoming, local, propagated) against the engine; dotted factors; strip values and selection; the share note at H1.
+
+## ADR-127 — 2026-12-02 — Sections 4 and 5 merged: backpropagation as a sequence of equations, each factor derived below the equation
+- **Decision (requested).** The paths slide (Section 4) and the backpropagation slide (Section 5) become one slide, Section 4 "Backpropagation through a deeper network" (passage 8). The inspection slide becomes Section 5 "Tracing one weight's gradient" (passage 9). Stage 2 now has nine passages in five sections.
+- **One equation, one panel.** Each step shows one chain-rule equation (`InteractiveEquation`) with a derivation panel immediately below it (`DerivationPanel`, `derive.tsx`). The panel replaces `TermDetail`, `ComponentPanel` and the strips.
+  - For a selected factor, it shows Original operation → Differentiate → Substitute → Result → Contribution, written as equations.
+  - For the result or a path, it shows Chain rule → Substitute → Result → Engine.
+  - Factors that are gradients calculated earlier (`kind: 'grad'`) show their own equation and can be opened.
+- **Steps (`section4.tsx`).**
+  - A: the forward pass, layer by layer (play, pause, resume, replay, next layer).
+  - B: one path, H1 → G1.
+  - C: A → H1, path 1 lit and path 2 subdued, then the reverse, then both summed.
+  - D: the backward pass in four stages. These are ∂L/∂ŷ; then ∂L/∂a_G and ∂L/∂z_G; then ∂L/∂a_H, a sum over G1 and G2, and ∂L/∂z_H; then the ten weight gradients, layer by layer.
+  - Each stage reveals one equation at a time ("Calculate the next"), and Next waits for all of them. The calculated gradients stay on the network and in a list of chips, and any of them can be reopened. In the last stage, a weight can also be selected on the network.
+- **Engine.** `backChains` (`chain.ts`) builds the backward steps from `factors`, which `weightChain` now also uses. Every step carries the engine's value from `traceHouse`.
+- **Section 5 (`section5.tsx`, formerly `section6.tsx`).** Unchanged in behaviour, except that the selected factor is explained by the same `DerivationPanel`.
+- **Tests.**
+  - Unit: `tests/unit/learning-stage2-backprop.test.ts`. It checks step order and stages; that every equation equals the engine for all houses; and that reused gradients are the earlier steps' values.
+  - Browser: slides 8 and 9 rewritten; navigation updated to nine passages; the accessibility and layout loops updated.

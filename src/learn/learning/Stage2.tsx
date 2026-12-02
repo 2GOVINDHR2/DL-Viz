@@ -1,17 +1,16 @@
 /**
- * Learning phase · How Neural Networks Learn · Stage 2: Gradients and Backpropagation (ADR-121). Ten slides in
+ * Learning phase · How Neural Networks Learn · Stage 2: Gradients and Backpropagation (ADR-121). Nine slides in
  * the shared passage shell, under the stage bar, continuing Stage 1's experiment: the same houses and the same loss.
  *
  * 1–3   Section 1 (`section1.tsx`, ADR-123): nudging w or b; ΔMSE/Δw and ∂MSE/∂w; the gradient as a tangent's slope.
  * 4–5   Section 2 (`section2.tsx`, ADR-123): a photo editor's two steps; the chain x → a → L (a = 2x, L = a²).
  * 6     The chain rule on x → a → L, with the equation itself as the control.
  * 7     A 2–2–1 network: select a weight, follow its effect forward to the prediction and the loss.
- * 8     A 2–2–2–1 network (`section4.tsx`, ADR-124): one path for a second-layer weight, then a first-layer weight's
- *       two paths followed one at a time, and why their contributions add.
- * 9     Backpropagation (`section5.tsx`, ADR-125): the forward pass layer by layer, then the backward pass as four
- *       calculation stages ending in all ten weight gradients.
- * 10    Tracing one weight's gradient (`section6.tsx`, ADR-125): Section 5's finished network, any weight, any path,
- *       any term; then the question that leads to Stage 3. (The former "Putting it together" slide was removed.)
+ * 8     Backpropagation through a deeper network (`section4.tsx`, ADR-127): the forward pass, one path, two paths,
+ *       then the backward pass in four stages ending in all ten weight gradients, every step an equation whose
+ *       factors open their derivation.
+ * 9     Tracing one weight's gradient (`section5.tsx`): Section 4's finished network, any weight, any path, any
+ *       factor, with the same derivation panel; then the question that leads to Stage 3.
  *
  * Every number comes from the engine (`gradients.ts`) or is a chain-rule term built from the engine's forward values
  * (`chain.ts`); the unit tests check that the terms multiply out to the engine's own gradients. Nothing on these
@@ -32,9 +31,8 @@ import { Closing } from './Stage1';
 import { Guide, type Step } from './guide';
 import { S1Nudge, S2Graph, S2Rate } from './section1';
 import { S3Chain, S3Photo } from './section2';
-import { S6Paths } from './section4';
-import { S5Backprop } from './section5';
-import { S6Inspect } from './section6';
+import { S4Backprop } from './section4';
+import { S5Inspect } from './section5';
 import { StageBar } from './StageBar';
 import { HouseLine, HousePicker, NetDrawing, forwardPath, withWeight } from './netdraw';
 import './learning.css';
@@ -292,8 +290,7 @@ export const SECTIONS = [
   'Gradients on a single neuron',
   'The chain rule',
   'A 2–2–1 network',
-  'A deeper network: 2–2–2–1',
-  'Backpropagation',
+  'Backpropagation through a deeper network',
   'Tracing one weight’s gradient',
 ];
 
@@ -305,13 +302,12 @@ export const PASSAGES: Passage[] = [
   { title: 'A mathematical chain of effects', group: 2, Body: S3Chain },
   { title: 'The chain rule, step by step', group: 2, Body: S4 },
   { title: 'Following a weight through a 2–2–1 network', group: 3, Body: S5 },
-  { title: 'Paths through a 2–2–2–1 network', group: 4, Body: S6Paths },
-  { title: 'Backpropagation, step by step', group: 5, Body: S5Backprop },
-  { title: 'Tracing one weight’s gradient', group: 6, Body: S6Inspect },
+  { title: 'Backpropagation through a deeper network', group: 4, Body: S4Backprop },
+  { title: 'Tracing one weight’s gradient', group: 5, Body: S5Inspect },
 ];
 
 export function LearningStage2({ passage }: { passage: number }) {
-  if (PASSAGES.length !== LEARNING_STAGE2_PASSAGES) throw new Error('Stage 2 must have 10 passages');
+  if (PASSAGES.length !== LEARNING_STAGE2_PASSAGES) throw new Error('Stage 2 must have 9 passages');
   return (
     <div className="lr" data-page="learning-stage-2">
       <StageBar current={2} />

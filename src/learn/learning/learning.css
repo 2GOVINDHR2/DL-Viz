@@ -555,7 +555,7 @@
 }
 /* Seven sections on one row, each as wide as its passages. */
 [data-page='learning-stage-2-passages'] .p21-progress {
-  grid-template-columns: 3fr 3fr 1fr 1fr 1fr 1fr;
+  grid-template-columns: 3fr 3fr 1fr 1fr 1fr;
   gap: var(--lv-s2);
 }
 .lr-houses-pick {
@@ -1677,4 +1677,94 @@
 .lr-sum-rules {
   margin: 0;
   padding-left: 1.2em;
+}
+
+/* ------------------------------------------------------------------ Section 4: backpropagation through a deeper network (ADR-127) */
+.lr-s4 {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--lv-s5);
+  align-items: start;
+}
+.lr-s4-net > * + * {
+  margin-top: var(--lv-s2);
+}
+.lr-s4-bar {
+  margin-top: var(--lv-s3);
+}
+.lr-s4-lead {
+  margin: var(--lv-s2) 0;
+  max-width: 90ch;
+}
+/* The derivation panel, under the equation: labels on the left, equations on the right. */
+.lr-dv {
+  margin-top: var(--lv-s3);
+  padding: var(--lv-s3) var(--lv-s4);
+  border: 2px solid var(--lv-focus);
+  border-radius: var(--lv-radius);
+  background: var(--lv-surface);
+}
+.lr-dv-empty {
+  border-style: dashed;
+  border-color: var(--lv-border);
+  color: var(--lv-muted);
+}
+.lr-dv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--lv-s2);
+  margin-bottom: var(--lv-s2);
+}
+.lr-dv-grid {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: 6px var(--lv-s3);
+  margin: 0;
+}
+.lr-dv-grid dt {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--lv-muted);
+  padding-top: 4px;
+}
+.lr-dv-grid dd {
+  margin: 0;
+}
+.lr-dv-math {
+  display: block;
+  margin: 0;
+  font-family: var(--lv-mono);
+  font-size: 1.02rem;
+  line-height: 1.9;
+}
+.lr-dv-note {
+  color: var(--lv-muted);
+  font-size: 0.92rem;
+}
+.lr-dv .lr-dv-note .lr-math {
+  background: none;
+  padding: 0 var(--lv-s3);
+}
+.lr-dv-result {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 2px solid var(--lv-text);
+  border-radius: 6px;
+  font-family: var(--lv-mono);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.8;
+}
+.lr-dv-sel {
+  font-weight: 700;
+  outline: 2px solid var(--lv-focus);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+.lr-dv-in {
+  text-decoration: underline dotted var(--lv-weight) 2px;
+  text-underline-offset: 4px;
 }

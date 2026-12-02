@@ -5,7 +5,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { allWeights, introChain, weightChain, weightInfo } from '../../src/learn/learning/chain';
+import { allWeights, backChains, introChain, weightChain, weightInfo } from '../../src/learn/learning/chain';
 import { HOUSES, START, START_NETS, runNetwork } from '../../src/learn/learning/experiment';
 import { f3, lakh } from '../../src/learn/learning/format';
 import {
@@ -33,21 +33,21 @@ const lit = (page: Page, n: number, id: string) =>
     .first()
     .getAttribute('data-lit');
 
-test('navigation: Stage 2 in the stage bar, its ten passages, Stage 1 as a link', async ({ page }) => {
+test('navigation: Stage 2 in the stage bar, its nine passages, Stage 1 as a link', async ({ page }) => {
   await page.goto(P(1));
   const bar = page.locator('[data-value="stage-bar"]');
   await expect(bar.locator('[data-stage="2"]')).toHaveAttribute('aria-current', 'step');
   await expect(bar.locator('[data-stage="3"]')).toContainText('not yet available');
   await expect(bar.locator('[data-stage="3"] a')).toHaveCount(0);
-  await expect(page.locator('.p21-seg')).toHaveCount(10);
+  await expect(page.locator('.p21-seg')).toHaveCount(9);
   await expect(page.locator('[data-value="passage-count"]')).toContainText('Stage 2 · Section 1');
   await expect(page.locator('main')).toContainText('Learning · How Neural Networks Learn · Stage 2');
-  for (let n = 2; n <= 10; n++) {
+  for (let n = 2; n <= 9; n++) {
     await page.locator('[data-control="p21-next"]').click();
-    await expect(page.locator('[data-value="passage-count"]')).toContainText(`Passage ${n} of 10`);
+    await expect(page.locator('[data-value="passage-count"]')).toContainText(`Passage ${n} of 9`);
   }
   await expect(page.locator('[data-control="p21-next"]')).toBeDisabled();
-  await page.goto('/#/learning/how-networks-learn/stage-2/11');
+  await page.goto('/#/learning/how-networks-learn/stage-2/10');
   await expect(page.locator('main')).toContainText(/not found/i);
   await page.goto(P(1));
   await bar.locator('[data-control="stage-link:1"]').click();
@@ -412,269 +412,156 @@ test('7: 2–2–1: a selected weight lights its forward path; values and a trie
   await expect(s.locator('[data-value="closing"]')).toBeVisible();
 });
 
-test('8: 2–2–2–1, guided: one path for H1 → G1, then A → H1’s two paths one at a time, then their sum', async ({
+test('8: forward refresher, one path, two paths, then the backward pass as equations with a derivation panel', async ({
   page,
 }) => {
+  test.setTimeout(120_000);
   await page.goto(P(8));
   const s = passage(page, 8);
   const t = traceHouse(N2221, HOUSES[0]);
   const one = weightChain('n2221', N2221, t, 'H1', 'G1');
   const two = weightChain('n2221', N2221, t, 'A', 'H1');
-  const eq = s.locator('[data-equation="s6"]');
-  const terms = eq.locator('.eq-term');
-  const state = (id: string) => lit(page, 8, id);
-  const explain = s.locator('[data-value="s6-explain"]');
-  // Guided only: no free connection selection, no "reveal all".
-  await expect(s.locator('[data-control^="edge:"]')).toHaveCount(0);
-  await expect(s.locator('[data-control="s6-reveal-all"]')).toHaveCount(0);
+  const steps = backChains('n2221', N2221, t);
+  const eq = s.locator('[data-equation="bp"]');
+  const c = (k: string) => s.locator(`[data-control="${k}"]`).first().click();
+  const panel = s.locator('[data-value="bp-derive"]');
+  const result = s.locator('[data-value="bp-derive-result"]');
 
-  // Step 1: H1 → G1, one path of four terms; the first term explained in five parts.
-  await expect(s.locator('[data-value="s6-step"]')).toContainText('Step 1 of 6');
+  // A · Forward refresher: layer by layer, each layer's equation with the engine's values; Next waits for it.
+  await expect(s.locator('[data-value="bp-step"]')).toContainText('1/9');
+  await expect(s.locator('[data-control="bp-next"]')).toBeDisabled();
+  await expect(s.locator('[data-value="fwd-in"]')).toContainText(`A = area ÷ 100 = ${fixed3(t.x[0])}`);
+  await c('bp-fwd-next');
+  for (const [j, n] of ['H1', 'H2'].entries())
+    await expect(s.locator(`[data-value="fwd-${n}"]`)).toContainText(`= ${fixed3(t.layers[0].a[j])}`);
+  await c('bp-fwd-next');
+  for (const [j, n] of ['G1', 'G2'].entries())
+    await expect(s.locator(`[data-value="fwd-${n}"]`)).toContainText(`= ${fixed3(t.layers[1].a[j])}`);
+  await c('bp-fwd-next');
+  await expect(s.locator('[data-value="fwd-Out"]')).toContainText(`= ${fixed3(t.yhat)}`);
+  await c('bp-fwd-next');
+  await expect(s.locator('[data-value="fwd-L"]')).toContainText(`= ${fixed3(t.loss)}`);
+  await expect(s.locator('[data-value="node-L"]')).toHaveText(fixed3(t.loss));
+  // Replay starts again from the inputs and plays; pause holds the layer; resume runs on to the loss.
+  const fwd = s.locator('[data-value="bp-forward"]');
+  await c('bp-replay');
+  await expect(s.locator('[data-control="bp-play"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(fwd).toHaveAttribute('data-stage', '1', { timeout: 10_000 });
+  await c('bp-play');
+  await expect(s.locator('[data-control="bp-play"]')).toContainText('Resume');
+  const held = await fwd.getAttribute('data-stage');
+  await page.waitForTimeout(3000);
+  await expect(fwd).toHaveAttribute('data-stage', held!);
+  await c('bp-play');
+  await expect(fwd).toHaveAttribute('data-stage', '4', { timeout: 20_000 });
+
+  // B · One path: H1 → G1, four factors; every kind of factor is derived in the panel.
+  await c('bp-next');
   await expect(eq.locator('[data-row]')).toHaveCount(1);
-  await expect(terms).toHaveCount(4);
-  for (const id of ['H1', 'H1-G1', 'G1', 'G1-Out', 'Out', 'Out-L', 'L'])
-    expect(await state(id), id).toBe('true');
-  for (const id of ['G2', 'A-H1', 'H1-G2']) expect(await state(id), id).toBe('false');
-  await expect(explain).toHaveAttribute('data-kind', 'loss');
-  await expect(s.locator('[data-value="s6-term-result"]')).toHaveText(
-    `2 × (${f3(t.yhat)} − ${t.y}) = ${fixed3(2 * (t.yhat - t.y))}`,
-  );
-  for (const k of ['Measures', 'Formula', 'Numbers', 'In backprop'])
-    await expect(explain).toContainText(k, { ignoreCase: true });
-  await expect(explain).toContainText('Squared-error loss');
-  await expect(s.locator('[data-value="s6-role-in"]')).toHaveText('1.000');
-  await expect(s.locator('[data-value="s6-role-out"]')).toHaveText(fixed3(t.dyhat));
-  await eq.locator('[data-control="s6-term:0:2"]').click();
-  await expect(explain).toHaveAttribute('data-kind', 'sigmoid');
-  const aG1 = t.layers[1].a[0];
-  await expect(s.locator('[data-value="s6-term-result"]')).toContainText(
-    `${f3(aG1)} × (1 − ${f3(aG1)}) = ${fixed3(aG1 * (1 - aG1))}`,
-  );
-  await expect(s.locator('[data-neuron="G1"]')).toHaveAttribute('data-focus', 'true');
-  // The factors before it are the incoming gradient (dotted): ∂L/∂a_G1 = ∂L/∂ŷ × w(G1→Out), the engine's value.
-  await expect(eq.locator('.eq-frac-in')).toHaveCount(2);
-  await expect(s.locator('[data-value="s6-role-in"]')).toHaveText(fixed3(t.back[2].dIn[0]));
-  await expect(s.locator('[data-value="s6-role-out"]')).toHaveText(fixed3(t.back[1].dz[0]));
-  await expect(s.locator('[data-value="s6-role-engine"]')).toContainText(`= ${fixed3(t.back[1].dz[0])}`);
-  expect(one.rows).toHaveLength(1);
-  expect(one.total).toBeCloseTo(t.back[1].dw[0][0], 9);
-  await expect(s.locator('[data-value="s6-one-total"]')).toContainText(`= ${fixed3(one.total)}`);
-  await expect(s.locator('[data-value="s6-one-strip-3"]')).toHaveText(fixed3(one.rows[0].product));
-  // A strip row selects its factor in the equation.
-  await s.locator('[data-control="s6-one-strip:1"]').click();
-  await expect(explain).toHaveAttribute('data-kind', 'out');
+  await expect(eq.locator('.eq-term')).toHaveCount(4);
+  const kinds = ['loss', 'out', 'sigmoid', 'weight'];
+  for (const [k, term] of one.rows[0].terms.entries()) {
+    await c(`bp-term:0:${k}`);
+    await expect(panel).toHaveAttribute('data-kind', kinds[k]);
+    for (const part of ['Original operation', 'Differentiate', 'Substitute', 'Result', 'Contribution'])
+      await expect(panel).toContainText(part, { ignoreCase: true });
+    await expect(result).toContainText(`= ${fixed3(term.value)}`);
+    await expect(s.locator('[data-value="bp-derive-contrib"]')).toContainText(`= ${fixed3(one.total)}`);
+    // The factors before it are the incoming gradient.
+    await expect(eq.locator('.eq-frac-in')).toHaveCount(k);
+  }
+  await c('bp-term:0:2');
+  const a = t.layers[1].a[0];
+  await expect(s.locator('[data-value="bp-derive-sub"]')).toContainText(`${fixed3(a)} × (1 − ${fixed3(a)})`);
+  await c('bp-lhs');
+  await expect(result).toContainText(fixed3(one.total));
+  await expect(s.locator('[data-value="bp-derive-engine"]')).toContainText(fixed3(t.back[1].dw[0][0]));
 
-  // Step 2: A → H1; H1 feeds both G1 and G2 (half-lit); no route highlighted yet.
-  await s.locator('[data-control="s6-next"]').click();
-  await expect(s.locator('[data-value="s6-two-routes"]')).toBeVisible();
-  for (const id of ['A', 'A-H1', 'H1']) expect(await state(id), id).toBe('true');
-  for (const id of ['G1', 'G2', 'H1-G1', 'H1-G2']) expect(await state(id), id).toBe('soft');
+  // C · Two paths of A → H1: path 1 lit, path 2 subdued; then path 2; then both, summed.
+  await c('bp-next');
+  await expect(eq.locator('[data-row]')).toHaveCount(2);
+  await expect(eq.locator('[data-row="1"]')).toHaveClass(/eq-row-soft/);
+  for (const id of ['G1', 'H1-G1']) expect(await lit(page, 8, id), id).toBe('true');
+  for (const id of ['G2', 'H1-G2']) expect(await lit(page, 8, id), id).toBe('soft');
+  await c('bp-next');
+  await expect(eq.locator('[data-row="0"]')).toHaveClass(/eq-row-soft/);
+  for (const id of ['G2', 'H1-G2']) expect(await lit(page, 8, id), id).toBe('true');
+  for (const id of ['G1', 'H1-G1']) expect(await lit(page, 8, id), id).toBe('soft');
+  await c('bp-next');
+  await expect(panel).toHaveAttribute('data-kind', 'result');
+  for (const [i, r] of two.rows.entries())
+    await expect(s.locator(`[data-value="bp-derive-row-${i}"]`)).toContainText(`= ${fixed3(r.product)}`);
+  await expect(result).toContainText(`= ${fixed3(two.total)}`);
+  await expect(s.locator('[data-value="bp-derive-engine"]')).toContainText(fixed3(t.back[0].dw[0][0]));
+  expect(two.total).toBeCloseTo(t.back[0].dw[0][0], 9);
 
-  // Step 3: path 1 only, revealed one term at a time; Next waits for all six.
-  await s.locator('[data-control="s6-next"]').click();
-  await expect(terms).toHaveCount(1);
-  await expect(s.locator('[data-control="s6-next"]')).toBeDisabled();
-  for (const id of ['A-H1', 'H1-G1', 'G1', 'G1-Out']) expect(await state(id), id).toBe('true');
-  for (const id of ['G2', 'H1-G2', 'G2-Out']) expect(await state(id), id).toBe('false');
-  for (let k = 2; k <= 6; k++) {
-    await s.locator('[data-control="s6-reveal"]').click();
-    await expect(terms).toHaveCount(k);
-    // The new term is explained at once, with its actual number.
-    await expect(s.locator('[data-value="s6-term-result"]')).toContainText(
-      fixed3(two.rows[0].terms[k - 1].value),
+  // D · Backward pass, four stages. Next waits until the stage's equations are all calculated.
+  const check = async (id: string) => {
+    const st = steps.find((x) => x.id === id)!;
+    await expect(s.locator(`[data-control="bp-item:${id}"]`)).toBeVisible();
+    await c(`bp-item:${id}`);
+    await expect(panel).toHaveAttribute('data-kind', 'result');
+    await expect(result).toContainText(fixed3(st.chain.total));
+    await expect(s.locator('[data-value="bp-derive-engine"]')).toContainText(fixed3(st.engine));
+  };
+  await c('bp-next');
+  await check('dyhat');
+  expect(steps[0].engine).toBe(t.dyhat);
+  await c('bp-term:0:0');
+  await expect(panel).toHaveAttribute('data-kind', 'loss');
+  await expect(s.locator('[data-value="bp-derive-sub"]')).toContainText(`2 × (${fixed3(t.yhat)} − ${t.y})`);
+  for (const [stage, n] of [
+    [2, 4],
+    [3, 4],
+    [4, 10],
+  ] as const) {
+    await c('bp-next');
+    await expect(s.locator('[data-control="bp-next"]')).toBeDisabled();
+    for (let k = 1; k < n; k++) await c('bp-calc');
+    for (const st of steps.filter((x) => x.stage === stage)) await check(st.id);
+    if (stage === 2) {
+      // ∂L/∂z_G1 reuses ∂L/∂a_G1: a gradient calculated earlier, with its own equation one click away.
+      await c('bp-item:dz-G1');
+      await c('bp-term:0:0');
+      await expect(panel).toHaveAttribute('data-kind', 'grad');
+      await expect(result).toContainText(fixed3(t.back[2].dIn[0]));
+      await c('bp-open');
+      await expect(eq.locator('.eq-term')).toHaveCount(2);
+      await expect(result).toContainText(fixed3(t.back[2].dIn[0]));
+    }
+    if (stage === 3) {
+      // ∂L/∂a_H1 is a sum over G1 and G2; each contribution is shown.
+      await c('bp-item:da-H1');
+      await expect(eq.locator('[data-row]')).toHaveCount(2);
+      await expect(result).toContainText(fixed3(t.back[1].dIn[0]));
+    }
+  }
+  await expect(s.locator('[data-control="bp-next"]')).toBeDisabled();
+  await expect(s.locator('[data-value="closing"]')).toContainText('All ten weight gradients');
+  // All ten persist on the network and can be inspected from it.
+  for (const [f, to] of allWeights('n2221')) {
+    const wi = weightInfo('n2221', N2221, f, to);
+    await expect(s.locator(`[data-value="edge-label-${f}-${to}"]`)).toHaveText(
+      `∇ ${fixed3(t.back[wi.layer].dw[wi.j][wi.i])}`,
     );
   }
-  await expect(s.locator('[data-value="s6-p1"]')).toContainText(`= ${fixed3(two.rows[0].product)}`);
-  let run = 1;
-  for (const [k, x] of two.rows[0].terms.entries()) {
-    run *= x.value;
-    await expect(s.locator(`[data-value="s6-strip-1-${k}"]`)).toHaveText(fixed3(run));
-  }
-  // At H1 the running product is path 1's share; the panel shows the engine's full ∂L/∂a_H1 beside it.
-  await s.locator('[data-control="s6-strip-1:3"]').click();
-  await expect(s.locator('[data-value="s6-role-engine"]')).toContainText(
-    `over both paths, from the engine: ${fixed3(t.back[1].dIn[0])}`,
-  );
-  await expect(s.locator('[data-value="s6-role-out"]')).toHaveText(
-    fixed3(t.back[1].dz[0] * N2221[1].w[0][0]),
-  );
-  await expect(s.locator('[data-value="s6-val-lhs"]')).toHaveText('?');
-  // Revisit an earlier term: explanation and focus change, nothing is hidden or reset.
-  await eq.locator('[data-control="s6-term:0:1"]').click();
-  await expect(explain).toHaveAttribute('data-kind', 'out');
-  await expect(s.locator('[data-value="s6-term-result"]')).toContainText('= 90.000');
-  await expect(terms).toHaveCount(6);
-  await expect(s.locator('[data-control="s6-next"]')).toBeEnabled();
-
-  // Step 4: path 2 lit, path 1 kept half-lit; the same reveal.
-  await s.locator('[data-control="s6-next"]').click();
-  await expect(eq.locator('[data-row]')).toHaveCount(2);
-  await expect(eq.locator('[data-row="0"]')).toHaveClass(/eq-row-soft/);
-  for (const id of ['G2', 'H1-G2', 'G2-Out']) expect(await state(id), id).toBe('true');
-  for (const id of ['G1', 'H1-G1', 'G1-Out']) expect(await state(id), id).toBe('soft');
-  for (let k = 2; k <= 6; k++) await s.locator('[data-control="s6-reveal"]').click();
-  await expect(terms).toHaveCount(12);
-  await expect(s.locator('[data-value="s6-p2"]')).toContainText(`= ${fixed3(two.rows[1].product)}`);
-  await eq.locator('[data-control="s6-term:0:3"]').click();
-  await expect(explain).toHaveAttribute('data-kind', 'between');
-  await expect(terms).toHaveCount(12);
-  await eq.locator('[data-control="s6-term:1:3"]').click();
-  await expect(s.locator('[data-value="s6-term-result"]')).toContainText('= −3.000');
-  await expect(s.locator('[data-edge="H1-G2"]')).toHaveClass(/p22-edge-focus/);
-
-  // Step 5: both paths lit; the sum equals the engine's gradient.
-  await s.locator('[data-control="s6-next"]').click();
-  for (const id of ['G1', 'G2', 'H1-G1', 'H1-G2', 'G1-Out', 'G2-Out'])
-    expect(await state(id), id).toBe('true');
-  const engine = t.back[0].dw[0][0];
-  expect(two.rows).toHaveLength(2);
-  expect(two.rows[0].product + two.rows[1].product).toBeCloseTo(engine, 9);
-  await expect(s.locator('[data-value="s6-sum-total"]')).toContainText(`= ${fixed3(two.total)}`);
-  await expect(s.locator('[data-value="s6-engine"]')).toContainText(`= ${fixed3(engine)}: the same number`);
-  await expect(s.locator('[data-value="s6-val-lhs"]')).toHaveText(fixed3(two.total));
-  await expect(s.locator('[data-value="s6-sum"]')).toContainText('Why the two paths add');
-
-  // Step 6: comparison and recap; Back returns without losing anything.
-  await s.locator('[data-control="s6-next"]').click();
-  await expect(s.locator('[data-value="s6-compare"]')).toContainText('One downstream path');
-  await expect(s.locator('[data-value="s6-compare"]')).toContainText('Sum of two chain-rule products');
-  await expect(s.locator('[data-value="closing"]')).toContainText(
-    'A weight can influence the loss through one or more downstream paths.',
-  );
-  await expect(s.locator('[data-control="s6-next"]')).toBeDisabled();
-  await s.locator('[data-control="s6-back"]').click();
-  await s.locator('[data-control="s6-back"]').click();
-  await expect(terms).toHaveCount(12);
-  await expect(s.locator('[data-step][data-done="true"]')).toHaveCount(3);
+  await edge(page, 8, 'R-H2');
+  await expect(s.locator('[data-control="bp-item:w-R-H2"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(result).toContainText(fixed3(t.back[0].dw[1][1]));
+  // Going back keeps everything calculated.
+  await c('bp-back');
+  await c('bp-next');
+  await expect(s.locator('[data-value="bp-computed"] [data-control^="bp-item:"]')).toHaveCount(19);
 });
 
-test('9: forward pass layer by layer (play, pause, resume, replay, step); then the four backward stages and all ten weight gradients', async ({
+test('9: inspect any weight: its paths, each factor derived in the same panel, the total against the engine', async ({
   page,
 }) => {
   test.setTimeout(120_000);
   await page.goto(P(9));
   const s = passage(page, 9);
-  const c = (k: string) => s.locator(`[data-control="${k}"]`).first().click();
-  const t = traceHouse(N2221, HOUSES[1]);
-  await s.locator('[data-control="s5-house:1"]').click();
-  // Nothing is computed yet: only the inputs are shown.
-  await expect(s.locator('[data-value="s5-forward"]')).toHaveAttribute('data-stage', '0');
-  await expect(s.locator('[data-value="node-A"]')).toHaveText(fixed3(t.x[0]));
-  await expect(s.locator('[data-value="node-H1"]')).toHaveCount(0);
-  await expect(s.locator('[data-value="node-Out"]')).toHaveCount(0);
-  await expect(s.locator('[data-control="s5-next"]')).toBeDisabled();
-  // Play advances on its own, layer by layer; pause stops it; resume continues.
-  await c('s5-play');
-  await expect(s.locator('[data-value="s5-forward"]')).toHaveAttribute('data-stage', '1', { timeout: 5000 });
-  await expect(s.locator('[data-value="node-H1"]')).toHaveText(fixed3(t.layers[0].a[0]));
-  await expect(s.locator('[data-value="node-G1"]')).toHaveCount(0);
-  await expect(s.locator('[data-value="s5-fwd-H1"]')).toContainText(`= ${fixed3(t.layers[0].z[0])}`);
-  await c('s5-play');
-  await page.waitForTimeout(3000);
-  await expect(s.locator('[data-value="s5-forward"]')).toHaveAttribute('data-stage', '1');
-  await c('s5-play');
-  await expect(s.locator('[data-value="s5-forward"]')).toHaveAttribute('data-stage', '2', { timeout: 5000 });
-  await c('s5-play'); // pause again, then step by hand
-  await c('s5-fwd-next');
-  await expect(s.locator('[data-value="s5-forward"]')).toHaveAttribute('data-stage', '3');
-  await expect(s.locator('[data-value="node-Out"]')).toHaveText(fixed3(t.yhat));
-  await expect(s.locator('[data-value="s5-fwd-G2"]')).toHaveCount(0);
-  await c('s5-fwd-next');
-  await expect(s.locator('[data-value="s5-fwd-L"]')).toContainText(`= ${fixed3(t.loss)}`);
-  await expect(s.locator('[data-value="node-L"]')).toHaveText(fixed3(t.loss));
-  // Replay starts again from the inputs.
-  await c('s5-replay');
-  await expect(s.locator('[data-value="s5-forward"]')).toHaveAttribute('data-stage', '0');
-  await expect(s.locator('[data-value="node-H1"]')).toHaveCount(0);
-  await c('s5-play');
-  for (let k = 0; k < 4; k++) await c('s5-fwd-next');
-  await c('s5-next');
-  await expect(s.locator('[data-value="s5-intro"]')).toContainText('∂ means a partial derivative');
-  await expect(s.locator('[data-back]')).toHaveCount(0);
-
-  // Stage 1: ∂L/∂ŷ, derived step by step, then the numbers.
-  await c('s5-next');
-  const explain = s.locator('[data-value="s5-explain"]');
-  await expect(explain).toHaveAttribute('data-item', 'dyhat');
-  await expect(explain).toContainText('The power rule');
-  await expect(s.locator('[data-value="s5-eq-dyhat"]')).toContainText(`= ${fixed3(t.dyhat)}`);
-  await expect(s.locator('[data-value="note-Out"]')).toContainText(fixed3(t.dyhat));
-  await expect(s.locator('[data-back]')).toHaveCount(1);
-
-  // Stage 2: G1 and G2; the output's gradient stays on the network.
-  await c('s5-next');
-  for (let k = 0; k < 3; k++) await c('s5-calc');
-  for (const [k, g] of ['G1', 'G2'].entries()) {
-    await expect(s.locator(`[data-value="s5-eq-da-${g}"]`)).toContainText(`= ${fixed3(t.back[2].dIn[k])}`);
-    await expect(s.locator(`[data-value="s5-eq-dz-${g}"]`)).toContainText(`= ${fixed3(t.back[1].dz[k])}`);
-    await expect(s.locator(`[data-value="note-${g}"]`)).toContainText(fixed3(t.back[1].dz[k]));
-  }
-  await expect(s.locator('[data-value="note-Out"]')).toContainText(fixed3(t.dyhat));
-  await expect(explain).toContainText('a(1 − a)');
-
-  // Stage 3: the two routes into each H neuron, then their sum, then the sigmoid.
-  await c('s5-next');
-  for (let k = 0; k < 7; k++) await c('s5-calc');
-  for (const [j, h] of ['H1', 'H2'].entries()) {
-    for (const [q, g] of ['G1', 'G2'].entries())
-      await expect(s.locator(`[data-value="s5-eq-via-${h}-${g}"]`)).toContainText(
-        `= ${fixed3(t.back[1].dz[q] * N2221[1].w[q][j])}`,
-      );
-    expect(t.back[1].dz[0] * N2221[1].w[0][j] + t.back[1].dz[1] * N2221[1].w[1][j]).toBeCloseTo(
-      t.back[1].dIn[j],
-      9,
-    );
-    await expect(s.locator(`[data-value="s5-eq-da-${h}"]`)).toContainText(`= ${fixed3(t.back[1].dIn[j])}`);
-    await expect(s.locator(`[data-value="s5-eq-dz-${h}"]`)).toContainText(`= ${fixed3(t.back[0].dz[j])}`);
-  }
-  // Revisit an earlier result: its derivation reopens; nothing is lost.
-  await s.locator('[data-control="s5-item:dyhat"]').click();
-  await expect(explain).toHaveAttribute('data-item', 'dyhat');
-  await expect(s.locator('[data-value="s5-cards"] .lr-s5-card')).toHaveCount(8);
-
-  // Stage 4: the rule, then the ten weights group by group, each equal to the engine's.
-  await c('s5-next');
-  await expect(explain).toHaveAttribute('data-item', 'rule');
-  await expect(explain).toContainText('∂zj/∂w(i→j) = ai');
-  await c('s5-calc');
-  await expect(s.locator('[data-value^="s5-eq-w-"]')).toHaveCount(1);
-  await expect(s.locator('[data-value="edge-label-A-H1"]')).toContainText('∇');
-  await expect(s.locator('[data-value="edge-label-H1-G1"]')).not.toContainText('∇');
-  await c('s5-group');
-  await expect(s.locator('[data-value^="s5-eq-w-"]')).toHaveCount(4);
-  await expect(s.locator('[data-group]')).toHaveCount(1);
-  await c('s5-group');
-  await c('s5-group');
-  await expect(s.locator('[data-value^="s5-eq-w-"]')).toHaveCount(10);
-  await expect(s.locator('[data-group]')).toHaveCount(3);
-  for (const [f, to] of allWeights('n2221')) {
-    const wi = weightInfo('n2221', N2221, f, to);
-    const dw = t.back[wi.layer].dw[wi.j][wi.i];
-    await expect(s.locator(`[data-value="s5-eq-w-${f}-${to}"]`)).toContainText(`= ${fixed3(dw)}`);
-    await expect(s.locator(`[data-value="edge-label-${f}-${to}"]`)).toHaveText(`∇ ${fixed3(dw)}`);
-  }
-  await expect(s.locator('[data-back]')).toHaveCount(11);
-  await expect(s.locator('[data-value="closing"]')).toContainText('No weight has changed');
-  await expect(s.locator('[data-step][data-done="true"]')).toHaveCount(6);
-
-  // Section 6 continues from here: the same house, the finished network, nothing replayed.
-  await page.locator('[data-control="p21-next"]').click();
-  const six = passage(page, 10);
-  await expect(six.locator('[data-value="s8-start"]')).toContainText('as Section 5 left it');
-  await expect(six.locator('[data-control="s8-house:1"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(six.locator('[data-value="node-Out"]')).toHaveText(fixed3(t.yhat));
-  await expect(six.locator('[data-value="note-H1"]')).toContainText(fixed3(t.back[0].dz[0]));
-});
-
-test('10: inspect any weight: its paths, each term, each contribution and the total against the engine', async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  await page.goto(P(10));
-  const s = passage(page, 10);
   const t = traceHouse(N2221, HOUSES[0]);
   const eq = s.locator('[data-equation="s8"]');
-  // Opened on its own: the same network, computed from the engine, with every gradient on it.
   await expect(s.locator('[data-value="s8-start"]')).toContainText('from the engine’s backward pass');
   for (const [f, to] of allWeights('n2221')) {
     const wi = weightInfo('n2221', N2221, f, to);
@@ -682,9 +569,8 @@ test('10: inspect any weight: its paths, each term, each contribution and the to
       `∇ ${fixed3(t.back[wi.layer].dw[wi.j][wi.i])}`,
     );
   }
-  // Every weight can be selected; its paths are weightChain's; the total equals the engine's gradient.
   for (const [f, to] of allWeights('n2221')) {
-    await edge(page, 10, `${f}-${to}`);
+    await edge(page, 9, `${f}-${to}`);
     const c = weightChain('n2221', N2221, t, f, to);
     const wi = weightInfo('n2221', N2221, f, to);
     const engine = t.back[wi.layer].dw[wi.j][wi.i];
@@ -692,38 +578,28 @@ test('10: inspect any weight: its paths, each term, each contribution and the to
     await expect(s.locator('[data-value="s8-weight"]')).toContainText(
       `Weight ${f} → ${to} = ${fixed3(wi.w)}`,
     );
-    await expect(s.locator('[data-control^="s8-path:"]')).toHaveCount(
-      c.rows.length > 1 ? c.rows.length + 1 : 1,
-    );
     await expect(eq.locator('[data-row]')).toHaveCount(c.rows.length);
     for (const [i, r] of c.rows.entries())
       await expect(s.locator(`[data-value="s8-path-${i}"]`)).toHaveText(fixed3(r.product));
     await expect(s.locator('[data-value="s8-engine"]')).toHaveText(fixed3(engine));
-    if (c.rows.length > 1)
-      await expect(s.locator('[data-value="s8-sum"]')).toContainText(`= ${fixed3(c.total)}`);
   }
   await expect(s.locator('[data-value="s8-seen"]')).toContainText('10 of 10');
 
-  // Paths of A → H1: select one, the other stays half-lit; then all together.
-  await edge(page, 10, 'A-H1');
+  await edge(page, 9, 'A-H1');
   await s.locator('[data-control="s8-path:1"]').click();
-  for (const id of ['G2', 'H1-G2', 'G2-Out']) expect(await lit(page, 10, id), id).toBe('true');
-  for (const id of ['G1', 'H1-G1', 'G1-Out']) expect(await lit(page, 10, id), id).toBe('soft');
-  await expect(eq.locator('[data-row="0"]')).toHaveClass(/eq-row-soft/);
-  // Every term of the selected path can be inspected, in full, with its place in the path.
+  for (const id of ['G2', 'H1-G2', 'G2-Out']) expect(await lit(page, 9, id), id).toBe('true');
+  for (const id of ['G1', 'H1-G1', 'G1-Out']) expect(await lit(page, 9, id), id).toBe('soft');
   const c = weightChain('n2221', N2221, t, 'A', 'H1');
   for (const [k, term] of c.rows[1].terms.entries()) {
     await eq.locator(`[data-control="s8-term:1:${k}"]`).click();
-    await expect(s.locator('[data-value="s6-term-result"]')).toContainText(fixed3(term.value));
-    await expect(s.locator('[data-value="s6-term-contribution"]')).toContainText(
+    await expect(s.locator('[data-value="s8-derive"]')).toHaveAttribute('data-kind', term.kind!);
+    await expect(s.locator('[data-value="s8-derive-result"]')).toContainText(fixed3(term.value));
+    await expect(s.locator('[data-value="s8-derive-contrib"]')).toContainText(
       `= ${fixed3(c.rows[1].product)}`,
     );
   }
-  await expect(s.locator('[data-control="s8-path:1"]')).toHaveAttribute('aria-pressed', 'true');
-  await s.locator('[data-control="s8-path:all"]').click();
-  for (const id of ['G1', 'G2']) expect(await lit(page, 10, id), id).toBe('true');
-  await expect(s.locator('[data-value="s8-explain"]')).toContainText('Each path’s product is added');
-  // The conclusion: a question, and Stage 3 named but not linked.
+  await eq.locator('[data-control="s8-lhs"]').click();
+  await expect(s.locator('[data-value="s8-derive-result"]')).toContainText(`= ${fixed3(c.total)}`);
   await expect(s.locator('[data-value="closing"]')).toContainText(
     'how can we use these gradients to improve the network’s predictions?',
   );
@@ -740,19 +616,22 @@ test('no slide changes a parameter: after every interaction the networks still c
   await page.goto(P(7));
   await passage(page, 7).locator('[data-control="edge:A-H1"]').click();
   await passage(page, 7).locator('[data-control="s5-try:0.1"]').click();
-  await page.goto(P(10));
-  for (const e of ['H1-G2', 'G2-Out', 'A-H1']) await edge(page, 10, e);
-  await passage(page, 10).locator('[data-control="s8-path:0"]').click();
+  await page.goto(P(8));
+  for (let k = 0; k < 4; k++) await passage(page, 8).locator('[data-control="bp-fwd-next"]').click();
+  for (let k = 0; k < 5; k++) await passage(page, 8).locator('[data-control="bp-next"]').click();
+  await page.goto(P(9));
+  for (const e of ['H1-G2', 'G2-Out', 'A-H1']) await edge(page, 9, e);
+  await passage(page, 9).locator('[data-control="s8-path:0"]').click();
   await page.locator('[data-control="passage:7"]').click();
   await passage(page, 7).locator('[data-control="s5-restore"]').click();
   await expect(passage(page, 7).locator('[data-value="node-Out"]')).toHaveText(
     f3(traceHouse(N221, HOUSES[0]).yhat),
   );
-  await page.locator('[data-control="passage:10"]').click();
-  await expect(passage(page, 10).locator('[data-value="node-Out"]')).toHaveText(
+  await page.locator('[data-control="passage:9"]').click();
+  await expect(passage(page, 9).locator('[data-value="node-Out"]')).toHaveText(
     fixed3(traceHouse(N2221, HOUSES[0]).yhat),
   );
-  await expect(passage(page, 10).locator('[data-value="s8-weight"]')).toContainText('A → H1 = 1.400');
+  await expect(passage(page, 9).locator('[data-value="s8-weight"]')).toContainText('A → H1 = 1.400');
 });
 
 test('accessibility of every slide after interaction, both themes (axe, WCAG 2.1 AA)', async ({ page }) => {
@@ -765,23 +644,27 @@ test('accessibility of every slide after interaction, both themes (axe, WCAG 2.1
     5: ['s3b-x-up'],
     6: ['s4-sym:a', 's4-term:0:0'],
     7: ['edge:A-H1', 's5-try:0.1'],
-    8: ['s6-term:0:2', 's6-next', 's6-next', 's6-reveal', 's6-reveal'],
-    9: [
-      's5-fwd-next',
-      's5-fwd-next',
-      's5-fwd-next',
-      's5-fwd-next',
-      's5-next',
-      's5-next',
-      's5-next',
-      's5-calc',
+    8: [
+      'bp-fwd-next',
+      'bp-fwd-next',
+      'bp-fwd-next',
+      'bp-fwd-next',
+      'bp-next',
+      'bp-term:0:2',
+      'bp-next',
+      'bp-next',
+      'bp-next',
+      'bp-next',
+      'bp-next',
+      'bp-calc',
+      'bp-term:0:0',
     ],
-    10: ['s8-path:1', 's8-term:1:2'],
+    9: ['s8-path:1', 's8-term:1:2'],
   };
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto('about:blank');
-    for (let n = 1; n <= 10; n++) {
+    for (let n = 1; n <= 9; n++) {
       await page.goto(P(n));
       await expect(page.locator(`[data-passage="${n}"] h1`)).toBeVisible();
       for (const c of act[n]) await passage(page, n).locator(`[data-control="${c}"]`).first().click();
@@ -811,18 +694,14 @@ test.describe('desktop layout', () => {
   ] as const) {
     test(`${w}×${h}: no slide overflows or clips a control; the page uses the width`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
-      for (let n = 1; n <= 10; n++) {
+      for (let n = 1; n <= 9; n++) {
         await page.goto(P(n));
         await expect(page.locator(`[data-passage="${n}"] h1`)).toBeVisible();
         if (n === 8) {
-          // The widest state: both paths, twelve terms.
+          // The widest state: both paths of A → H1, twelve factors, and the result derived.
           const c = (k: string) => passage(page, 8).locator(`[data-control="${k}"]`).click();
-          await c('s6-next');
-          await c('s6-next');
-          for (let k = 0; k < 5; k++) await c('s6-reveal');
-          await c('s6-next');
-          for (let k = 0; k < 5; k++) await c('s6-reveal');
-          await c('s6-next');
+          for (let k = 0; k < 4; k++) await c('bp-fwd-next');
+          for (let k = 0; k < 4; k++) await c('bp-next');
         }
         if (n === 2) {
           await passage(page, 2).locator('[data-control="s2a-example"]').click();
@@ -876,10 +755,10 @@ test.describe('desktop layout', () => {
     await inView('[data-passage="6"] [data-figure="layered-net"]');
     await page.goto(P(7));
     await inView('[data-passage="7"] [data-figure="layered-net"]');
+    await page.goto(P(8));
+    await inView('[data-passage="8"] [data-figure="layered-net"]');
+    await inView('[data-passage="8"] [data-control="bp-fwd-next"]');
     await page.goto(P(9));
     await inView('[data-passage="9"] [data-figure="layered-net"]');
-    await inView('[data-passage="9"] [data-control="s5-fwd-next"]');
-    await page.goto(P(10));
-    await inView('[data-passage="10"] [data-figure="layered-net"]');
   });
 });

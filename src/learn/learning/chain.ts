@@ -44,7 +44,7 @@ export interface Term {
    * What kind of step it is, and the full-precision numbers it is built from (for the detailed explanations of
    * ADR-124): the loss, the output's linear sum, a sigmoid, a weighted sum, or the weight's own input.
    */
-  kind?: 'loss' | 'out' | 'sigmoid' | 'between' | 'weight';
+  kind?: 'loss' | 'out' | 'sigmoid' | 'between' | 'weight' | 'grad';
   /** The neuron the step is about (for 'weight': the neuron the weight feeds), and the earlier neuron or input. */
   at?: string;
   from?: string;
@@ -168,9 +168,12 @@ function pathsToOut(net: NetId, id: string): string[][] {
   return layers[l + 1].flatMap((next) => pathsToOut(net, next).map((p) => [id, ...p]));
 }
 
-/** The chain rule for one weight, on one house's trace. */
-export function weightChain(net: NetId, layers: Layer[], t: Trace, from: string, to: string): Chain {
-  const W = weightInfo(net, layers, from, to);
+/**
+ * The local derivatives of a network on one house's trace, as chain-rule factors (ADR-127): the loss, the output's
+ * linear sum, each sigmoid, each weighted sum with respect to an activation or a weight. `weightChain` and
+ * `backChains` both build their equations from these, so every factor has one definition.
+ */
+export function factors(net: NetId, layers: Layer[], t: Trace) {
   const sym = {
     L: {
       id: 'L',
@@ -206,11 +209,11 @@ export function weightChain(net: NetId, layers: Layer[], t: Trace, from: string,
         marks: [n],
       };
     },
-    w: (): Sym => ({
+    w: (from: string, to: string): Sym => ({
       id: 'w',
       text: 'w',
       sub: `${from}→${to}`,
-      meaning: `the weight from ${from} to ${to}: w = ${f3(W.w)}`,
+      meaning: `the weight from ${from} to ${to}: w = ${f3(weightInfo(net, layers, from, to).w)}`,
       marks: [`${from}-${to}`],
     }),
   };
@@ -285,14 +288,15 @@ export function weightChain(net: NetId, layers: Layer[], t: Trace, from: string,
       nums: { w, a: out(net, t, prev) },
     };
   };
-  const wrtW = (): Term => {
+  const wrtW = (from: string, to: string): Term => {
+    const W = weightInfo(net, layers, from, to);
     const v = out(net, t, from);
     const [lf] = at(net, from);
     const target = to === 'Out' ? sym.yhat : sym.z(to);
     return {
       key: `d${to === 'Out' ? 'yhat' : `z_${to}`}/dw`,
       num: target,
-      den: sym.w(),
+      den: sym.w(from, to),
       expr: to === 'Out' ? 'ŷ = Σ w·a + c (the output neuron)' : `z = Σ w·a + b (${to})`,
       uses: lf === 0 ? `input ${from} = ${f3(v)}` : `${from}'s output a = ${f3(v)}`,
       formula: lf === 0 ? `x(${from})` : `a(${from})`,
@@ -305,9 +309,15 @@ export function weightChain(net: NetId, layers: Layer[], t: Trace, from: string,
       nums: { x: v, w: W.w },
     };
   };
+  return { sym, lossTerm, outW, act, between, wrtW };
+}
+
+/** The chain rule for one weight, on one house's trace. */
+export function weightChain(net: NetId, layers: Layer[], t: Trace, from: string, to: string): Chain {
+  const { sym, lossTerm, outW, act, between, wrtW } = factors(net, layers, t);
   const rows: ChainRow[] =
     to === 'Out'
-      ? [{ label: '', terms: [lossTerm, wrtW()], product: 0 }]
+      ? [{ label: '', terms: [lossTerm, wrtW(from, to)], product: 0 }]
       : pathsToOut(net, to).map((path) => {
           // path = [to, …, last hidden]; walk back from the loss.
           const last = path[path.length - 1];
@@ -316,14 +326,14 @@ export function weightChain(net: NetId, layers: Layer[], t: Trace, from: string,
             terms.push(act(path[k]));
             if (k > 0) terms.push(between(path[k - 1], path[k]));
           }
-          terms.push(wrtW());
+          terms.push(wrtW(from, to));
           return { label: path.length > 1 ? `through ${path.slice(1).join(', ')}` : '', terms, product: 0 };
         });
   rows.forEach((r) => (r.product = prod(r.terms)));
   return {
     lhs: {
       num: sym.L,
-      den: sym.w(),
+      den: sym.w(from, to),
       meaning: `How much this house's loss changes when the weight from ${from} to ${to} changes slightly: its gradient.`,
     },
     rows,
@@ -351,4 +361,123 @@ export function rowMarks(row: ChainRow, from?: string): string[] {
   const s = new Set<string>(from ? [from] : []);
   row.terms.forEach((t) => t.marks.forEach((m) => s.add(m)));
   return [...s];
+}
+
+/* ------------------------------------------------------------------ the backward pass, step by step (ADR-127) */
+
+/** One calculation of the backward pass: its id, the equation that gives it, and the engine's own value. */
+export interface BackStep {
+  id: string;
+  /** 1 loss → output; 2 output → second hidden layer; 3 → first hidden layer; 4 weights. */
+  stage: 1 | 2 | 3 | 4;
+  /** Stage 4's group: 1 input → H, 2 H → G, 3 G → Out. */
+  group?: number;
+  chain: Chain;
+  /** The engine's backward-pass value for the same quantity. */
+  engine: number;
+}
+
+/**
+ * The backward pass of the 2–2–2–1 network as a sequence of equations, each built from factors the learner can
+ * select: a gradient already computed (kind 'grad', which refers back to its own step) times a local derivative,
+ * summed over the downstream neurons where there are several. Every equation's total equals the engine's value
+ * (checked by the unit tests); the earlier gradients it uses are the engine's.
+ */
+export function backChains(net: NetId, layers: Layer[], t: Trace): BackStep[] {
+  const { sym, lossTerm, outW, act, between, wrtW } = factors(net, layers, t);
+  const L = NODES[net];
+  const hidden = L.slice(1, -1);
+  // The engine's ∂L/∂a and ∂L/∂z for every hidden neuron, and ∂L/∂ŷ.
+  const dA = (n: string) => {
+    const [l, j] = at(net, n);
+    return t.back[l].dIn[j];
+  };
+  const dZ = (n: string) => {
+    const [l, j] = at(net, n);
+    return t.back[l - 1].dz[j];
+  };
+  /** A gradient computed in an earlier step, used as one factor of a later equation. */
+  const grad = (n: string, of: 'a' | 'z' | 'yhat', step: string): Term => {
+    const den = of === 'yhat' ? sym.yhat : of === 'a' ? sym.a(n) : sym.z(n);
+    const value = of === 'yhat' ? t.dyhat : of === 'a' ? dA(n) : dZ(n);
+    return {
+      key: `grad:${step}`,
+      num: sym.L,
+      den,
+      expr: '',
+      uses: '',
+      formula: '',
+      value,
+      meaning: 'A gradient already calculated earlier in the backward pass.',
+      marks: [n === 'yhat' ? 'Out' : n],
+      kind: 'grad',
+      at: of === 'yhat' ? 'Out' : n,
+      from: step,
+    };
+  };
+  const one = (
+    id: string,
+    stage: BackStep['stage'],
+    lhsDen: Sym,
+    terms: Term[],
+    engine: number,
+    group?: number,
+  ) => {
+    const product = prod(terms);
+    return {
+      id,
+      stage,
+      group,
+      chain: {
+        lhs: { num: sym.L, den: lhsDen, meaning: '' },
+        rows: [{ label: '', terms, product }],
+        total: product,
+      },
+      engine,
+    };
+  };
+  const steps: BackStep[] = [];
+  steps.push(one('dyhat', 1, sym.yhat, [lossTerm], t.dyhat));
+  // The last hidden layer: from ŷ to each neuron's activation, then through its sigmoid.
+  const last = hidden[hidden.length - 1];
+  for (const n of last) {
+    steps.push(one(`da-${n}`, 2, sym.a(n), [grad('yhat', 'yhat', 'dyhat'), outW(n)], dA(n)));
+    steps.push(one(`dz-${n}`, 2, sym.z(n), [grad(n, 'a', `da-${n}`), act(n)], dZ(n)));
+  }
+  // Earlier hidden layers: a sum over the neurons each one feeds.
+  for (let l = hidden.length - 2; l >= 0; l--) {
+    for (const n of hidden[l]) {
+      const rows = hidden[l + 1].map((g) => {
+        const terms = [grad(g, 'z', `dz-${g}`), between(n, g)];
+        return { label: `through ${g}`, terms, product: prod(terms) };
+      });
+      steps.push({
+        id: `da-${n}`,
+        stage: 3,
+        chain: {
+          lhs: { num: sym.L, den: sym.a(n), meaning: '' },
+          rows,
+          total: rows.reduce((s, r) => s + r.product, 0),
+        },
+        engine: dA(n),
+      });
+      steps.push(one(`dz-${n}`, 3, sym.z(n), [grad(n, 'a', `da-${n}`), act(n)], dZ(n)));
+    }
+  }
+  // Every weight: the gradient at its destination's weighted sum times the value at its source.
+  allWeights(net).forEach(([from, to]) => {
+    const wi = weightInfo(net, layers, from, to);
+    const dst = to === 'Out' ? grad('yhat', 'yhat', 'dyhat') : grad(to, 'z', `dz-${to}`);
+    steps.push(
+      one(
+        `w-${from}-${to}`,
+        4,
+        sym.w(from, to),
+        [dst, wrtW(from, to)],
+        t.back[wi.layer].dw[wi.j][wi.i],
+        wi.layer + 1,
+      ),
+    );
+  });
+  return steps;
 }
