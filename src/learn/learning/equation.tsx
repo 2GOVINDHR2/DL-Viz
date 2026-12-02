@@ -98,6 +98,7 @@ function Frac({
   onSel,
   name,
   value,
+  cls,
 }: {
   num: Sym;
   den: Sym;
@@ -107,9 +108,14 @@ function Frac({
   onSel: (k: string) => void;
   name: string;
   value?: string;
+  /** An extra class (e.g. a factor of the incoming gradient). */
+  cls?: string;
 }) {
   return (
-    <span className={`eq-frac${sel === barKey ? ' eq-frac-on' : ''}`} data-frac={barKey}>
+    <span
+      className={`eq-frac${sel === barKey ? ' eq-frac-on' : ''}${cls ? ` ${cls}` : ''}`}
+      data-frac={barKey}
+    >
       <SymButton s={num} sel={sel} onSel={onSel} name={name} />
       <button
         type="button"
@@ -145,6 +151,7 @@ export function InteractiveEquation({
   complete = true,
   rowClass,
   rowMore,
+  termClass,
 }: {
   chain: Chain;
   sel: EqSel;
@@ -163,6 +170,8 @@ export function InteractiveEquation({
   rowClass?: (row: number) => string | undefined;
   /** Whether a row ends in "× …" (terms still to come); by default, every row while the equation is incomplete. */
   rowMore?: (row: number) => boolean;
+  /** An extra class for one term (e.g. the factors that make up the incoming gradient). */
+  termClass?: (row: number, index: number) => string | undefined;
 }) {
   const show = (k: string) => showValues && (revealed ? revealed(k) : true);
   const allShown = chain.rows.every((r, ri) => r.terms.every((_, ti) => show(`term:${ri}:${ti}`)));
@@ -199,6 +208,7 @@ export function InteractiveEquation({
                     num={t.num}
                     den={t.den}
                     barKey={`term:${ri}:${ti}`}
+                    cls={termClass?.(ri, ti)}
                     barLabel={`Derivative of ${plain(t.num)} with respect to ${plain(t.den)}`}
                     sel={sel}
                     onSel={onSel}

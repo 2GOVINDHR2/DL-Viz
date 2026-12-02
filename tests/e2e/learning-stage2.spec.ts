@@ -439,14 +439,11 @@ test('8: 2–2–2–1, guided: one path for H1 → G1, then A → H1’s two pa
   await expect(s.locator('[data-value="s6-term-result"]')).toHaveText(
     `2 × (${f3(t.yhat)} − ${t.y}) = ${fixed3(2 * (t.yhat - t.y))}`,
   );
-  for (const k of [
-    'What is differentiated',
-    'What it tells us',
-    'Where the formula comes from',
-    'With the numbers',
-    'What it means here',
-  ])
+  for (const k of ['Measures', 'Formula', 'Numbers', 'In backprop'])
     await expect(explain).toContainText(k, { ignoreCase: true });
+  await expect(explain).toContainText('Squared-error loss');
+  await expect(s.locator('[data-value="s6-role-in"]')).toHaveText('1.000');
+  await expect(s.locator('[data-value="s6-role-out"]')).toHaveText(fixed3(t.dyhat));
   await eq.locator('[data-control="s6-term:0:2"]').click();
   await expect(explain).toHaveAttribute('data-kind', 'sigmoid');
   const aG1 = t.layers[1].a[0];
@@ -454,12 +451,18 @@ test('8: 2–2–2–1, guided: one path for H1 → G1, then A → H1’s two pa
     `${f3(aG1)} × (1 − ${f3(aG1)}) = ${fixed3(aG1 * (1 - aG1))}`,
   );
   await expect(s.locator('[data-neuron="G1"]')).toHaveAttribute('data-focus', 'true');
+  // The factors before it are the incoming gradient (dotted): ∂L/∂a_G1 = ∂L/∂ŷ × w(G1→Out), the engine's value.
+  await expect(eq.locator('.eq-frac-in')).toHaveCount(2);
+  await expect(s.locator('[data-value="s6-role-in"]')).toHaveText(fixed3(t.back[2].dIn[0]));
+  await expect(s.locator('[data-value="s6-role-out"]')).toHaveText(fixed3(t.back[1].dz[0]));
+  await expect(s.locator('[data-value="s6-role-engine"]')).toContainText(`= ${fixed3(t.back[1].dz[0])}`);
   expect(one.rows).toHaveLength(1);
   expect(one.total).toBeCloseTo(t.back[1].dw[0][0], 9);
   await expect(s.locator('[data-value="s6-one-total"]')).toContainText(`= ${fixed3(one.total)}`);
-  await expect(s.locator('[data-value="s6-one-multiply"]')).toContainText(
-    `The product, ${fixed3(one.rows[0].product)}`,
-  );
+  await expect(s.locator('[data-value="s6-one-strip-3"]')).toHaveText(fixed3(one.rows[0].product));
+  // A strip row selects its factor in the equation.
+  await s.locator('[data-control="s6-one-strip:1"]').click();
+  await expect(explain).toHaveAttribute('data-kind', 'out');
 
   // Step 2: A → H1; H1 feeds both G1 and G2 (half-lit); no route highlighted yet.
   await s.locator('[data-control="s6-next"]').click();
@@ -482,6 +485,19 @@ test('8: 2–2–2–1, guided: one path for H1 → G1, then A → H1’s two pa
     );
   }
   await expect(s.locator('[data-value="s6-p1"]')).toContainText(`= ${fixed3(two.rows[0].product)}`);
+  let run = 1;
+  for (const [k, x] of two.rows[0].terms.entries()) {
+    run *= x.value;
+    await expect(s.locator(`[data-value="s6-strip-1-${k}"]`)).toHaveText(fixed3(run));
+  }
+  // At H1 the running product is path 1's share; the panel shows the engine's full ∂L/∂a_H1 beside it.
+  await s.locator('[data-control="s6-strip-1:3"]').click();
+  await expect(s.locator('[data-value="s6-role-engine"]')).toContainText(
+    `over both paths, from the engine: ${fixed3(t.back[1].dIn[0])}`,
+  );
+  await expect(s.locator('[data-value="s6-role-out"]')).toHaveText(
+    fixed3(t.back[1].dz[0] * N2221[1].w[0][0]),
+  );
   await expect(s.locator('[data-value="s6-val-lhs"]')).toHaveText('?');
   // Revisit an earlier term: explanation and focus change, nothing is hidden or reset.
   await eq.locator('[data-control="s6-term:0:1"]').click();

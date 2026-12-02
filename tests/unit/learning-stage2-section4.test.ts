@@ -73,3 +73,27 @@ describe('the paths of the 2–2–2–1 network', () => {
     expect(c.total).toBeCloseTo(t.back[0].dw[0][0], 10);
   });
 });
+
+describe('the incoming gradient along a path (ADR-126)', () => {
+  it('running products reach the engine’s ∂L/∂a and ∂L/∂z at G; at H and the weight, the paths’ shares add up to it', () => {
+    for (const h of HOUSES) {
+      const t = traceHouse(net, h);
+      const c = weightChain('n2221', net, t, 'A', 'H1');
+      const runs = c.rows.map((r) => {
+        let g = 1;
+        return r.terms.map((x) => (g *= x.value));
+      });
+      // Path through G1 (k = 1: ∂L/∂a_G1, k = 2: ∂L/∂z_G1) and through G2: single routes, the engine's values.
+      expect(runs[0][0]).toBeCloseTo(t.dyhat, 10);
+      expect(runs[0][1]).toBeCloseTo(t.back[2].dIn[0], 9);
+      expect(runs[0][2]).toBeCloseTo(t.back[1].dz[0], 9);
+      expect(runs[1][1]).toBeCloseTo(t.back[2].dIn[1], 9);
+      expect(runs[1][2]).toBeCloseTo(t.back[1].dz[1], 9);
+      // From the branch on: each path holds a share; the shares add to the engine's ∂L/∂a_H1, ∂L/∂z_H1, ∂L/∂w.
+      expect(runs[0][3] + runs[1][3]).toBeCloseTo(t.back[1].dIn[0], 9);
+      expect(runs[0][4] + runs[1][4]).toBeCloseTo(t.back[0].dz[0], 9);
+      expect(runs[0][5] + runs[1][5]).toBeCloseTo(t.back[0].dw[0][0], 9);
+      expect(Math.abs(runs[0][3] - t.back[1].dIn[0])).toBeGreaterThan(1e-6);
+    }
+  });
+});

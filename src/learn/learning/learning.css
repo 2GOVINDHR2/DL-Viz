@@ -1515,3 +1515,166 @@
   font-weight: 700;
   color: var(--lv-muted);
 }
+
+/* ------------------------------------------------------------------ Section 4 component explanations (ADR-126) */
+/* Factors that make up the incoming gradient: dotted; the selected local derivative keeps the solid box. */
+.eq-frac-in {
+  border: 2px dotted var(--lv-weight);
+  border-radius: 8px;
+}
+.lr-eq-legend {
+  margin: var(--lv-s2) 0 0;
+  font-size: 0.92rem;
+  color: var(--lv-muted);
+}
+.lr-key-local,
+.lr-key-in {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: var(--lv-text);
+  font-weight: 600;
+}
+.lr-key-local {
+  border: 2px solid var(--lv-focus);
+}
+.lr-key-in {
+  border: 2px dotted var(--lv-weight);
+}
+.lr-d {
+  font-family: var(--lv-mono);
+  white-space: nowrap;
+}
+.lr-comp {
+  padding: var(--lv-s3);
+  border: 2px solid var(--lv-focus);
+  border-radius: var(--lv-radius);
+  background: var(--lv-surface);
+}
+.lr-comp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--lv-s2);
+  margin-bottom: var(--lv-s2);
+}
+.lr-comp-d {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.lr-comp-chip {
+  padding: 1px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--lv-border);
+  background: var(--lv-surface-2);
+  font-size: 0.85rem;
+}
+.lr-comp-chip-op {
+  border-color: var(--lv-weight);
+}
+.lr-comp-path {
+  font-size: 0.85rem;
+  color: var(--lv-muted);
+}
+.lr-comp-parts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--lv-s2) var(--lv-s3);
+  margin: 0;
+}
+.lr-comp-parts dt {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--lv-muted);
+  padding-top: 3px;
+}
+.lr-comp-parts dd {
+  margin: 0;
+  line-height: 1.5;
+}
+.lr-comp-math {
+  display: block;
+  font-family: var(--lv-mono);
+  font-size: 0.98rem;
+  line-height: 1.9;
+}
+.lr-comp-why {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.92rem;
+  color: var(--lv-muted);
+}
+.lr-role {
+  border-collapse: collapse;
+  font-family: var(--lv-mono);
+  font-size: 0.95rem;
+}
+.lr-role th {
+  padding: 2px var(--lv-s2) 2px 0;
+  text-align: left;
+  font-family: var(--lv-font);
+  font-weight: 600;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.lr-role td {
+  padding: 2px var(--lv-s2);
+}
+.lr-role td:last-child {
+  text-align: right;
+  font-weight: 700;
+}
+.lr-role-in td:nth-child(2) {
+  border: 2px dotted var(--lv-weight);
+}
+.lr-role-local td:nth-child(2) {
+  border: 2px solid var(--lv-focus);
+}
+.lr-role-out {
+  border-top: 2px solid var(--lv-text);
+}
+.lr-role-share {
+  font-family: var(--lv-font);
+  font-size: 0.8rem;
+  color: var(--lv-muted);
+}
+.lr-strip-list {
+  margin: 0;
+  padding-left: 1.6em;
+}
+.lr-strip-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 2px 0;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--lv-text);
+  font: inherit;
+  font-family: var(--lv-mono);
+  font-size: 0.92rem;
+  line-height: 1.8;
+  cursor: pointer;
+}
+.lr-strip-row:hover {
+  border-color: var(--lv-border);
+}
+.lr-strip-row[aria-pressed='true'] {
+  border-color: var(--lv-focus);
+  background: color-mix(in srgb, var(--lv-focus) 10%, var(--lv-surface));
+}
+.lr-strip-out {
+  font-weight: 700;
+}
+.lr-strip-local {
+  font-family: var(--lv-font);
+  font-size: 0.85rem;
+}
+.lr-sum-rules {
+  margin: 0;
+  padding-left: 1.2em;
+}

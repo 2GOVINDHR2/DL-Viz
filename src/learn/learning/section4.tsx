@@ -13,11 +13,11 @@
  * uses the full-precision values.
  */
 import { useMemo, useState, type ReactNode } from 'react';
-import { rowMarks, weightChain, type Chain, type ChainRow, type Term } from './chain';
+import { rowMarks, weightChain, weightInfo, type Chain, type ChainRow, type Term } from './chain';
 import { EquationExplain, InteractiveEquation, selectionMarks, type EqSel } from './equation';
-import { HOUSES, useNet } from './experiment';
+import { HOUSES, NODES, useNet } from './experiment';
 import { lakh } from './format';
-import { traceHouse } from './gradients';
+import { traceHouse, type Trace } from './gradients';
 import { Guide } from './guide';
 import { NetDrawing } from './netdraw';
 import { Closing } from './Stage1';
@@ -32,16 +32,10 @@ const STEPS = [
 ];
 
 const H = HOUSES[0];
-/** A small change of the weight, to show what each local derivative does to it. */
-const DW = 0.001;
 /** Three decimals throughout this slide, so path contributions and their sum read alike (132.481, −9.861). */
 const f3 = (v: number) => (v.toFixed(3) === '-0.000' ? '0.000' : v.toFixed(3)).replace('-', '−');
 /** A value in a sum: negative values in parentheses. */
 const term = (v: number) => (v < 0 ? `(${f3(v)})` : f3(v));
-const sig = (v: number) => {
-  const s = Math.abs(v) >= 0.01 || v === 0 ? v.toFixed(6) : v.toPrecision(4);
-  return s.replace('-', '−');
-};
 
 /* ================================================================== the explanation of one term */
 
@@ -357,44 +351,383 @@ export function TermDetail({ t, path, extra }: { t: Term; path: string; extra?: 
   );
 }
 
-/** What each term's numerator is, as a short name, for the "a small change travels" list. */
-const reached = (t: Term) =>
-  t.kind === 'loss' ? (
-    'L'
-  ) : t.kind === 'out' ? (
-    'ŷ'
-  ) : (
-    <>
-      {t.num.text}
-      <sub>{t.num.sub}</sub>
-    </>
-  );
+/* ================================================================== the gradient, propagated term by term */
 
-/** Why the terms of one path multiply: a small change of the weight, scaled step by step on its way to the loss. */
-function Multiply({ row, name, label }: { row: ChainRow; name: string; label: string }) {
-  const steps = [...row.terms].reverse();
-  let d = DW;
+/** "∂top/∂bottom" with subscripts. */
+const D = (top: ReactNode, bottom: ReactNode) => (
+  <span className="lr-d">
+    ∂{top}/∂{bottom}
+  </span>
+);
+const v = (letter: string, n: string) => (
+  <>
+    {letter}
+    <sub>{n}</sub>
+  </>
+);
+
+export interface Prop {
+  term: Term;
+  k: number;
+  /** The gradient arriving at this step (the product of the factors before it); 1 at the loss. */
+  incoming: number;
+  /** incoming × this local derivative. */
+  result: number;
+  inName: ReactNode;
+  outName: ReactNode;
+  /** The result is this path's share only (the quantity has more than one route to the loss). */
+  partial: boolean;
+  /** The engine's own value of the full quantity the result belongs to. */
+  full: number;
+}
+
+/** Where a node sits in the 2–2–2–1 network: its level (0 = inputs) and index. */
+const level = (id: string): [number, number] => {
+  const L = NODES.n2221.findIndex((ids) => ids.includes(id));
+  return [L, NODES.n2221[L].indexOf(id)];
+};
+
+/**
+ * Backpropagation along one path, factor by factor: each step multiplies the gradient arriving from the loss side
+ * by the step's local derivative. The running products use full precision; `full` is the engine's own value for
+ * the quantity reached (for H1 and the weight, the sum over every path, of which this path is a share).
+ */
+export function propagate(
+  row: ChainRow,
+  multi: boolean,
+  t: Trace,
+  layers: ReturnType<typeof useNet>,
+): Prop[] {
+  let g = 1;
+  let inName: ReactNode = <>∂L/∂L</>;
+  let branched = false;
+  return row.terms.map((term, k) => {
+    const at = term.at ?? '';
+    const from = term.from ?? '';
+    if (term.kind === 'between') branched = multi;
+    let outName: ReactNode;
+    let full: number;
+    if (term.kind === 'loss') {
+      outName = D('L', 'ŷ');
+      full = t.dyhat;
+    } else if (term.kind === 'out') {
+      const [l, j] = level(at);
+      outName = D('L', v('a', at));
+      full = t.back[l].dIn[j];
+    } else if (term.kind === 'sigmoid') {
+      const [l, j] = level(at);
+      outName = D('L', v('z', at));
+      full = t.back[l - 1].dz[j];
+    } else if (term.kind === 'between') {
+      const [l, j] = level(from);
+      outName = D('L', v('a', from));
+      full = t.back[l].dIn[j];
+    } else {
+      const wi = weightInfo('n2221', layers, from, at);
+      outName = D('L', v('w', `${from}→${at}`));
+      full = t.back[wi.layer].dw[wi.j][wi.i];
+    }
+    const incoming = g;
+    g *= term.value;
+    const p: Prop = { term, k, incoming, result: g, inName, outName, partial: branched, full };
+    inName = outName;
+    return p;
+  });
+}
+
+const KIND: Record<string, string> = {
+  loss: 'Squared-error loss',
+  out: 'Linear output, with respect to an activation',
+  sigmoid: 'Sigmoid derivative',
+  between: 'Weighted sum, with respect to an input activation',
+  weight: 'Weighted sum, with respect to a weight',
+};
+
+/** The selected factor, in five short parts: identity, what it measures, its formula, its numbers, its role. */
+function ComponentPanel({ p, path }: { p: Prop; path: string }) {
+  const { term: t } = p;
+  const n = t.nums ?? {};
+  const at = t.at ?? '';
+  const from = t.from ?? '';
+  const input = from === 'A' || from === 'R';
+  const src = input ? v('x', from) : v('a', from);
+  const local = D(
+    t.num.sub ? v(t.num.text, t.num.sub) : t.num.text,
+    t.den.sub ? v(t.den.text, t.den.sub) : t.den.text,
+  );
+  let where: ReactNode;
+  let measures: ReactNode;
+  let formula: ReactNode[];
+  let why: ReactNode;
+  let numbers: ReactNode;
+  let role: ReactNode;
+  switch (t.kind) {
+    case 'loss':
+      where = 'Loss L, from the output ŷ';
+      measures = (
+        <>
+          How much the loss changes when the prediction ŷ changes slightly (y = {n.y}, the target, is fixed).
+        </>
+      );
+      formula = [
+        <>
+          L = (ŷ − y)<sup>2</sup>
+        </>,
+        <>∂L/∂ŷ = 2(ŷ − y) · 1 = 2(ŷ − y)</>,
+      ];
+      why = <>Power rule on the square; the inner expression ŷ − y has derivative 1.</>;
+      numbers = (
+        <>
+          2 × ({f3(n.yhat)} − {n.y}) = {f3(t.value)}
+        </>
+      );
+      role = (
+        <>The first factor of every path: nothing comes before it, so the incoming gradient is ∂L/∂L = 1.</>
+      );
+      break;
+    case 'out':
+      where = <>Connection {at} → Out</>;
+      measures = (
+        <>How much the prediction changes when {at}’s activation changes, everything else held fixed.</>
+      );
+      formula = [
+        <>
+          ŷ = w(G1→Out)·{v('a', 'G1')} + w(G2→Out)·{v('a', 'G2')} + c
+        </>,
+        <>
+          ∂ŷ/∂{v('a', at)} = w({at}→Out)
+        </>,
+      ];
+      why = (
+        <>
+          The output is linear; only the term w·{v('a', at)} contains {v('a', at)}, and its derivative is the
+          weight.
+        </>
+      );
+      numbers = (
+        <>
+          w({at}→Out) = {f3(t.value)}
+        </>
+      );
+      role = <>Carries the gradient from the prediction back to {at}’s activation.</>;
+      break;
+    case 'sigmoid':
+      where = <>Neuron {at}</>;
+      measures = (
+        <>
+          How much {at}’s activation {v('a', at)} changes when its pre-activation {v('z', at)} changes.
+        </>
+      );
+      formula = [
+        <>
+          {v('a', at)} = σ({v('z', at)}) = 1 / (1 + e<sup>−z</sup>)
+        </>,
+        <>
+          dσ/dz = e<sup>−z</sup> / (1 + e<sup>−z</sup>)<sup>2</sup> = σ(z)(1 − σ(z))
+        </>,
+        <>
+          ∂{v('a', at)}/∂{v('z', at)} = {v('a', at)}(1 − {v('a', at)})
+        </>,
+      ];
+      why = (
+        <>
+          {at} applies a sigmoid to its weighted sum; to go from {v('a', at)} back to {v('z', at)} we cross
+          it.
+        </>
+      );
+      numbers = (
+        <>
+          {f3(n.a)} × (1 − {f3(n.a)}) = {f3(t.value)}
+        </>
+      );
+      role = (
+        <>
+          The incoming gradient is with respect to the activation {v('a', at)}; times this local derivative it
+          becomes a gradient with respect to the pre-activation {v('z', at)}.
+        </>
+      );
+      break;
+    case 'between':
+      where = (
+        <>
+          Connection {from} → {at}
+        </>
+      );
+      measures = (
+        <>
+          How much {at}’s weighted sum changes when {from}’s activation changes.
+        </>
+      );
+      formula = [
+        <>
+          {v('z', at)} = w(H1→{at})·{v('a', 'H1')} + w(H2→{at})·{v('a', 'H2')} + {v('b', at)}
+        </>,
+        <>
+          ∂{v('z', at)}/∂{v('a', from)} = w({from}→{at})
+        </>,
+      ];
+      why = (
+        <>
+          Only the term w({from}→{at})·{v('a', from)} contains {v('a', from)}; the weight is its multiplier.
+        </>
+      );
+      numbers = (
+        <>
+          w({from}→{at}) = {f3(t.value)}
+        </>
+      );
+      role = (
+        <>
+          Carries the gradient across the connection, from {at}’s pre-activation to {from}’s activation.
+        </>
+      );
+      break;
+    default:
+      where = (
+        <>
+          Connection {from} → {at} (the selected weight)
+        </>
+      );
+      measures = (
+        <>
+          How much {at}’s weighted sum changes when the weight w({from}→{at}) changes.
+        </>
+      );
+      formula = [
+        <>
+          {v('z', at)} = w({from}→{at})·{src} + (other terms) + {v('b', at)}
+        </>,
+        <>
+          ∂{v('z', at)}/∂w({from}→{at}) = {src}
+        </>,
+      ];
+      why = (
+        <>
+          The weight multiplies {src}, so its rate of change is {src}:{' '}
+          {input ? 'the input value' : `${from}’s activation`}.
+        </>
+      );
+      numbers = (
+        <>
+          {src} = {f3(t.value)}
+        </>
+      );
+      role = <>The last factor: it turns the gradient at {v('z', at)} into the gradient of the weight.</>;
+  }
   return (
-    <div className="lr-why" data-value={`${name}-multiply`}>
-      <p className="lr-why-title">Why the terms of {label} multiply</p>
-      <p>
-        Each quantity on the path is computed from the one before it, so a change is passed along and rescaled
-        at every step. Follow a change of {DW} in the weight:
-      </p>
-      <ol className="lr-ripple">
-        {steps.map((t, i) => {
-          const before = d;
-          d *= t.value;
+    <div className="lr-comp" aria-live="polite" data-value="s6-explain" data-kind={t.kind}>
+      <div className="lr-comp-head">
+        <span className="lr-comp-d">{local}</span>
+        <span className="lr-comp-chip">{where}</span>
+        <span className="lr-comp-chip lr-comp-chip-op">{KIND[t.kind ?? 'weight']}</span>
+        <span className="lr-comp-path">{path}</span>
+      </div>
+      <dl className="lr-comp-parts">
+        <dt>Measures</dt>
+        <dd>{measures}</dd>
+        <dt>Formula</dt>
+        <dd>
+          {formula.map((f, i) => (
+            <span key={i} className="lr-comp-math">
+              {f}
+            </span>
+          ))}
+          <span className="lr-comp-why">{why}</span>
+        </dd>
+        <dt>Numbers</dt>
+        <dd className="lr-comp-math" data-value="s6-term-result">
+          {numbers}
+        </dd>
+        <dt>In backprop</dt>
+        <dd>
+          <table className="lr-role" data-value="s6-role">
+            <tbody>
+              <tr className="lr-role-in">
+                <th scope="row">Incoming gradient</th>
+                <td>{p.inName}</td>
+                <td data-value="s6-role-in">{f3(p.incoming)}</td>
+              </tr>
+              <tr className="lr-role-local">
+                <th scope="row">× local derivative</th>
+                <td>{local}</td>
+                <td data-value="s6-role-local">{f3(t.value)}</td>
+              </tr>
+              <tr className="lr-role-out">
+                <th scope="row">= propagated gradient</th>
+                <td>
+                  {p.outName}
+                  {p.partial && <span className="lr-role-share"> (this path)</span>}
+                </td>
+                <td data-value="s6-role-out">{f3(p.result)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <span className="lr-comp-why">{role}</span>
+          <span className="lr-comp-why" data-value="s6-role-engine">
+            {p.partial ? (
+              <>
+                This path’s share. The full {p.outName}, over both paths, from the engine: {f3(p.full)}.
+              </>
+            ) : (
+              <>
+                Engine’s backward pass: {p.outName} = {f3(p.full)}.
+              </>
+            )}
+          </span>
+        </dd>
+      </dl>
+    </div>
+  );
+}
+
+/** Backpropagation along one path: each revealed factor turns the incoming gradient into the next one. */
+function Strip({
+  props,
+  row,
+  sel,
+  onSel,
+  name,
+  label,
+  shown,
+}: {
+  props: Prop[];
+  row: number;
+  sel: EqSel;
+  onSel: (k: string) => void;
+  name: string;
+  label: ReactNode;
+  shown: number;
+}) {
+  return (
+    <div className="lr-why lr-strip" data-value={name}>
+      <p className="lr-why-title">{label}</p>
+      <ol className="lr-strip-list">
+        {props.slice(0, shown).map((p) => {
+          const key = `term:${row}:${p.k}`;
           return (
-            <li key={i}>
-              {reached(t)} changes by {f3(t.value)} × {sig(before)} = <strong>{sig(d)}</strong>
+            <li key={p.k}>
+              <button
+                type="button"
+                className="lr-strip-row"
+                aria-pressed={sel === key}
+                onClick={() => onSel(key)}
+                data-control={`${name}:${p.k}`}
+              >
+                <span className="lr-strip-out">
+                  {p.outName}
+                  {p.partial && <sub className="lr-role-share">path</sub>}
+                </span>{' '}
+                = <span className="lr-strip-in">{p.inName}</span> ×{' '}
+                <span className="lr-strip-local">local</span> = {f3(p.incoming)} × {term(p.term.value)} ={' '}
+                <strong data-value={`${name}-${p.k}`}>{f3(p.result)}</strong>
+              </button>
             </li>
           );
         })}
       </ol>
-      <p>
-        So L changes by (product of the terms) × {DW}. The product, <strong>{f3(row.product)}</strong>, is the
-        loss change per unit of weight along {label}: the chain rule combines the local rates into one.
+      <p className="p21-hint">
+        Within a path each step multiplies: the incoming gradient (dotted in the equation) times the step’s
+        local derivative (solid).
       </p>
     </div>
   );
@@ -418,6 +751,9 @@ export function S6Paths() {
   const path1 = rowMarks(p1, 'A');
   const path2 = rowMarks(p2, 'A');
   const pathOne = rowMarks(one.rows[0], 'H1');
+  const propOne = useMemo(() => propagate(one.rows[0], false, t, layers), [one, t, layers]);
+  const prop1 = useMemo(() => propagate(two.rows[0], true, t, layers), [two, t, layers]);
+  const prop2 = useMemo(() => propagate(two.rows[1], true, t, layers), [two, t, layers]);
 
   // The equation shown in each step.
   const chain: Chain | null =
@@ -479,33 +815,30 @@ export function S6Paths() {
       : sel?.startsWith('term:1:')
         ? 'Path 2 (through G2)'
         : 'Path 1 (through G1)';
-  const selTerm = (() => {
+  const selAt = (() => {
     const m = sel && /^term:(\d+):(\d+)$/.exec(sel);
-    return m && chain ? chain.rows[Number(m[1])]?.terms[Number(m[2])] : undefined;
+    return m && chain && chain.rows[Number(m[1])]?.terms[Number(m[2])] ? [Number(m[1]), Number(m[2])] : null;
   })();
+  const selProp = selAt ? (phase === 0 ? propOne : selAt[0] === 0 ? prop1 : prop2)[selAt[1]] : undefined;
 
   const narrative: ReactNode[] = [
     <>
-      Start with a <strong>second-layer weight</strong>, H1 → G1. Its effect has only one way to reach the
-      loss: H1 → G1 → Out → L. The chain rule writes that route as a product of four local derivatives, one
-      per step. Select any term in the equation to read what it is.
+      A <strong>second-layer weight</strong>, H1 → G1: one route to the loss, H1 → G1 → Out → L, so one
+      product of four local derivatives. Select any factor.
     </>,
     <>
-      Now a <strong>first-layer weight</strong>, A → H1. It changes H1’s weighted sum, and so H1’s output. But
-      H1 is connected to <strong>both</strong> G1 and G2 (the half-lit connections), and both feed the output.
-      So a change in A → H1 can reach the loss along two different routes. We follow them one at a time.
+      A <strong>first-layer weight</strong>, A → H1. H1 feeds <strong>both</strong> G1 and G2 (half-lit), so a
+      change in this weight reaches the loss along two routes. We follow them one at a time.
     </>,
     <>
-      <strong>Path 1:</strong> A → H1 → G1 → Out → L. Reveal its terms one at a time, working backwards from
-      the loss: each term is one step of the path.
+      <strong>Path 1</strong>, A → H1 → G1 → Out → L. Reveal its factors from the loss backwards; each one
+      turns the incoming gradient into the next.
     </>,
     <>
-      <strong>Path 2:</strong> A → H1 → G2 → Out → L: another route by which the <em>same</em> weight affects
-      the loss. Path 1 stays in view, subdued. Reveal path 2’s terms the same way.
+      <strong>Path 2</strong>, A → H1 → G2 → Out → L: the same weight, another route. Path 1 stays in view.
     </>,
     <>
-      <strong>Both paths together.</strong> The full gradient of A → H1 is the sum of the two path
-      contributions.
+      <strong>Both paths.</strong> The weight’s gradient is the sum of the two path contributions.
     </>,
     <>
       <strong>Compare</strong> the two kinds of weight.
@@ -572,8 +905,16 @@ export function S6Paths() {
                 label={`Chain rule for the weight ${phase === 0 ? 'H1 to G1' : 'A to H1'}`}
                 complete={phase === 0 || phase >= 4}
                 rowMore={(r) => (phase === 2 ? k1 < n : phase === 3 && r === 1 ? k2 < n : false)}
-                rowClass={(r) => (phase === 3 && r === 0 ? 'eq-row-soft' : undefined)}
+                rowClass={(r) => (phase === 3 && r === 0 && selAt?.[0] !== 0 ? 'eq-row-soft' : undefined)}
+                termClass={(r, k) => (selAt && r === selAt[0] && k < selAt[1] ? 'eq-frac-in' : undefined)}
               />
+              {selAt && (
+                <p className="lr-eq-legend" data-value="s6-legend">
+                  <span className="lr-key-local">solid</span> the selected local derivative ·{' '}
+                  <span className="lr-key-in">dotted</span> the factors before it: their product is the
+                  incoming gradient
+                </p>
+              )}
               {phase === 2 && (
                 <p className="lr-eq-after" data-value="s6-next-path">
                   + (path 2, through G2: next step)
@@ -593,8 +934,8 @@ export function S6Paths() {
           <p className="p21-note lr-s6-narrative" data-value="s6-narrative">
             {narrative[phase]}
           </p>
-          {selTerm ? (
-            <TermDetail t={selTerm} path={pathName(sel)} />
+          {selProp ? (
+            <ComponentPanel p={selProp} path={pathName(sel)} />
           ) : chain && sel ? (
             <EquationExplain chain={chain} sel={sel} name="s6" empty={null} fmt={f3} />
           ) : null}
@@ -604,54 +945,84 @@ export function S6Paths() {
       <div className="lr-s6-below" aria-live="polite">
         {phase === 0 && (
           <div className="lr-s6-cards">
-            <Multiply row={one.rows[0]} name="s6-one" label="this path" />
+            <Strip
+              props={propOne}
+              row={0}
+              sel={sel}
+              onSel={setSel}
+              name="s6-one-strip"
+              label="Backpropagating along the path, from the loss to the weight"
+              shown={propOne.length}
+            />
             <p className="lr-why" data-value="s6-one-total">
               One path, so the gradient is this single product: ∂L/∂w<sub>H1→G1</sub> ={' '}
               <strong>{f3(one.total)}</strong>. The engine’s backward pass gives {f3(engineOne)}: the same.
             </p>
           </div>
         )}
-        {phase === 2 && k1 === n && (
+        {phase === 2 && (
           <div className="lr-s6-cards">
-            <Multiply row={p1} name="s6-p1" label="path 1" />
-            <p className="lr-why" data-value="s6-p1">
-              Path 1’s contribution: {p1.terms.map((x) => term(x.value)).join(' × ')} ={' '}
-              <strong>{f3(p1.product)}</strong>
-            </p>
+            <Strip
+              props={prop1}
+              row={0}
+              sel={sel}
+              onSel={setSel}
+              name="s6-strip-1"
+              label="Backpropagating along path 1"
+              shown={k1}
+            />
+            {k1 === n && (
+              <p className="lr-why" data-value="s6-p1">
+                Path 1’s contribution: {p1.terms.map((x) => term(x.value)).join(' × ')} ={' '}
+                <strong>{f3(p1.product)}</strong>
+              </p>
+            )}
           </div>
         )}
-        {phase === 3 && k2 === n && (
+        {phase === 3 && (
           <div className="lr-s6-cards">
-            <Multiply row={p2} name="s6-p2" label="path 2" />
-            <p className="lr-why" data-value="s6-p2">
-              Path 2’s contribution: {p2.terms.map((x) => term(x.value)).join(' × ')} ={' '}
-              <strong>{f3(p2.product)}</strong>. It shares three terms with path 1 (the loss, H1’s sigmoid,
-              the input) and differs where it passes through G2 instead of G1.
-            </p>
+            <Strip
+              props={prop2}
+              row={1}
+              sel={sel}
+              onSel={setSel}
+              name="s6-strip-2"
+              label="Backpropagating along path 2"
+              shown={k2}
+            />
+            {k2 === n && (
+              <p className="lr-why" data-value="s6-p2">
+                Path 2’s contribution: {p2.terms.map((x) => term(x.value)).join(' × ')} ={' '}
+                <strong>{f3(p2.product)}</strong>. It shares three terms with path 1 (the loss, H1’s sigmoid,
+                the input) and differs where it passes through G2 instead of G1.
+              </p>
+            )}
           </div>
         )}
         {phase >= 4 && (
           <div className="lr-s6-cards">
             <div className="lr-why" data-value="s6-sum">
               <p className="lr-why-title">Why the two paths add</p>
-              <p>
-                <strong>Within</strong> a path, each quantity is computed from the previous one, so the local
-                rates multiply. <strong>Across</strong> paths it is different: a change in A → H1 changes a
-                <sub>H1</sub> once, and that change travels along both routes at the same time. For a small
-                change Δw the loss changes by path 1’s effect <em>plus</em> path 2’s effect:
-              </p>
+              <ul className="lr-sum-rules">
+                <li>
+                  <strong>Within a path: multiply.</strong> Each step’s output is the next step’s input (chain
+                  rule).
+                </li>
+                <li>
+                  <strong>Across paths: add.</strong> The weight changes {v('a', 'H1')} once; that change
+                  reaches L through G1 <em>and</em> through G2 at the same time, and the two effects add up.
+                </li>
+              </ul>
               <p className="lr-math">
-                ΔL ≈ {term(p1.product)} × Δw + {term(p2.product)} × Δw = ({term(p1.product)} +{' '}
-                {term(p2.product)}) × Δw
+                ∂L/∂{v('w', 'A→H1')} = ∂L/∂{v('w', 'A→H1')}|<sub>G1</sub> + ∂L/∂{v('w', 'A→H1')}|<sub>G2</sub>
               </p>
               <p className="lr-math lr-math-key" data-value="s6-sum-total">
                 ∂L/∂w<sub>A→H1</sub> = path 1 + path 2 = {term(p1.product)} + {term(p2.product)} ={' '}
                 <strong>{f3(two.total)}</strong>
               </p>
               <p data-value="s6-engine">
-                The engine’s backward pass gives ∂L/∂w<sub>A→H1</sub> = {f3(engine)}: the same number. It is
-                the rate at which this house’s loss changes as the weight A → H1 changes, counting every route
-                the change can take.
+                Engine’s backward pass: ∂L/∂w<sub>A→H1</sub> = {f3(engine)}: the same number, the total rate
+                at which this house’s loss changes with the weight.
               </p>
             </div>
             {phase === 5 && (
