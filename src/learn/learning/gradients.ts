@@ -10,7 +10,7 @@
  */
 import type { ModelConfig } from '../../core/layers/model';
 import { probe } from '../engine/probe';
-import { HOUSES, MODEL, features, type House, type Layer, type Params } from './experiment';
+import { HOUSES, MODEL, features, runNetwork, type House, type Layer, type Params } from './experiment';
 
 export interface LayerForward {
   /** Pre-activation z = Σ w·input + b, per neuron. */
@@ -136,3 +136,71 @@ export function neuronGradients(p: Params, houses: readonly House[] = HOUSES) {
     db: g('GRAD_BIAS'),
   };
 }
+
+/* ------------------------------------------------------------------ Stage 2, Section 1 (ADR-123): Stage 1's neuron */
+
+/** Stage 1's neuron, price = w · area + b, written as one linear layer so the same engine trace reads it. */
+export const neuronLayers = (p: Params): Layer[] => [{ w: [[p.w]], b: [p.b], act: 'linear' }];
+
+export interface NeuronHouse {
+  house: House;
+  /** The engine's forward and backward record for this house. */
+  trace: Trace;
+  /** ∂ℓ/∂w and ∂ℓ/∂b for this house, from the engine's backward pass. */
+  dw: number;
+  db: number;
+}
+
+/**
+ * Stage 1's neuron on every house, in one engine run: each house's prediction, loss and gradient contributions, and
+ * the MSE and its gradients (the mean of the houses'). The same numbers as `runNetwork` and `neuronGradients`, with
+ * the per-house detail that Slide 2A shows.
+ */
+export function neuronDataset(p: Params, houses: readonly House[] = HOUSES) {
+  const traces = traceAll(
+    neuronLayers(p),
+    houses.map((h) => [h.area]),
+    houses.map((h) => h.actual),
+  );
+  const rows: NeuronHouse[] = traces.map((t, n) => ({
+    house: houses[n],
+    trace: t,
+    dw: t.back[0].dw[0][0],
+    db: t.back[0].db[0],
+  }));
+  const mean = (f: (r: NeuronHouse) => number) => rows.reduce((s, r) => s + f(r), 0) / rows.length;
+  return { rows, mse: mean((r) => r.trace.loss), dw: mean((r) => r.dw), db: mean((r) => r.db) };
+}
+
+/**
+ * The MSE as a function of the weight, with the bias held fixed: one engine run per sampled weight. For this linear
+ * neuron it is a convex quadratic in w (the tests check that its second differences are constant and positive).
+ */
+export function lossCurve(b: number, lo: number, hi: number, n = 81): { w: number; mse: number }[] {
+  return Array.from({ length: n }, (_, k) => {
+    const w = lo + ((hi - lo) * k) / (n - 1);
+    return { w, mse: runNetwork({ w, b }).mse };
+  });
+}
+
+/**
+ * Where the engine's ∂MSE/∂w is zero, with the bias held fixed: bisection on the sign of the engine's gradient.
+ * (For this neuron the gradient grows steadily with w, so there is exactly one such point: the curve's minimum.)
+ */
+export function zeroGradientW(b: number, lo = -2, hi = 2): number {
+  const g = (w: number) => neuronGradients({ w, b }).dw;
+  let a = lo;
+  let c = hi;
+  for (let k = 0; k < 60; k++) {
+    const m = (a + c) / 2;
+    if (g(m) < 0) a = m;
+    else c = m;
+  }
+  return (a + c) / 2;
+}
+
+export type Sign = 'negative' | 'zero' | 'positive';
+/** |∂MSE/∂w| below this counts as "about zero": with steps of 0.001 from 0.400 the closest weight is 0.403. */
+export const ZERO_TOL = 2;
+export const signOf = (g: number): Sign =>
+  Math.abs(g) < ZERO_TOL ? 'zero' : g < 0 ? 'negative' : 'positive';
