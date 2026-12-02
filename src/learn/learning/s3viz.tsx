@@ -6,7 +6,8 @@
  *   thickness for the magnitude), activations as neuron shading, forward values revealed layer by layer, gradients or
  *   changes on the connections, values or gradients travelling forwards or backwards, and selection of a connection
  *   (its weight) or a neuron (its bias and its computation).
- * - `ParamInspector`, `NeuronInspector`, `GradInspector`: what the selected element computes, with its numbers.
+ * - `ParamInspector`: a selected parameter's update, with its numbers (NeuronInspector and GradInspector were removed
+ *   with the old slides, ADR-131).
  *
  * Every number is passed in from the engine (`train.ts`, `gradients.ts`); nothing here computes a value of its own
  * beyond formatting and the products and sums the equations display.
@@ -84,9 +85,6 @@ const node = (n: string) => (n === 'Out' ? '\\text{Out}' : `\\text{${n}}`);
 /** A parameter's TeX name: w_{A→H1}, b_{H1}. */
 export const texName = (p: ParamRef) =>
   p.kind === 'w' ? `w_{${node(p.from!)}\\to ${node(p.to)}}` : `b_{${node(p.to)}}`;
-/** A neuron's output symbol: the inputs are x, the hidden neurons a, the output ŷ. */
-const outSym = (n: string) =>
-  n === 'A' || n === 'R' ? `x_{${node(n)}}` : n === 'Out' ? '\\hat y' : `a_{${node(n)}}`;
 
 /* ------------------------------------------------------------------ the network */
 
@@ -282,85 +280,6 @@ ${texName(p)}^{\\text{new}} &= ${tn(before, 4)} ${d < 0 ? '-' : '+'} ${tn(Math.a
             ? '∂L/∂θ < 0 → the update raises it ↑'
             : 'zero gradient → no change'}
       </p>
-    </div>
-  );
-}
-
-/** What a neuron computes: weighted sum, bias, pre-activation, activation (or the input / the prediction). */
-export function NeuronInspector({ id, layers, trace }: { id: string; layers: Layer[]; trace: Trace }) {
-  const l = LAYER_OF[id];
-  if (l === undefined) return null;
-  if (l === 0) {
-    const j = NODES.n2221[0].indexOf(id);
-    return (
-      <div className="s3-insp" data-value="insp-neuron" data-insp-neuron={id}>
-        <p className="s3-insp-head">Input {id}</p>
-        <Tex
-          block
-          tex={`${outSym(id)} = ${id === 'A' ? '\\text{area}\\div 100' : '\\text{rooms}'} = ${tn(trace.x[j])}`}
-        />
-      </div>
-    );
-  }
-  const j = NODES.n2221[l].indexOf(id);
-  const L = layers[l - 1];
-  const ins = NODES.n2221[l - 1];
-  const vals = l === 1 ? trace.x : trace.layers[l - 2].a;
-  const z = trace.layers[l - 1].z[j];
-  const a = trace.layers[l - 1].a[j];
-  const terms = ins.map((_, i) => `${tp(L.w[j][i], 2)}\\cdot ${tp(vals[i])}`).join(' + ');
-  const sym = ins.map((n) => `w_{${node(n)}\\to ${node(id)}}\\,${outSym(n)}`).join(' + ');
-  return (
-    <div className="s3-insp" data-value="insp-neuron" data-insp-neuron={id}>
-      <p className="s3-insp-head">
-        Neuron {id}: weighted sum, bias,{' '}
-        {id === 'Out' ? 'no activation (a price can be any number)' : 'sigmoid'}
-      </p>
-      <Tex
-        block
-        name="insp-neuron-math"
-        tex={`\\begin{aligned}
-z_{${node(id)}} &= ${sym} + b_{${node(id)}}\\\\
-&= ${terms} + ${tp(L.b[j], 2)} = ${tn(z)}\\\\
-${outSym(id)} &= ${id === 'Out' ? `z_{${node(id)}}` : `\\sigma(z_{${node(id)}}) = \\frac{1}{1+e^{-z}}`} = ${tn(a)}
-\\end{aligned}`}
-      />
-    </div>
-  );
-}
-
-/**
- * A parameter's gradient from the backward pass of one house: ∂L/∂w_{i→j} = ∂L/∂z_j · (input i), ∂L/∂b_j = ∂L/∂z_j.
- * With several traces (the three houses), the gradient of the mean loss is the mean of the per-house gradients.
- */
-export function GradInspector({ p, traces, mean }: { p: ParamRef; traces: Trace[]; mean?: number }) {
-  const l = p.layer;
-  const dz = traces.map((t) => t.back[l].dz[p.j]);
-  const inp = traces.map((t) => (p.kind === 'b' ? 1 : l === 0 ? t.x[p.i] : t.layers[l - 1].a[p.i]));
-  const one = traces.map((_, k) => dz[k] * inp[k]);
-  const zj = `z_{${node(p.to)}}`;
-  const src = p.kind === 'w' ? outSym(p.from!) : '1';
-  const g = mean ?? one[0];
-  return (
-    <div className="s3-insp" data-value="insp-grad" data-param={p.id}>
-      <p className="s3-insp-head">
-        Gradient of <Tex tex={texName(p)} />
-      </p>
-      <Tex
-        block
-        name="insp-grad-math"
-        tex={
-          traces.length === 1
-            ? `\\begin{aligned}
-\\frac{\\partial L}{\\partial ${texName(p)}} &= \\frac{\\partial L}{\\partial ${zj}}\\cdot \\frac{\\partial ${zj}}{\\partial ${texName(p)}} = \\frac{\\partial L}{\\partial ${zj}}\\cdot ${src}\\\\
-&= ${tp(dz[0])}\\times ${tp(inp[0])} = ${tn(one[0])}
-\\end{aligned}`
-            : `\\begin{aligned}
-\\frac{\\partial \\ell_n}{\\partial ${texName(p)}} &= \\frac{\\partial \\ell_n}{\\partial ${zj}}\\cdot ${src}: \\quad ${one.map((v) => tn(v)).join(',\\; ')}\\\\
-\\frac{\\partial L}{\\partial ${texName(p)}} &= \\tfrac13 \\textstyle\\sum_n \\frac{\\partial \\ell_n}{\\partial ${texName(p)}} = ${tn(g)}
-\\end{aligned}`
-        }
-      />
     </div>
   );
 }

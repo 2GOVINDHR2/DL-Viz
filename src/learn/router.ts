@@ -83,7 +83,7 @@ export const LEARNING_STAGE1_PASSAGES = 5;
 /** Number of passages of the Learning phase's Stage 2. */
 export const LEARNING_STAGE2_PASSAGES = 9;
 /** Number of passages of the Learning phase's Stage 3. */
-export const LEARNING_STAGE3_PASSAGES = 14;
+export const LEARNING_STAGE3_PASSAGES = 6;
 
 export const href = {
   home: '#/',

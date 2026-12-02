@@ -1769,3 +1769,25 @@ Also clarified:
 - **Tests.**
   - `learning-stage3.spec.ts`: 20 tests. The existing ones were updated for typeset formulas and collapsed panels.
   - New tests cover signed weights, the change chain on slide 1, the two outcomes and along-step curve on slide 7, the network matching the selected iteration and house on slide 11, the update phase's change labels, the shared selection across slides 12–14, chart picking, and the update inspection on slide 9.
+
+## ADR-131 — 2026-12-02 — Stage 3 redesigned: six slides in three sections
+- **Decision (requested).** The 14-slide Stage 3 (ADR-129, ADR-130) is replaced, not refined. The new stage starts from six learning objectives:
+  - **Updating network parameters:** 1 Why do parameters need updating? 2 How does gradient descent update parameters?
+  - **Understanding learning rates:** 3 The effect of learning rate. 4 Why does choosing the learning rate matter?
+  - **Watching a network learn:** 5 Watch the network learn. 6 Compare learning outcomes.
+- **Scope.**
+  - Model: Stage 2's 2–2–2–1 network from its starting parameters, the three houses, MSE. Nothing else.
+  - Three predefined learning rates, chosen from engine sweeps so that each shows its behaviour on this model: small η = 0.00002 (falls at every iteration, slowly), suitable η = 0.0002 (falls at every iteration, furthest), too large η = 0.0004 (overshoots: rises on about 100 of 200 iterations and ends above its start).
+  - No sliders: every choice is a button. Equations are KaTeX.
+  - The Training Lab, `train.ts`, the engine, and Stages 1–2 are unchanged.
+- **New modules.**
+  - `s3-runs.ts` (no CSS, tested directly): the network, data and rates; `evaluate` (engine forward pass + MSE); `firstUpdate` (the engine's first iteration at a rate); `along` (θ − α∇θL); `directionCurve`, `paramCurve` (engine probes); `comparison` (three independent 200-iteration `Trainer` runs, computed once); `lossHistory`, `paramsAt`; `behaviour` (rises, end, and a reading computed from the run's own losses, never from η).
+  - `s3-ui.tsx`: `PredBars` (predictions against targets, optionally against a reference), `RateChoice`, `RATE_COLOR`, `StepCurve` (a loss curve with update arrows).
+  - `s3-updating.tsx` (slides 1–2), `s3-rates.tsx` (3–4), `s3-watch.tsx` (5–6).
+- **Removed.** `s3-section1.tsx` … `s3-section5.tsx` (all 14 old slides), and `NeuronInspector` and `GradInspector` from `s3viz.tsx`, which only they used.
+- **Reused.** `Trainer`, `paramRefs`, `valueOf`, `withParam`, `housesData` (`train.ts`); `traceAll` (`gradients.ts`); `START_NETS`, `HOUSES` (`experiment.ts`); `LiveNet`, `ParamInspector`, `Tex`, `Change` (`s3viz.tsx`); `Choices`, `useTicker`, `fx`, `lrText` (`s3common.tsx`); `HousePicker`; `RunsChart`; `Disclosure`; `Closing`.
+- **Shared-component change.** `RunsChart` gained an optional `colors` prop (replaces its palette when given). Its default is unchanged.
+- **Tests.**
+  - `learning-stage3-claims.test.ts` rewritten: every slide's claim computed through `s3-runs.ts` (with `learning-stage3-train.test.ts`: 21 tests).
+  - `learning-stage3.spec.ts` rewritten (14 tests): navigation (six passages, `/stage-3/7` not found, no sliders), each slide's numbers against independent engine runs in the test, slide 5's Start/Pause/Resume/Reset and its independent per-rate runs, slide 6's comparison and lab link, the Training Lab, axe in both themes, layout at five widths.
+  - Values from 200-iteration runs are compared with a 0.2 % relative tolerance (the large rate's rise count within 5) because Node's and Chromium's `Math.exp` can differ in the last bit; single-update values are compared exactly.

@@ -35,6 +35,7 @@ export function RunsChart({
   onPick,
   emphasis,
   offset,
+  colors,
 }: {
   series: Series[];
   title: string;
@@ -60,6 +61,8 @@ export function RunsChart({
   emphasis?: number;
   /** The number of the first position (overrides start0), e.g. 600 for a run's later part. */
   offset?: number;
+  /** One colour per series (default: the chart's own palette); line patterns still differ. */
+  colors?: string[];
 }) {
   const o = offset ?? (start0 ? 0 : 1);
   const W = 560;
@@ -145,7 +148,7 @@ export function RunsChart({
             key={s.label}
             d={s.values.map((v, i) => `${i ? 'L' : 'M'}${x(i)},${y(v)}`).join(' ')}
             fill="none"
-            stroke={COLORS[k % COLORS.length]}
+            stroke={(colors ?? COLORS)[k % (colors ?? COLORS).length]}
             strokeWidth={emphasis === undefined ? 2.5 : emphasis === k ? 3.5 : 1.8}
             strokeDasharray={DASHES[k % DASHES.length]}
             opacity={emphasis === undefined || emphasis === k ? 1 : 0.35}
@@ -161,7 +164,7 @@ export function RunsChart({
               cx={x(marker)}
               cy={y(series[emphasis].values[marker])}
               r={5.5}
-              fill={COLORS[emphasis % COLORS.length]}
+              fill={(colors ?? COLORS)[emphasis % (colors ?? COLORS).length]}
               stroke="var(--lv-surface)"
               strokeWidth={2}
               data-value="chart-point"
@@ -195,7 +198,7 @@ export function RunsChart({
                 y1="4"
                 x2="28"
                 y2="4"
-                stroke={COLORS[k % COLORS.length]}
+                stroke={(colors ?? COLORS)[k % (colors ?? COLORS).length]}
                 strokeWidth="2.5"
                 strokeDasharray={DASHES[k % DASHES.length]}
               />

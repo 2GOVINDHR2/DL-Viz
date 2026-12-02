@@ -2101,3 +2101,81 @@
 .s3-insp .s3-tex-block .katex {
   font-size: 1.04em;
 }
+
+/* ================================================================== Stage 3, six slides (ADR-131) */
+.s3-bar-ref {
+  fill: none;
+  stroke: var(--lv-muted);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+.s3-bar-err {
+  font-family: var(--lv-mono);
+  font-size: 12px;
+  fill: var(--lv-muted);
+}
+.s3-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin: 0 3px 0 8px;
+  vertical-align: middle;
+}
+.s3-swatch-bar {
+  background: var(--lv-input);
+}
+.s3-swatch-ref {
+  border: 2px dashed var(--lv-muted);
+}
+.s3-key-target {
+  width: 18px;
+  border-top: 3px solid var(--lv-text);
+}
+.s3-rate::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.s3-rate-small::before {
+  background: var(--lv-input);
+}
+.s3-rate-suitable::before {
+  background: var(--lv-correct);
+}
+.s3-rate-large::before {
+  background: var(--lv-incorrect);
+}
+.s3-rate-val {
+  font-weight: 400;
+  font-size: 0.85em;
+  color: var(--lv-muted);
+}
+.s3-points {
+  margin: var(--lv-s2) 0 0;
+  padding-left: 1.3em;
+}
+.s3-points li + li {
+  margin-top: 4px;
+}
+.s3-chain-line {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.s3-kv-wide {
+  font-size: 0.9rem;
+}
+.s3-kv-wide dd {
+  font-family: inherit;
+}
+.s3-takeaways {
+  margin: 0;
+  padding-left: 1.3em;
+}
+.s3-takeaways li + li {
+  margin-top: 4px;
+}
