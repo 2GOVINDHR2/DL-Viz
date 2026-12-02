@@ -555,7 +555,7 @@
 }
 /* Seven sections on one row, each as wide as its passages. */
 [data-page='learning-stage-2-passages'] .p21-progress {
-  grid-template-columns: 3fr 3fr 1fr 1fr 1fr 1fr 1fr;
+  grid-template-columns: 3fr 3fr 1fr 1fr 1fr 1fr;
   gap: var(--lv-s2);
 }
 .lr-houses-pick {
@@ -1366,13 +1366,18 @@
   font-size: 1.1rem;
   line-height: 1.8;
 }
-.eq-row-soft {
-  opacity: 0.55;
-  transition: opacity 0.35s;
+/* A path already followed: muted, but every symbol keeps a readable contrast (not opacity). */
+.eq-row-soft .eq-sym,
+.eq-row-soft .eq-op,
+.eq-row-soft .eq-paren,
+.eq-row-soft .eq-val {
+  color: var(--lv-muted);
 }
-.eq-row-soft:focus-within,
-.eq-row-soft:hover {
-  opacity: 1;
+.eq-row-soft .eq-bar span {
+  background: var(--lv-muted);
+}
+.eq-row-soft .eq-bar[aria-pressed='true'] span {
+  background: var(--lv-focus);
 }
 .lr-term-detail .lr-term-path {
   font-weight: 400;
@@ -1437,4 +1442,76 @@
   font-size: 0.95rem;
   line-height: 1.8;
   padding-left: 1.6em;
+}
+
+/* ------------------------------------------------------------------ Stage 2, Sections 5–6 (ADR-125) */
+.lr-s5 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--lv-s5);
+  align-items: start;
+}
+.lr-s5-main > * + * {
+  margin-top: var(--lv-s3);
+}
+.lr-s5-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  gap: var(--lv-s2);
+}
+.lr-s5-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: var(--lv-s2) var(--lv-s3);
+  border: 1.5px solid var(--lv-border);
+  border-left: 4px solid var(--lv-weight);
+  border-radius: var(--lv-radius-sm);
+  background: var(--lv-surface);
+  color: var(--lv-text);
+  font: inherit;
+  font-family: var(--lv-mono);
+  font-size: 0.95rem;
+  line-height: 1.8;
+  cursor: pointer;
+}
+.lr-s5-card[aria-pressed='true'] {
+  border-color: var(--lv-focus);
+  border-left-color: var(--lv-weight);
+  background: color-mix(in srgb, var(--lv-focus) 10%, var(--lv-surface));
+}
+.lr-s5-group {
+  margin: var(--lv-s2) 0 4px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--lv-muted);
+}
+.lr-s5-earlier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.lr-s5-earlier .lr-step {
+  border: 1px solid var(--lv-border);
+}
+.lr-deriv-steps {
+  margin: 0;
+  padding-left: 1.3em;
+}
+.lr-deriv-steps li + li {
+  margin-top: 4px;
+}
+.lr-s8-paths {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lv-s2);
+}
+.lr-s5-lab {
+  font-family: var(--lv-font);
+  font-weight: 700;
+  color: var(--lv-muted);
 }

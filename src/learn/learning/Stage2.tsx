@@ -1,5 +1,5 @@
 /**
- * Learning phase · How Neural Networks Learn · Stage 2: Gradients and Backpropagation (ADR-121). Eleven slides in
+ * Learning phase · How Neural Networks Learn · Stage 2: Gradients and Backpropagation (ADR-121). Ten slides in
  * the shared passage shell, under the stage bar, continuing Stage 1's experiment: the same houses and the same loss.
  *
  * 1–3   Section 1 (`section1.tsx`, ADR-123): nudging w or b; ΔMSE/Δw and ∂MSE/∂w; the gradient as a tangent's slope.
@@ -8,9 +8,10 @@
  * 7     A 2–2–1 network: select a weight, follow its effect forward to the prediction and the loss.
  * 8     A 2–2–2–1 network (`section4.tsx`, ADR-124): one path for a second-layer weight, then a first-layer weight's
  *       two paths followed one at a time, and why their contributions add.
- * 9     Backpropagation, step by step from the loss back to the first layer.
- * 10    One weight's gradient, written out as an interactive chain-rule equation.
- * 11    Forward pass, loss, backward pass and every weight's gradient over the three houses.
+ * 9     Backpropagation (`section5.tsx`, ADR-125): the forward pass layer by layer, then the backward pass as four
+ *       calculation stages ending in all ten weight gradients.
+ * 10    Tracing one weight's gradient (`section6.tsx`, ADR-125): Section 5's finished network, any weight, any path,
+ *       any term; then the question that leads to Stage 3. (The former "Putting it together" slide was removed.)
  *
  * Every number comes from the engine (`gradients.ts`) or is a chain-rule term built from the engine's forward values
  * (`chain.ts`); the unit tests check that the terms multiply out to the engine's own gradients. Nothing on these
@@ -22,16 +23,18 @@ import '../page22/page22.css';
 import '../page23/page23.css';
 import { LayeredNet, type NetLayer } from '../page22/viz';
 import { href, LEARNING_STAGE2_PASSAGES } from '../router';
-import { allWeights, chainMarks, introChain, weightChain, weightInfo } from './chain';
+import { introChain, weightInfo } from './chain';
 import { EquationExplain, InteractiveEquation, selectionMarks, type EqSel } from './equation';
-import { HOUSES, NODES, useNet } from './experiment';
+import { HOUSES, useNet } from './experiment';
 import { f3, lakh, num } from './format';
-import { datasetGradients, traceHouse } from './gradients';
+import { traceHouse } from './gradients';
 import { Closing } from './Stage1';
 import { Guide, type Step } from './guide';
 import { S1Nudge, S2Graph, S2Rate } from './section1';
 import { S3Chain, S3Photo } from './section2';
 import { S6Paths } from './section4';
+import { S5Backprop } from './section5';
+import { S6Inspect } from './section6';
 import { StageBar } from './StageBar';
 import { HouseLine, HousePicker, NetDrawing, forwardPath, withWeight } from './netdraw';
 import './learning.css';
@@ -283,446 +286,6 @@ function S5() {
   );
 }
 
-/* ================================================================== Section 5: backpropagation */
-
-const BP_STEPS = [
-  'Forward pass done',
-  'Loss → output',
-  'Output → second hidden layer',
-  'Second → first hidden layer',
-  'Weight gradients',
-];
-
-/** Slide 7: backpropagation, step by step. */
-function S7() {
-  const layers = useNet('n2221');
-  const [house, setHouse] = useState(0);
-  const [step, setStep] = useState(0);
-  const h = HOUSES[house];
-  const t = useMemo(() => traceHouse(layers, h), [layers, h]);
-  const [L1, L2, L3] = layers;
-  const G = NODES.n2221[2];
-  const H = NODES.n2221[1];
-  const notes: Record<string, string | undefined> = {};
-  if (step >= 1) notes.Out = `∂L/∂ŷ ${f3(t.dyhat)}`;
-  if (step >= 2) G.forEach((g, k) => (notes[g] = `∂L/∂z ${f3(t.back[1].dz[k])}`));
-  if (step >= 3) H.forEach((n, k) => (notes[n] = `∂L/∂z ${f3(t.back[0].dz[k])}`));
-  const back = [
-    ...(step >= 1 ? ['Out-L'] : []),
-    ...(step >= 2 ? G.map((g) => `${g}-Out`) : []),
-    ...(step >= 3 ? H.flatMap((n) => G.map((g) => `${n}-${g}`)) : []),
-    ...(step >= 4 ? ['A', 'R'].flatMap((x) => H.map((n) => `${x}-${n}`)) : []),
-  ];
-  const aG = t.layers[1].a;
-  const aH = t.layers[0].a;
-  return (
-    <div className="p21-body">
-      <div className="p21-two p21-two-wide">
-        <div data-no-swipe>
-          <HousePicker
-            value={house}
-            set={(i) => {
-              setHouse(i);
-            }}
-            name="s7"
-          />
-          <NetDrawing
-            id="n2221"
-            layers={layers}
-            t={t}
-            label={`Backpropagation, step ${step} of 4: ${BP_STEPS[step]}`}
-            backward={back}
-            notes={notes}
-            height={360}
-            edgeLabel={(f, to) => (to === 'L' ? null : lakh(weightInfo('n2221', layers, f, to).w))}
-          />
-          <div className="lr-dirs">
-            <p className="lr-dir lr-dir-fwd" data-value="s7-forward">
-              <strong>Forward pass →</strong> inputs to prediction to loss. Computes each neuron’s value
-              (written above it).
-            </p>
-            <p className="lr-dir lr-dir-back" data-value="s7-backward">
-              <strong>← Backward pass</strong> loss back to the first layer (dashed). Computes how the loss
-              depends on each value (written below it), then on each weight.
-            </p>
-          </div>
-        </div>
-        <div className="p21-side">
-          <p className="lr-definition" data-value="s7-definition">
-            <strong>Backpropagation</strong> is the process of calculating gradients for the network’s
-            parameters by propagating information about the loss backwards through the network using the chain
-            rule.
-          </p>
-          <ol className="lr-bp-steps" aria-label="Backward steps">
-            {BP_STEPS.map((s, i) => (
-              <li
-                key={s}
-                className={i === step ? 'lr-guide-now' : i < step ? 'lr-guide-done' : 'lr-guide-later'}
-                data-step={i}
-              >
-                {s}
-              </li>
-            ))}
-          </ol>
-          <div className="lv-row" data-no-swipe>
-            <button
-              type="button"
-              className="lv-btn"
-              onClick={() => setStep(Math.max(0, step - 1))}
-              disabled={step === 0}
-              data-control="s7-back"
-            >
-              ← Previous step
-            </button>
-            <button
-              type="button"
-              className="lv-btn lv-btn-primary"
-              onClick={() => setStep(Math.min(4, step + 1))}
-              disabled={step === 4}
-              data-control="s7-step"
-            >
-              {step === 0 ? 'Start the backward pass' : 'Next backward step'} →
-            </button>
-          </div>
-          <div className="lr-bp-calc" aria-live="polite" data-value="s7-calc" data-step={step}>
-            {step === 0 && (
-              <p>
-                The forward pass has given every neuron’s value, the prediction ŷ = {f3(t.yhat)} and the loss
-                L = {f3(t.loss)}. The backward pass starts at the loss.
-              </p>
-            )}
-            {step === 1 && (
-              <>
-                <p>How the loss depends on the prediction:</p>
-                <p className="eq-calc" data-value="s7-dyhat">
-                  ∂L/∂ŷ = 2(ŷ − y) = 2 × ({f3(t.yhat)} − {h.actual}) = <strong>{f3(t.dyhat)}</strong>
-                </p>
-                <p className="p21-hint">
-                  The output neuron has no activation, so this is also ∂L/∂z for the output.
-                </p>
-              </>
-            )}
-            {step === 2 && (
-              <>
-                <p>Back through the output’s weights, then each G neuron’s sigmoid:</p>
-                {G.map((g, k) => (
-                  <div key={g} className="lr-bp-neuron" data-value={`s7-${g}`}>
-                    <p className="eq-calc">
-                      ∂L/∂a<sub>{g}</sub> = ∂L/∂ŷ × w({g}→Out) = {f3(t.dyhat)} × {lakh(L3.w[0][k])} ={' '}
-                      {f3(t.back[2].dIn[k])}
-                    </p>
-                    <p className="eq-calc">
-                      ∂L/∂z<sub>{g}</sub> = ∂L/∂a × a(1 − a) = {f3(t.back[2].dIn[k])} × {f3(aG[k])} × (1 −{' '}
-                      {f3(aG[k])}) = <strong>{f3(t.back[1].dz[k])}</strong>
-                    </p>
-                  </div>
-                ))}
-              </>
-            )}
-            {step === 3 && (
-              <>
-                <p>
-                  Each H neuron feeds both G neurons, so what comes back from both is added, then its sigmoid:
-                </p>
-                {H.map((n, k) => (
-                  <div key={n} className="lr-bp-neuron" data-value={`s7-${n}`}>
-                    <p className="eq-calc">
-                      ∂L/∂a<sub>{n}</sub> ={' '}
-                      {G.map((_, q) => `${f3(t.back[1].dz[q])} × ${lakh(L2.w[q][k])}`).join(' + ')} ={' '}
-                      {f3(t.back[1].dIn[k])}
-                    </p>
-                    <p className="eq-calc">
-                      ∂L/∂z<sub>{n}</sub> = {f3(t.back[1].dIn[k])} × {f3(aH[k])} × (1 − {f3(aH[k])}) ={' '}
-                      <strong>{f3(t.back[0].dz[k])}</strong>
-                    </p>
-                  </div>
-                ))}
-                <p className="p21-hint">
-                  The terms are ∂L/∂z of G1 and G2 times the weights from {H.join(' and ')} to them.
-                </p>
-              </>
-            )}
-            {step === 4 && (
-              <>
-                <p>
-                  A weight’s gradient is the ∂L/∂z of the neuron it feeds, times the value it multiplies:
-                  ∂L/∂w(i→j) = ∂L/∂z<sub>j</sub> × value<sub>i</sub>. (A bias’s gradient is ∂L/∂z itself.)
-                </p>
-                <table className="p21-table lr-houses lr-grad-table" data-value="s7-weights">
-                  <thead>
-                    <tr>
-                      <th scope="col">Weight</th>
-                      <th scope="col">∂L/∂z × value</th>
-                      <th scope="col">∂L/∂w</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {allWeights('n2221').map(([f, to]) => {
-                      const wi = weightInfo('n2221', layers, f, to);
-                      const dz = wi.layer === 2 ? t.dyhat : t.back[wi.layer].dz[wi.j];
-                      const v = wi.layer === 0 ? t.x[wi.i] : t.layers[wi.layer - 1].a[wi.i];
-                      return (
-                        <tr key={`${f}-${to}`} data-weight={`${f}-${to}`}>
-                          <th scope="row">
-                            {f} → {to}
-                          </th>
-                          <td>
-                            {f3(dz)} × {f3(v)}
-                          </td>
-                          <td data-value={`s7-dw-${f}-${to}`}>{f3(t.back[wi.layer].dw[wi.j][wi.i])}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-                <Closing>
-                  One backward pass gave the gradient of the loss for every weight, reusing each neuron’s
-                  ∂L/∂z instead of recomputing every path. The weights themselves have not changed (
-                  {L1.w[0][0]} for A → H1, as before).
-                </Closing>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ================================================================== Section 6: one weight's gradient */
-
-/** Slide 8: trace one weight's gradient as an interactive equation. */
-function S8() {
-  const layers = useNet('n2221');
-  const [house, setHouse] = useState(0);
-  const [edge, setEdge] = useState<[string, string]>(['A', 'H1']);
-  const [sel, setSel] = useState<EqSel>(null);
-  const [seen, setSeen] = useState<Set<string>>(new Set());
-  const [weights, setWeights] = useState<Set<string>>(new Set());
-  const h = HOUSES[house];
-  const t = useMemo(() => traceHouse(layers, h), [layers, h]);
-  const chain = useMemo(() => weightChain('n2221', layers, t, edge[0], edge[1]), [layers, t, edge]);
-  const info = weightInfo('n2221', layers, edge[0], edge[1]);
-  const engine = t.back[info.layer].dw[info.j][info.i];
-  const pick = (k: string) => {
-    setSel(k);
-    setSeen(new Set(seen).add(k));
-  };
-  const terms = chain.rows.flatMap((r, ri) => r.terms.map((_, ti) => `term:${ri}:${ti}`));
-  const termsSeen = terms.filter((k) => seen.has(k)).length;
-  const marks = sel ? selectionMarks(chain, sel, edge[0]) : chainMarks(chain, edge[0]);
-  return (
-    <div className="p21-body">
-      <p className="p21-lede">
-        Select any weight in the network to write out its gradient with the chain rule. Every symbol and
-        fraction bar in the equation is selectable, and lights up its part of the network.
-      </p>
-      <div className="p21-two p21-two-wide">
-        <div data-no-swipe>
-          <HousePicker value={house} set={setHouse} name="s8" />
-          <NetDrawing
-            id="n2221"
-            layers={layers}
-            t={t}
-            label={`Gradient of the weight ${edge[0]} to ${edge[1]}`}
-            selectedEdge={`${edge[0]}-${edge[1]}`}
-            onSelectEdge={(f, to) => {
-              setEdge([f, to]);
-              setSel(null);
-              setSeen(new Set());
-              setWeights(new Set(weights).add(`${f}-${to}`));
-            }}
-            highlight={marks}
-            height={300}
-          />
-          <div className="lr-eq-wrap">
-            <InteractiveEquation
-              chain={chain}
-              sel={sel}
-              onSel={pick}
-              name="s8"
-              label={`Chain rule for the weight ${edge[0]} to ${edge[1]}`}
-            />
-          </div>
-        </div>
-        <div className="p21-side">
-          <Guide
-            name="s8"
-            steps={[
-              {
-                text: 'Select a weight in the network (A → H1 is selected to start).',
-                done: weights.size > 0,
-              },
-              {
-                text: `Select each fraction bar in the equation to inspect every local derivative (${termsSeen} of ${terms.length}).`,
-                done: termsSeen === terms.length,
-              },
-              { text: 'Select the result on the left, ∂L/∂w.', done: seen.has('lhs') },
-            ]}
-          />
-          <EquationExplain
-            chain={chain}
-            sel={sel}
-            name="s8"
-            empty={<p>Select a symbol or a fraction bar in the equation.</p>}
-            resultNote={
-              <p className="p21-note" data-value="s8-engine">
-                The engine’s backward pass gives ∂L/∂w = {f3(engine)} for this weight and house: the same
-                number.
-              </p>
-            }
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ================================================================== Section 7: putting it together */
-
-/** Slide 9: forward pass, MSE, backward pass, every weight's gradient. */
-function S9() {
-  const layers = useNet('n2221');
-  const [fwd, setFwd] = useState(false);
-  const [bwd, setBwd] = useState(false);
-  const [edge, setEdge] = useState<[string, string] | null>(null);
-  const g = useMemo(() => datasetGradients(layers), [layers]);
-  const t = g.traces[0];
-  const info = edge ? weightInfo('n2221', layers, edge[0], edge[1]) : null;
-  return (
-    <div className="p21-body">
-      <p className="p21-lede">
-        Now all three houses at once: run the forward pass, read the MSE, run the backward pass, and inspect
-        any weight’s gradient. The MSE is the mean of the three houses’ losses, so its gradient is the mean of
-        their gradients.
-      </p>
-      <div className="p21-two p21-two-wide">
-        <div data-no-swipe>
-          <NetDrawing
-            id="n2221"
-            layers={layers}
-            t={t}
-            label="2–2–2–1 network; values shown for the 100 m² house"
-            hideValues={!fwd}
-            selectedEdge={edge ? `${edge[0]}-${edge[1]}` : null}
-            onSelectEdge={bwd ? (f, to) => setEdge([f, to]) : undefined}
-            highlight={edge ? forwardPath('n2221', edge[0], edge[1]) : undefined}
-            edgeLabel={(f, to) => {
-              if (to === 'L') return null;
-              const wi = weightInfo('n2221', layers, f, to);
-              return bwd ? `∇ ${f3(g.dw[wi.layer][wi.j][wi.i])}` : lakh(wi.w);
-            }}
-            height={300}
-          />
-          <p className="p21-hint">
-            {bwd
-              ? 'Connections are labelled with ∂MSE/∂w (∇). Select one to inspect it.'
-              : 'Connections are labelled with their weights. Values on the neurons are for the 100 m² house.'}
-          </p>
-        </div>
-        <div className="p21-side">
-          <Guide
-            name="s9"
-            steps={[
-              { text: 'Run the forward pass.', done: fwd },
-              { text: 'Run the backward pass.', done: bwd },
-              { text: 'Select a weight to inspect its gradient.', done: !!edge },
-            ]}
-          />
-          <div className="lv-row" data-no-swipe>
-            <button
-              type="button"
-              className="lv-btn lv-btn-primary"
-              onClick={() => setFwd(true)}
-              disabled={fwd}
-              data-control="s9-forward"
-            >
-              Run the forward pass →
-            </button>
-            <button
-              type="button"
-              className="lv-btn lv-btn-primary"
-              onClick={() => setBwd(true)}
-              disabled={!fwd || bwd}
-              data-control="s9-backward"
-            >
-              ← Run the backward pass
-            </button>
-          </div>
-          {fwd && (
-            <table className="p21-table lr-houses" data-value="s9-forward-table">
-              <thead>
-                <tr>
-                  <th scope="col">House</th>
-                  <th scope="col">Actual y</th>
-                  <th scope="col">Prediction ŷ</th>
-                  <th scope="col">Loss (ŷ − y)²</th>
-                </tr>
-              </thead>
-              <tbody>
-                {HOUSES.map((hh, i) => (
-                  <tr key={hh.id}>
-                    <th scope="row">{hh.area} m²</th>
-                    <td>{hh.actual}</td>
-                    <td data-value={`s9-pred-${i}`}>{f3(g.traces[i].yhat)}</td>
-                    <td data-value={`s9-loss-${i}`}>{f3(g.traces[i].loss)}</td>
-                  </tr>
-                ))}
-                <tr>
-                  <th scope="row">MSE</th>
-                  <td colSpan={2} />
-                  <td data-value="s9-mse">
-                    <strong>{f3(g.mse)} lakh²</strong>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          )}
-          {info && edge && (
-            <div className="lr-weight" aria-live="polite" data-value="s9-weight">
-              <p className="eq-explain-title">
-                Weight {edge[0]} → {edge[1]} = {lakh(info.w)} (unchanged)
-              </p>
-              <p className="eq-calc" data-value="s9-grad">
-                ∂MSE/∂w = ({g.traces.map((tt) => f3(tt.back[info.layer].dw[info.j][info.i])).join(' + ')}) / 3
-                = <strong>{f3(g.dw[info.layer][info.j][info.i])}</strong>
-              </p>
-              <p className="p21-hint">
-                One gradient per house (from each house’s backward pass), averaged like the losses. A{' '}
-                {g.dw[info.layer][info.j][info.i] < 0 ? 'negative' : 'positive'} gradient: a slight increase
-                in this weight would make the MSE{' '}
-                {g.dw[info.layer][info.j][info.i] < 0 ? 'decrease' : 'increase'}.
-              </p>
-            </div>
-          )}
-          {edge && (
-            <>
-              <Closing
-                transition={
-                  <>
-                    We can now calculate how each weight influences the network’s loss. The next step is to
-                    use these gradients to update the weights and improve the network’s predictions.
-                  </>
-                }
-              >
-                Stage 2 complete: forward pass, loss, backward pass, and a gradient for every weight.
-              </Closing>
-              <div className="lr-next" data-value="s9-next">
-                <p className="lr-next-kicker">Next in this experiment</p>
-                <p className="lr-next-title">Stage 3 · Updating Weights and Observing Learning</p>
-                <p className="p21-hint">
-                  It will use these gradients to change the weights and watch the loss fall. It is not
-                  available yet.
-                </p>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /* ================================================================== the stage */
 
 export const SECTIONS = [
@@ -732,7 +295,6 @@ export const SECTIONS = [
   'A deeper network: 2–2–2–1',
   'Backpropagation',
   'Tracing one weight’s gradient',
-  'Putting it together',
 ];
 
 export const PASSAGES: Passage[] = [
@@ -744,13 +306,12 @@ export const PASSAGES: Passage[] = [
   { title: 'The chain rule, step by step', group: 2, Body: S4 },
   { title: 'Following a weight through a 2–2–1 network', group: 3, Body: S5 },
   { title: 'Paths through a 2–2–2–1 network', group: 4, Body: S6Paths },
-  { title: 'Backpropagation, step by step', group: 5, Body: S7 },
-  { title: 'Tracing one weight’s gradient', group: 6, Body: S8 },
-  { title: 'Putting it together', group: 7, Body: S9 },
+  { title: 'Backpropagation, step by step', group: 5, Body: S5Backprop },
+  { title: 'Tracing one weight’s gradient', group: 6, Body: S6Inspect },
 ];
 
 export function LearningStage2({ passage }: { passage: number }) {
-  if (PASSAGES.length !== LEARNING_STAGE2_PASSAGES) throw new Error('Stage 2 must have 11 passages');
+  if (PASSAGES.length !== LEARNING_STAGE2_PASSAGES) throw new Error('Stage 2 must have 10 passages');
   return (
     <div className="lr" data-page="learning-stage-2">
       <StageBar current={2} />

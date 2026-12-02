@@ -310,7 +310,7 @@ function detail(t: Term, path: string): Detail {
   }
 }
 
-function TermDetail({ t, path }: { t: Term; path: string }) {
+export function TermDetail({ t, path, extra }: { t: Term; path: string; extra?: ReactNode }) {
   const d = detail(t, path);
   return (
     <div className="eq-explain lr-term-detail" aria-live="polite" data-value="s6-explain" data-kind={t.kind}>
@@ -346,6 +346,12 @@ function TermDetail({ t, path }: { t: Term; path: string }) {
             {d.means} {d.why}
           </dd>
         </div>
+        {extra && (
+          <div>
+            <dt>Its part in the path</dt>
+            <dd data-value="s6-term-contribution">{extra}</dd>
+          </div>
+        )}
       </dl>
     </div>
   );
