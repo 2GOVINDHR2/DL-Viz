@@ -1283,3 +1283,48 @@
 .lr-grad-why .lr-math-inline {
   white-space: normal;
 }
+
+/* ------------------------------------------------------------------ Stage 2 type scale (ADR-123)
+   One hierarchy for all eleven slides: lede, body, supporting hint, numbers, mathematics, and the labels inside the
+   diagrams. Superscripts and subscripts never stretch a line or get cut: they sit on a zero line-height. */
+[data-page='learning-stage-2'] .p21-lede {
+  font-size: 1.08rem;
+  line-height: 1.55;
+  max-width: 78ch;
+}
+[data-page='learning-stage-2'] .p21-body p,
+[data-page='learning-stage-2'] .p21-body li {
+  line-height: 1.55;
+}
+[data-page='learning-stage-2'] .p21-hint {
+  font-size: 0.92rem;
+}
+[data-page='learning-stage-2'] .p21-note {
+  font-size: 1rem;
+}
+[data-page='learning-stage-2'] sup,
+[data-page='learning-stage-2'] sub {
+  line-height: 0;
+}
+[data-page='learning-stage-2'] .p21-edge-label {
+  font-size: 13.5px;
+}
+[data-page='learning-stage-2'] .lr-chain-net .p21-edge-label {
+  font-size: 17px;
+  fill: var(--lv-text);
+}
+[data-page='learning-stage-2'] .lr-chain-net .p21-dim .p21-edge-label {
+  fill: var(--lv-muted);
+}
+[data-page='learning-stage-2'] .p21-node-value,
+[data-page='learning-stage-2'] .p22-node-note {
+  font-size: 14px;
+}
+[data-page='learning-stage-2'] .eq-val {
+  font-size: 0.95rem;
+}
+[data-page='learning-stage-2'] .eq-calc,
+[data-page='learning-stage-2'] .lr-bp-calc .eq-calc {
+  font-size: 1rem;
+  line-height: 1.8;
+}
