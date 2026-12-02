@@ -377,6 +377,8 @@ export interface Prop {
   outName: ReactNode;
   /** The result is this path's share only (the quantity has more than one route to the loss). */
   partial: boolean;
+  /** The incoming gradient is already a path share. */
+  inPartial: boolean;
   /** The engine's own value of the full quantity the result belongs to. */
   full: number;
 }
@@ -401,6 +403,7 @@ export function propagate(
   let g = 1;
   let inName: ReactNode = <>∂L/∂L</>;
   let branched = false;
+  let inPartial = false;
   return row.terms.map((term, k) => {
     const at = term.at ?? '';
     const from = term.from ?? '';
@@ -429,8 +432,9 @@ export function propagate(
     }
     const incoming = g;
     g *= term.value;
-    const p: Prop = { term, k, incoming, result: g, inName, outName, partial: branched, full };
+    const p: Prop = { term, k, incoming, result: g, inName, outName, partial: branched, inPartial, full };
     inName = outName;
+    inPartial = branched;
     return p;
   });
 }
@@ -644,7 +648,10 @@ function ComponentPanel({ p, path }: { p: Prop; path: string }) {
             <tbody>
               <tr className="lr-role-in">
                 <th scope="row">Incoming gradient</th>
-                <td>{p.inName}</td>
+                <td>
+                  {p.inName}
+                  {p.inPartial && <span className="lr-role-share"> (this path)</span>}
+                </td>
                 <td data-value="s6-role-in">{f3(p.incoming)}</td>
               </tr>
               <tr className="lr-role-local">
@@ -715,7 +722,7 @@ function Strip({
               >
                 <span className="lr-strip-out">
                   {p.outName}
-                  {p.partial && <sub className="lr-role-share">path</sub>}
+                  {p.partial && <span className="lr-role-share"> (this path)</span>}
                 </span>{' '}
                 = <span className="lr-strip-in">{p.inName}</span> ×{' '}
                 <span className="lr-strip-local">local</span> = {f3(p.incoming)} × {term(p.term.value)} ={' '}

@@ -1643,3 +1643,20 @@ Also clarified:
   - `tests/unit/learning-stage2-section5.test.ts` (4).
   - Slides 9 and 10 rewritten in `learning-stage2.spec.ts`: forward pacing and controls, every value, persistence, revisiting, the ten gradients, the hand-over to Section 6, all ten weights inspected, paths, terms, totals, and no parameter changes.
   - Navigation updated to 10 slides.
+
+## ADR-126 — 2026-12-02 — Section 4's explanation system: the equation at the centre, compact component panels
+- **Decision (requested).** On Slide 8 (Section 4), the prose-heavy explanation (`TermDetail`) is replaced by a compact component panel, and the backward propagation of the gradient is shown factor by factor. The six guided steps, the network, revealing, revisiting, the comparison table and the recap are unchanged. Section 6 keeps using `TermDetail`.
+- **Component panel (`ComponentPanel`, `section4.tsx`).** Five short parts for the selected factor:
+  - identity: the derivative, where it sits (neuron or connection), the operation (squared-error loss, linear output, sigmoid derivative, weighted sum with respect to an activation, weighted sum with respect to a weight);
+  - what it measures;
+  - its formula: the relationship, then the derivative, with one line on why it applies here;
+  - its numbers;
+  - its role in backprop: incoming gradient × local derivative = propagated gradient, then the engine's value.
+- **Incoming gradients (`propagate`).** Along a path, the gradient arriving at a factor is the product of the factors before it (1 at the loss). The incoming factors are marked dotted in the equation (`InteractiveEquation` `termClass`, optional), and the selected factor stays solid, so the roles are not shown by colour alone.
+  - At the loss, the output and G, the running products are the engine's full ∂L/∂ŷ, ∂L/∂a_G and ∂L/∂z_G.
+  - From the branch at H1 on, they are only that path's share. The panel labels them "this path" and shows the engine's full value (the sum over both paths), so ∂L/∂a and ∂L/∂z, and share and total, are never confused.
+- **Backprop strips.** Under the equation, each path is listed step by step: ∂L/∂(next) = ∂L/∂(previous) × local = numbers = result. Each row selects its factor. These strips replace the forward "change of 0.001" panel.
+- **Two paths.** The sum panel is shortened to: multiply within a path, add across paths; the symbolic sum of the G1 and G2 contributions; the numbers; and the engine.
+- **Tests.**
+  - Unit: running products equal the engine at G; the two paths' shares add up to the engine at H1 and at the weight; and a single share differs from the total.
+  - Browser: the panel's parts and the roles (incoming, local, propagated) against the engine; dotted factors; strip values and selection; the share note at H1.
