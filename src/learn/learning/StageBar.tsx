@@ -2,7 +2,7 @@
 import { href } from '../router';
 import { STAGES } from './experiment';
 
-const stageHref = (n: number) => (n === 2 ? href.learning2() : href.learning());
+const stageHref = (n: number) => (n === 3 ? href.learning3() : n === 2 ? href.learning2() : href.learning());
 
 export function StageBar({ current }: { current: number }) {
   return (

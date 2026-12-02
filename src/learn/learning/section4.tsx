@@ -80,7 +80,7 @@ const FWD = ['Inputs', 'First hidden layer', 'Second hidden layer', 'Output', 'L
 export const FWD_MS = 2600;
 
 /** The forward pass, one layer at a time: equations, each with its result. */
-function forwardMath(k: number, t: Trace, layers: Layer[], y: number): ReactNode {
+export function forwardMath(k: number, t: Trace, layers: Layer[], y: number): ReactNode {
   const [L1, L2, L3] = layers;
   const sum = (ids: string[], w: number[], vals: number[], b: number) =>
     `${ids.map((_, i) => `${p3(w[i])} × ${f3(vals[i])}`).join(' + ')} + ${p3(b)}`;

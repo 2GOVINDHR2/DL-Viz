@@ -11,6 +11,7 @@
  */
 import { useMemo, useState } from 'react';
 import { LayeredNet } from '../page22/viz';
+import { href } from '../router';
 import { backprop, useBackprop } from './backprop';
 import { allWeights, rowMarks, weightChain, weightInfo } from './chain';
 import { DerivationPanel } from './derive';
@@ -227,10 +228,13 @@ export function S5Inspect() {
           </Closing>
           <div className="lr-next" data-value="s8-next">
             <p className="lr-next-kicker">Next in this experiment</p>
-            <p className="lr-next-title">Stage 3 · Weight Updates and Observing Learning</p>
+            <p className="lr-next-title">
+              <a href={href.learning3()} data-control="s8-stage3">
+                Stage 3 · Weight Updates and Observing Learning
+              </a>
+            </p>
             <p className="p21-hint">
-              It will use these gradients to update the weights, and watch the predictions and the loss
-              change. It is not available yet.
+              It uses these gradients to update the weights, and watches the predictions and the loss change.
             </p>
           </div>
         </div>

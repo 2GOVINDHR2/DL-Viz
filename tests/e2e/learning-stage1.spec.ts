@@ -20,9 +20,7 @@ const set = async (page: Page, control: string, v: number) => {
 };
 const net = runNetwork(START);
 
-test('navigation: the stage bar shows Stage 1, Stage 2 as a link, and Stage 3 as not yet available', async ({
-  page,
-}) => {
+test('navigation: the stage bar shows Stage 1, and Stages 2 and 3 as links', async ({ page }) => {
   await page.goto('/#/');
   await page.locator('[data-control="go-learning"]').click();
   await expect(page).toHaveURL(/#\/learning\/how-networks-learn\/stage-1\/1$/);
@@ -33,8 +31,10 @@ test('navigation: the stage bar shows Stage 1, Stage 2 as a link, and Stage 3 as
     '#/learning/how-networks-learn/stage-2/1',
   );
   await expect(bar.locator('[data-stage="2"]')).not.toContainText('not yet available');
-  await expect(bar.locator('[data-stage="3"]')).toContainText('not yet available');
-  await expect(bar.locator('[data-stage="3"] a')).toHaveCount(0);
+  await expect(bar.locator('[data-stage="3"] a')).toHaveAttribute(
+    'href',
+    '#/learning/how-networks-learn/stage-3/1',
+  );
   await expect(page.locator('[data-value="passage-count"]')).toContainText('Stage 1 · Section 1');
   await expect(page.locator('.p21-seg')).toHaveCount(5);
   await page.locator('[data-control="p21-next"]').click();
@@ -42,8 +42,8 @@ test('navigation: the stage bar shows Stage 1, Stage 2 as a link, and Stage 3 as
   await expect(
     page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Learning' }),
   ).toHaveAttribute('aria-current', 'page');
-  // Stage 3 has no address yet.
-  await page.goto('/#/learning/how-networks-learn/stage-3/1');
+  // There is no Stage 4.
+  await page.goto('/#/learning/how-networks-learn/stage-4/1');
   await expect(page.locator('main')).toContainText(/not found/i);
 });
 

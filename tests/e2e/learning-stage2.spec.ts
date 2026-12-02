@@ -37,8 +37,7 @@ test('navigation: Stage 2 in the stage bar, its nine passages, Stage 1 as a link
   await page.goto(P(1));
   const bar = page.locator('[data-value="stage-bar"]');
   await expect(bar.locator('[data-stage="2"]')).toHaveAttribute('aria-current', 'step');
-  await expect(bar.locator('[data-stage="3"]')).toContainText('not yet available');
-  await expect(bar.locator('[data-stage="3"] a')).toHaveCount(0);
+  await expect(bar.locator('[data-stage="3"] a')).toHaveAttribute('href', /stage-3\/1$/);
   await expect(page.locator('.p21-seg')).toHaveCount(9);
   await expect(page.locator('[data-value="passage-count"]')).toContainText('Stage 2 · Section 1');
   await expect(page.locator('main')).toContainText('Learning · How Neural Networks Learn · Stage 2');
@@ -672,7 +671,7 @@ test('9: inspect any weight: its paths, each factor derived in the same panel, t
   await expect(s.locator('[data-value="s8-next"]')).toContainText(
     'Stage 3 · Weight Updates and Observing Learning',
   );
-  await expect(s.locator('[data-value="s8-next"] a')).toHaveCount(0);
+  await expect(s.locator('[data-value="s8-next"] a')).toHaveAttribute('href', /stage-3\/1$/);
   await expect(page.locator('[data-control="p21-next"]')).toBeDisabled();
 });
 

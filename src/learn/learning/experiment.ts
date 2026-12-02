@@ -5,7 +5,7 @@
  * - Stage 1 (built): loss and prediction error, on this network's predictions.
  * - Stage 2 (built, ADR-121): gradients and backpropagation, on the same data and loss; it starts from this
  *   neuron and continues on networks with hidden layers (below), whose parameters it never changes.
- * - Stage 3 (planned): weight updates, changing these same parameters.
+ * - Stage 3 (built, ADR-129): weight updates, on copies of these parameters owned by each training run.
  *
  * The dataset is three houses (area in square metres → price in lakh). The network is a single neuron with no
  * activation: price = w · area + b. Its starting parameters, w = 0.4 lakh per m² and b = 0, predict 40, 56 and 84
@@ -99,11 +99,11 @@ export function useParams(): Params {
   );
 }
 
-/** The experiment's stages. Stages 1 and 2 are built; Stage 3 is named so the learner sees where this leads. */
+/** The experiment's stages. */
 export const STAGES = [
   { n: 1, title: 'Loss and Prediction Error', built: true },
   { n: 2, title: 'Gradients and Backpropagation', built: true },
-  { n: 3, title: 'Weight Updates and Observing Learning', built: false },
+  { n: 3, title: 'Weight Updates and Observing Learning', built: true },
 ] as const;
 
 /* ------------------------------------------------------------------ Stage 2: networks with hidden layers */
@@ -112,7 +112,7 @@ export const STAGES = [
  * Stage 2 continues with the same houses and the same loss (MSE), on networks with hidden layers. These take two
  * inputs: A, the area in hundreds of square metres (1.0, 1.4, 2.1), and R, the number of bedrooms (2, 3, 4). Hidden
  * neurons use the sigmoid; the output neuron has no activation (a price can be any number). Parameters are fixed and
- * set by hand; Stage 3 will change them, through `setNet`.
+ * set by hand. Stage 3 trains copies of them (`train.ts`), so the shared values never change.
  */
 export interface Layer {
   /** w[j][i]: neuron j's weight on input i. */
@@ -167,7 +167,7 @@ const netListeners = new Set<() => void>();
 export function getNet(id: NetId): Layer[] {
   return nets[id];
 }
-/** Stage 3 will call this with updated parameters. Stage 2 never does. */
+/** Replaces a shared network. No stage calls it: Stage 3 trains copies (ADR-129). */
 export function setNet(id: NetId, layers: Layer[]): void {
   nets = { ...nets, [id]: clone(layers) };
   netListeners.forEach((f) => f());

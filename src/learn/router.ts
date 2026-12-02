@@ -15,7 +15,8 @@ export type Route =
   | { page: 'page21'; passage: number }
   | { page: 'page22'; passage: number }
   | { page: 'page23'; passage: number }
-  | { page: 'learning'; stage: 1 | 2; passage: number }
+  | { page: 'learning'; stage: 1 | 2 | 3; passage: number }
+  | { page: 'trainingLab' }
   | { page: 'notFound'; path: string };
 
 export function parseRoute(hash: string): Route {
@@ -51,14 +52,21 @@ export function parseRoute(hash: string): Route {
   }
   // Learning phase · How Neural Networks Learn (ADR-120, ADR-121). Stages 1 and 2 exist:
   // /learning/how-networks-learn opens Stage 1; /stage-N opens that stage's first passage.
-  const lr = /^\/learning\/how-networks-learn(?:\/stage-([12])(?:\/(\d{1,2}))?)?$/.exec(path);
+  const lr = /^\/learning\/how-networks-learn(?:\/stage-([123])(?:\/(\d{1,2}))?)?$/.exec(path);
   if (lr) {
-    const stage = lr[1] === '2' ? 2 : 1;
+    const stage = lr[1] === '3' ? 3 : lr[1] === '2' ? 2 : 1;
     const n = lr[2] === undefined ? 1 : Number(lr[2]);
-    const max = stage === 2 ? LEARNING_STAGE2_PASSAGES : LEARNING_STAGE1_PASSAGES;
+    const max =
+      stage === 3
+        ? LEARNING_STAGE3_PASSAGES
+        : stage === 2
+          ? LEARNING_STAGE2_PASSAGES
+          : LEARNING_STAGE1_PASSAGES;
     if (n >= 1 && n <= max) return { page: 'learning', stage, passage: n };
     return { page: 'notFound', path };
   }
+  // The Training Lab (ADR-129): open-ended training, outside the stages.
+  if (path === '/learning/training-lab') return { page: 'trainingLab' };
   const m = /^\/level-([1234])\/experiment-(\d\d)$/.exec(path);
   if (m) return { page: 'experiment', level: Number(m[1]) as 1 | 2 | 3 | 4, id: m[2] };
   return { page: 'notFound', path };
@@ -74,6 +82,8 @@ export const PAGE23_PASSAGES = 9;
 export const LEARNING_STAGE1_PASSAGES = 5;
 /** Number of passages of the Learning phase's Stage 2. */
 export const LEARNING_STAGE2_PASSAGES = 9;
+/** Number of passages of the Learning phase's Stage 3. */
+export const LEARNING_STAGE3_PASSAGES = 14;
 
 export const href = {
   home: '#/',
@@ -95,6 +105,8 @@ export const href = {
   page23: (n = 1) => `#/page-2-3/${n}`,
   learning: (n = 1) => `#/learning/how-networks-learn/stage-1/${n}`,
   learning2: (n = 1) => `#/learning/how-networks-learn/stage-2/${n}`,
+  learning3: (n = 1) => `#/learning/how-networks-learn/stage-3/${n}`,
+  trainingLab: '#/learning/training-lab',
 };
 
 /**

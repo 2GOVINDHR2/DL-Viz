@@ -22,6 +22,7 @@ export function isAvailable(route: Route): boolean {
     case 'page22':
     case 'page23':
     case 'learning':
+    case 'trainingLab':
       return true;
     case 'experiment':
       return route.level === 1 && AVAILABLE_EXPERIMENTS.has(route.id);

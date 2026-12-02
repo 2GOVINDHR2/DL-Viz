@@ -78,7 +78,7 @@ The only new UI is the layer-grouped weight list, the path buttons and the contr
   - "Both paths": the sum and the engine.
 - **Navigation:** opening the backward step and coming back; Back/Next keeps all ten, with no recalculation.
 
-**Other checks:** the full Stage 2 spec passes (18 tests, including axe in light and dark themes and layout at 1920, 1440, 1366, 1280 and 1024 px). Unit tests: 1221 passed. Typecheck, lint, format and build pass. The full Chromium suite ran on this build; see the commit.
+**Other checks:** the full Stage 2 spec passes (18 tests, including axe in light and dark themes and layout at 1920, 1440, 1366, 1280 and 1024 px). Unit tests: 1221 passed. Typecheck, lint, format and build pass. Full Chromium suite on this build: 185 passed, 7 skipped, 0 failed.
 
 **Manual:** I selected and inspected representative weights from all three layers in light and dark themes: G1 → Out, H2 → G1, A → H1 path by path, and R → H2 from the network. In each case the network, equation, panel and contribution line agreed.
 

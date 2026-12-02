@@ -1799,3 +1799,116 @@
   border-color: var(--lv-focus);
   box-shadow: inset 0 0 0 2px var(--lv-focus);
 }
+
+/* ================================================================== Stage 3 and the Training Lab (ADR-129) */
+.s3-pname var {
+  font-style: italic;
+}
+.s3-pname sub {
+  font-size: 0.72em;
+}
+.s3-choices {
+  flex-wrap: wrap;
+  gap: var(--lv-s1) var(--lv-s2);
+  margin-block: var(--lv-s2);
+}
+.s3-choices .lv-btn[aria-pressed='true'] {
+  border-color: var(--lv-focus);
+  box-shadow: inset 0 0 0 2px var(--lv-focus);
+}
+.s3-pair td,
+.s3-pair th {
+  white-space: nowrap;
+}
+.s3-ptable {
+  max-height: 540px;
+  overflow: auto;
+}
+.s3-ptable tr.s3-row-on,
+.s3-pair tr.s3-row-on,
+.lv-table tr.s3-row-on {
+  background: var(--lv-surface-2);
+  box-shadow: inset 3px 0 0 var(--lv-focus);
+}
+.s3-rowbtn {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  color: var(--lv-text);
+  font: inherit;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.s3-rowbtn[aria-pressed='true'] {
+  background: var(--lv-focus);
+  color: var(--lv-accent-text);
+}
+.s3-rowbtn[aria-pressed='true'] .s3-pname {
+  color: inherit;
+}
+.s3-plot {
+  margin: var(--lv-s2) 0 0;
+}
+.s3-plot svg {
+  width: 100%;
+  max-width: 460px;
+  height: auto;
+}
+.s3-curve {
+  stroke: var(--lv-input);
+  stroke-width: 2.5;
+}
+.s3-tangent {
+  stroke: var(--lv-bias);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+.s3-dot {
+  fill: var(--lv-muted);
+}
+.s3-dot-orig {
+  fill: var(--lv-surface);
+  stroke: var(--lv-text);
+  stroke-width: 2.5;
+}
+.s3-dot-cur {
+  fill: var(--lv-weight);
+}
+.s3-dot-tan {
+  fill: var(--lv-bias);
+}
+.s3-bar {
+  fill: var(--lv-input);
+  opacity: 0.85;
+}
+.s3-target {
+  stroke: var(--lv-text);
+  stroke-width: 3;
+}
+.s3-boxed {
+  display: inline-block;
+  padding: 4px 10px;
+  border: 2px solid var(--lv-text);
+  border-radius: 6px;
+  font-weight: 700;
+}
+.s3-derive {
+  margin: 0;
+  padding-left: 1.4em;
+}
+.s3-derive li + li {
+  margin-top: var(--lv-s2);
+}
+.s3-vec {
+  width: auto;
+}
+.s3-chain {
+  margin: 0;
+  padding-left: 1.4em;
+  font-size: 0.92rem;
+}
+.s3-lab-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}

@@ -1701,3 +1701,39 @@ Also clarified:
     - A → H1 path by path (highlighting, muted row, factor derivation, contribution marker, sum), switching paths by factor, and "Both paths";
     - opening the backward step and returning;
     - Back and Next without recalculation.
+
+## ADR-129 — 2026-12-02 — Stage 3: Weight Updates and Observing Learning; the Training Lab
+- **Decision (requested).** Stage 3 of "How Neural Networks Learn" is built: 14 passages in 5 sections, on Stage 2's 2–2–2–1 network, houses and loss. A separate Training Lab page (`#/learning/training-lab`, its own entry in the main navigation) is outside the stages.
+- **Engine.**
+  - Training uses the engine's own loop, `TrainingSession`, through `train.ts` (`Trainer`). Nothing is re-implemented.
+  - One iteration = one full-batch engine batch:
+    - a forward pass and the loss L = mean (ŷ − y)²;
+    - a backward pass for each example, with the mean gradient;
+    - SGD on all 15 parameters (10 weights and 5 biases): Δ = −η·g.
+  - Each iteration records the parameters before, the predictions, the loss, the gradients, the parameters after and the loss after, all read from the engine's batch record.
+- **Learning-rate changes.** These resume the engine from the run's own checkpoint with the new rate, so they apply to later updates only.
+- **State isolation.**
+  - Each run owns its session and its copy of the starting parameters.
+  - Stage 3 never calls `setNet`: the network shared with Stages 1 and 2 is unchanged.
+  - The controlled comparison (Section 3), the extra runs, the one-step runs (Section 2) and the reference run (Section 5) are computed once per session and kept. They are not recomputed on revisit.
+- **Starting parameters.** Random starts (Training Lab) come from the engine's initialiser for a seed (`randomStart`).
+- **Data.**
+  - Sections 1–2 continue Stage 2's single house (100 m²).
+  - From Section 3, training uses all three houses.
+  - The Training Lab adds the engine's own generators: XOR, two clusters, noisy XOR and circles.
+- **Learning rates.** These were chosen from engine sweeps, and each claim the slides make about a run is a unit test:
+  - η 0.00002, 0.0002 and 0.0004 are slow, steady and overshooting;
+  - 0.002 lands on a flat region (L = 205.56, the variance of the targets; ∇ ≈ 0);
+  - Stage 1's neuron at 0.00005 diverges;
+  - the 0.0002 reference run falls on every one of its first 600 iterations and starts to rise again from iteration 966.
+  - The slides state behaviour from each run's own numbers, never from its rate.
+- **Shared code.**
+  - `s3common.tsx`: the network with weights and biases, the two-way-linked parameter table, the ticker and the choices.
+  - `RunsChart` (Level 3) gained optional `start0`, `marks`, `wide` and `fit`, and thinned log-axis ticks. Its default behaviour is unchanged.
+  - `forwardMath` is exported from Section 4 of Stage 2.
+  - Stage 2's last slide now links to Stage 3; the stage bar marks Stage 3 as built.
+- **Tests.**
+  - `learning-stage3-train.test.ts` (8): the engine iteration against probes, exact −η·g updates, recalculated gradients, learning-rate changes, isolation, the one-house overshoot and the datasets.
+  - `learning-stage3-claims.test.ts` (13): every claim above, and the lab presets.
+  - `learning-stage3.spec.ts` (18): every slide's values against independent engine runs, navigation, the lab, axe in light and dark themes, and layout at five widths.
+  - Stage 1, Stage 2 and stripped-UI tests updated for the new links and navigation.

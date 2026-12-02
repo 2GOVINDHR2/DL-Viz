@@ -44,6 +44,8 @@ export function crumbs(route: Route): { label: string; href?: string }[] {
       return [...base, { label: 'Page 2.3 · From Inputs to Predictions' }];
     case 'learning':
       return [...base, { label: `Learning · How Neural Networks Learn · Stage ${route.stage}` }];
+    case 'trainingLab':
+      return [...base, { label: 'Learning · Training Lab' }];
     case 'experiment': {
       const e = level1ById(route.id);
       return [...base, { label: e ? `Experiment ${e.id}` : 'Experiment' }];
@@ -70,9 +72,11 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
               ? 'page23'
               : route.page === 'learning'
                 ? 'learning'
-                : route.page === 'experiment' && isAvailable(route)
-                  ? `experiment-${route.id}`
-                  : null;
+                : route.page === 'trainingLab'
+                  ? 'trainingLab'
+                  : route.page === 'experiment' && isAvailable(route)
+                    ? `experiment-${route.id}`
+                    : null;
   const trail = crumbs(route);
   return (
     <div className="lv-root">
@@ -134,6 +138,13 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
               title="Learning · How Neural Networks Learn"
             >
               Learning
+            </a>
+            <a
+              href={href.trainingLab}
+              aria-current={section === 'trainingLab' ? 'page' : undefined}
+              title="Training Lab · train the network yourself"
+            >
+              Training Lab
             </a>
             <label className="lv-small lv-row" style={{ gap: 6, marginLeft: 8 }}>
               <span className="lv-muted">Theme</span>
