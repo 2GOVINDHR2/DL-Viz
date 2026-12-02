@@ -1678,3 +1678,26 @@ Also clarified:
 - **Tests.**
   - Unit: `tests/unit/learning-stage2-backprop.test.ts`. It checks step order and stages; that every equation equals the engine for all houses; and that reused gradients are the earlier steps' values.
   - Browser: slides 8 and 9 rewritten; navigation updated to nine passages; the accessibility and layout loops updated.
+
+## ADR-128 — 2026-12-02 — Section 4's final step: inspecting the ten weight gradients
+- **Decision (requested).** The last step of Section 4 ("Backward 4: all ten weight gradients") used to end as a completion screen. It now becomes an inspection state once the tenth gradient is calculated. Nothing is recalculated: everything comes from the same `traceHouse` and `backChains` results already in use.
+- **Weights.**
+  - The ten weight gradients are listed by layer: Input → H (4), H → G (4), G → Out (2). Each shows the engine's value.
+  - A weight is selected from that list (`bp-w:<from>-<to>`) or from its connection on the network. The current weight is pressed, and weights already inspected are ticked.
+  - The nine intermediate gradients (∂L/∂ŷ, ∂L/∂a, ∂L/∂z) stay in a "Backward pass" row and still open their own equations.
+- **Equation.**
+  - A selected weight shows its complete chain rule, path by path, from `weightChain`: the same builder as Section 5, with no new calculation.
+  - A line above it gives the weight's backward-pass form (∂L/∂z_j · ∂z_j/∂w = numbers = value), with "Open that step" to return to the guided equation.
+- **Paths.**
+  - The path buttons show each route and its product. Selecting one lights it, half-lights the other path in the network and mutes its row in the equation. "Both paths" lights both.
+  - Selecting a factor in the other path switches to it.
+  - While a factor is selected, a line under the panel shows the path contributions, their sum and the engine's value, with the current path marked.
+- **Factors.** Each is explained by the existing `DerivationPanel`, and the whole equation stays visible. Changing the factor, the path or the weight never resets the others or the completed pass.
+- **Section 5.** Unchanged except that its selected path button is now marked as pressed. It remains the unrestricted exploration; Section 4's closing line points to it.
+- **Tests.**
+  - The slide 8 browser test covers the final state:
+    - all ten weights, checked against `weightChain` and the engine (rows, factors, result, backward form, path products, highlighting);
+    - selecting a weight on the network;
+    - A → H1 path by path (highlighting, muted row, factor derivation, contribution marker, sum), switching paths by factor, and "Both paths";
+    - opening the backward step and returning;
+    - Back and Next without recalculation.

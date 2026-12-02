@@ -17,7 +17,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { LayeredNet } from '../page22/viz';
 import { backprop, useBackprop } from './backprop';
-import { backChains, chainMarks, rowMarks, weightChain, type Chain } from './chain';
+import { backChains, chainMarks, rowMarks, weightChain, weightInfo, type Chain } from './chain';
 import { DerivationPanel, D } from './derive';
 import { InteractiveEquation, selectionMarks, type EqSel } from './equation';
 import { HOUSES, NODES, useNet, type Layer } from './experiment';
@@ -47,6 +47,34 @@ export const STEPS = [
   'Backward 4: all ten weight gradients',
 ];
 const STAGE_OF_STEP: Record<number, 1 | 2 | 3 | 4> = { 5: 1, 6: 2, 7: 3, 8: 4 };
+/** The ten weights, by layer, as the final step lists them for inspection. */
+const WEIGHT_GROUPS: { label: string; ids: [string, string][] }[] = [
+  {
+    label: 'Input → H',
+    ids: [
+      ['A', 'H1'],
+      ['R', 'H1'],
+      ['A', 'H2'],
+      ['R', 'H2'],
+    ],
+  },
+  {
+    label: 'H → G',
+    ids: [
+      ['H1', 'G1'],
+      ['H2', 'G1'],
+      ['H1', 'G2'],
+      ['H2', 'G2'],
+    ],
+  },
+  {
+    label: 'G → Out',
+    ids: [
+      ['G1', 'Out'],
+      ['G2', 'Out'],
+    ],
+  },
+];
 const FWD = ['Inputs', 'First hidden layer', 'Second hidden layer', 'Output', 'Loss'];
 /** Milliseconds a layer stays on screen while the forward pass plays. */
 export const FWD_MS = 2600;
@@ -103,6 +131,10 @@ export function S4Backprop() {
   const [shown, setShown] = useState<Record<number, number>>({ 1: 0, 2: 0, 3: 0, 4: 0 });
   const [cur, setCur] = useState<string>('dyhat');
   const [sel, setSel] = useState<EqSel>('term:0:0');
+  // The final step, once all ten gradients are calculated: the weight being inspected, its path, what was seen.
+  const [insp, setInsp] = useState<[string, string] | null>(null);
+  const [ipath, setIpath] = useState<number | 'all'>('all');
+  const [seen, setSeen] = useState<Set<string>>(new Set());
 
   // The forward pass plays one layer at a time.
   useEffect(() => {
@@ -123,12 +155,39 @@ export function S4Backprop() {
     if (done) backprop.complete();
   }, [done]);
 
+  // Inspecting a weight (final step): its complete chain rule, path by path, from the same forward values.
+  const inspecting = step === 8 && done && insp !== null;
+  const wchain = useMemo(
+    () => (insp ? weightChain('n2221', layers, t, insp[0], insp[1]) : null),
+    [layers, t, insp],
+  );
+  const wstep = insp ? steps.find((x) => x.id === `w-${insp[0]}-${insp[1]}`) : undefined;
+  const wengine = insp
+    ? (() => {
+        const wi = weightInfo('n2221', layers, insp[0], insp[1]);
+        return t.back[wi.layer].dw[wi.j][wi.i];
+      })()
+    : undefined;
+  const wpath = wchain && ipath !== 'all' && ipath < wchain.rows.length ? ipath : 'all';
+
   // The equation in view.
   const curStep = steps.find((x) => x.id === cur);
-  const chain: Chain | null =
-    step === 0 ? null : step === 1 ? one : step <= 4 ? two : (curStep?.chain ?? null);
-  const engine =
-    step === 1 ? t.back[1].dw[0][0] : step >= 2 && step <= 4 ? t.back[0].dw[0][0] : curStep?.engine;
+  const chain: Chain | null = inspecting
+    ? wchain
+    : step === 0
+      ? null
+      : step === 1
+        ? one
+        : step <= 4
+          ? two
+          : (curStep?.chain ?? null);
+  const engine = inspecting
+    ? wengine
+    : step === 1
+      ? t.back[1].dw[0][0]
+      : step >= 2 && step <= 4
+        ? t.back[0].dw[0][0]
+        : curStep?.engine;
 
   const go = (s: number) => {
     setStep(s);
@@ -141,6 +200,12 @@ export function S4Backprop() {
       setSel('lhs');
     } else setSel(s === 0 ? null : s === 2 ? 'row:0' : s === 3 ? 'row:1' : s === 4 ? 'lhs' : 'term:0:0');
   };
+  const inspect = (f: string, to: string) => {
+    setInsp([f, to]);
+    setIpath('all');
+    setSel('lhs');
+    setSeen((x) => new Set(x).add(`${f}-${to}`));
+  };
   const calc = () => {
     if (!stage) return;
     const list = ofStage(stage);
@@ -148,10 +213,25 @@ export function S4Backprop() {
     setShown((x) => ({ ...x, [stage]: n }));
     setCur(list[n - 1].id);
     setSel('lhs');
+    // The last gradient completes the pass: its full chain rule opens, and every weight can now be inspected.
+    if (stage === 4 && n === list.length) {
+      const [, f, to] = list[n - 1].id.split('-');
+      inspect(f, to);
+    }
   };
   const open = (id: string) => {
     setCur(id);
     setSel('lhs');
+    setInsp(null);
+  };
+  const onEqSel = (k: string) => {
+    setSel(k);
+    if (!inspecting || !wchain || wchain.rows.length < 2) return;
+    const r = /^row:(\d+)$/.exec(k);
+    if (r) setIpath(Number(r[1]));
+    const m = /^term:(\d+):/.exec(k);
+    if (m && wpath !== 'all' && Number(m[1]) !== wpath) setIpath(Number(m[1]));
+    if (k === 'lhs') setIpath('all');
   };
 
   // The network: forward values, the gradients calculated so far, and what the equation in view refers to.
@@ -195,6 +275,10 @@ export function S4Backprop() {
     const p2 = rowMarks(two.rows[1], 'A');
     strong = step === 2 ? p1 : step === 3 ? p2 : [...new Set([...p1, ...p2])];
     soft = step === 2 ? p2 : step === 3 ? p1 : [];
+  } else if (inspecting && wchain && insp) {
+    const pm = wchain.rows.map((r) => rowMarks(r, insp[0]));
+    strong = wpath === 'all' ? [...new Set(pm.flat())] : pm[wpath];
+    soft = wpath === 'all' ? [] : [...new Set(pm.filter((_, i) => i !== wpath).flat())];
   } else if (chain) {
     strong = chainMarks(chain);
     soft = [...new Set(computed.flatMap((x) => chainMarks(x.chain)))];
@@ -225,9 +309,14 @@ export function S4Backprop() {
     </>,
     <>Back through the output’s weights, then through each G neuron’s sigmoid.</>,
     <>Each H neuron feeds G1 and G2: its gradient is a sum over both, then its sigmoid.</>,
-    <>
-      Every weight: ∂L/∂w<sub>i→j</sub> = ∂L/∂z<sub>j</sub> · ∂z<sub>j</sub>/∂w<sub>i→j</sub>, layer by layer.
-    </>,
+    done ? (
+      <>All ten calculated. Select a weight for its complete chain rule, a path, then any factor.</>
+    ) : (
+      <>
+        Every weight: ∂L/∂w<sub>i→j</sub> = ∂L/∂z<sub>j</sub> · ∂z<sub>j</sub>/∂w<sub>i→j</sub>, layer by
+        layer.
+      </>
+    ),
   ];
 
   return (
@@ -247,11 +336,21 @@ export function S4Backprop() {
               focus={focus}
               backward={[...back]}
               notes={notes}
-              selectedEdge={step === 1 ? 'H1-G1' : step >= 2 && step <= 4 ? 'A-H1' : null}
+              selectedEdge={
+                inspecting && insp
+                  ? `${insp[0]}-${insp[1]}`
+                  : step === 1
+                    ? 'H1-G1'
+                    : step >= 2 && step <= 4
+                      ? 'A-H1'
+                      : null
+              }
               onSelectEdge={
                 step === 8
                   ? (f, to) => {
-                      if (grads[`${f}-${to}`]) open(`w-${f}-${to}`);
+                      if (!grads[`${f}-${to}`]) return;
+                      if (done) inspect(f, to);
+                      else open(`w-${f}-${to}`);
                     }
                   : undefined
               }
@@ -362,6 +461,36 @@ export function S4Backprop() {
       ) : (
         chain && (
           <>
+            {step === 8 && done && (
+              <div
+                className="lr-s4-weights"
+                role="group"
+                aria-label="The ten weight gradients"
+                data-value="bp-weights"
+              >
+                {WEIGHT_GROUPS.map((g) => (
+                  <div key={g.label} className="lr-s4-wgroup">
+                    <span className="lr-steps-label">{g.label}</span>
+                    {g.ids.map(([f, to]) => {
+                      const st = steps.find((x) => x.id === `w-${f}-${to}`)!;
+                      const on = inspecting && insp?.[0] === f && insp?.[1] === to;
+                      return (
+                        <button
+                          key={`${f}-${to}`}
+                          type="button"
+                          className={`lr-step${seen.has(`${f}-${to}`) ? ' lr-step-seen' : ''}`}
+                          aria-pressed={on}
+                          onClick={() => inspect(f, to)}
+                          data-control={`bp-w:${f}-${to}`}
+                        >
+                          {D(st.chain.lhs.num, st.chain.lhs.den)} = {f3(st.engine)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            )}
             {stage && computed.length > 0 && (
               <div
                 className="lr-s5-earlier"
@@ -369,33 +498,108 @@ export function S4Backprop() {
                 aria-label="Gradients calculated so far"
                 data-value="bp-computed"
               >
-                <span className="lr-steps-label">Calculated</span>
-                {computed.map((x) => (
+                <span className="lr-steps-label">{step === 8 && done ? 'Backward pass' : 'Calculated'}</span>
+                {computed
+                  .filter((x) => !(step === 8 && done && x.stage === 4))
+                  .map((x) => (
+                    <button
+                      key={x.id}
+                      type="button"
+                      className="lr-step"
+                      aria-pressed={!inspecting && cur === x.id}
+                      onClick={() => open(x.id)}
+                      data-control={`bp-item:${x.id}`}
+                    >
+                      {D(x.chain.lhs.num, x.chain.lhs.den)} = {f3(x.engine)}
+                    </button>
+                  ))}
+              </div>
+            )}
+            {inspecting && wchain && insp && wstep && (
+              <div className="lr-s4-insp" data-value="bp-insp">
+                <p className="lr-math" data-value="bp-wback">
+                  Backward pass: {D(wstep.chain.lhs.num, wstep.chain.lhs.den)} ={' '}
+                  {wstep.chain.rows[0].terms.map((x, k) => (
+                    <span key={k}>
+                      {k > 0 && ' · '}
+                      {D(x.num, x.den)}
+                    </span>
+                  ))}{' '}
+                  = {wstep.chain.rows[0].terms.map((x) => p3(x.value)).join(' × ')} ={' '}
+                  <strong>{f3(wstep.engine)}</strong>{' '}
                   <button
-                    key={x.id}
                     type="button"
-                    className="lr-step"
-                    aria-pressed={cur === x.id}
-                    onClick={() => open(x.id)}
-                    data-control={`bp-item:${x.id}`}
+                    className="lv-btn p22-btn-sm"
+                    onClick={() => open(wstep.id)}
+                    data-control="bp-wstep"
                   >
-                    {D(x.chain.lhs.num, x.chain.lhs.den)} = {f3(x.engine)}
+                    Open that step
                   </button>
-                ))}
+                </p>
+                <div
+                  className="lr-s8-paths"
+                  role="group"
+                  aria-label="Paths to the loss"
+                  data-value="bp-paths"
+                >
+                  <span className="lr-steps-label">
+                    {wchain.rows.length === 1 ? 'One path' : `${wchain.rows.length} paths`}
+                  </span>
+                  {wchain.rows.map((r, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      className="lv-btn p22-btn-sm"
+                      aria-pressed={wchain.rows.length > 1 && wpath === i}
+                      onClick={() => {
+                        setIpath(i);
+                        setSel(`row:${i}`);
+                      }}
+                      data-control={`bp-path:${i}`}
+                    >
+                      {[
+                        insp[0],
+                        insp[1],
+                        ...(r.label ? r.label.replace('through ', '').split(', ') : []),
+                        ...(insp[1] === 'Out' ? [] : ['Out']),
+                        'L',
+                      ].join(' → ')}{' '}
+                      = {f3(r.product)}
+                    </button>
+                  ))}
+                  {wchain.rows.length > 1 && (
+                    <button
+                      type="button"
+                      className="lv-btn p22-btn-sm"
+                      aria-pressed={wpath === 'all'}
+                      onClick={() => {
+                        setIpath('all');
+                        setSel('lhs');
+                      }}
+                      data-control="bp-path:all"
+                    >
+                      Both paths
+                    </button>
+                  )}
+                </div>
               </div>
             )}
             <div className="lr-eq-wrap">
               <InteractiveEquation
                 chain={chain}
                 sel={sel}
-                onSel={setSel}
+                onSel={onEqSel}
                 name="bp"
                 fmt={f3}
-                label={`Chain rule for ${step === 1 ? 'the weight H1 to G1' : step <= 4 ? 'the weight A to H1' : (curStep?.id ?? '')}`}
+                label={`Chain rule for ${inspecting && insp ? `the weight ${insp[0]} to ${insp[1]}` : step === 1 ? 'the weight H1 to G1' : step <= 4 ? 'the weight A to H1' : (curStep?.id ?? '')}`}
                 complete={step === 1 || step >= 4}
                 rowMore={() => false}
                 rowClass={(r) =>
-                  (step === 2 && r === 1) || (step === 3 && r === 0) ? 'eq-row-soft' : undefined
+                  (step === 2 && r === 1) ||
+                  (step === 3 && r === 0) ||
+                  (inspecting && wpath !== 'all' && r !== wpath)
+                    ? 'eq-row-soft'
+                    : undefined
                 }
                 termClass={(r, k) => {
                   const m = sel && /^term:(\d+):(\d+)$/.exec(sel);
@@ -409,8 +613,25 @@ export function S4Backprop() {
               name="bp"
               steps={steps}
               engine={step === 2 || step === 3 ? undefined : engine}
-              onOpen={stage ? open : undefined}
+              onOpen={stage && !inspecting ? open : undefined}
             />
+            {inspecting && wchain && sel !== 'lhs' && (
+              <p className="lr-math lr-math-key" data-value="bp-wsum">
+                {D(wchain.lhs.num, wchain.lhs.den)} ={' '}
+                {wchain.rows.length > 1 && (
+                  <>
+                    {wchain.rows.map((r, i) => (
+                      <span key={i} className={wpath === i ? 'lr-dv-sel' : undefined}>
+                        {i > 0 && ' + '}
+                        {p3(r.product)}
+                      </span>
+                    ))}{' '}
+                    ={' '}
+                  </>
+                )}
+                <strong>{f3(wchain.total)}</strong> · engine {f3(wengine!)}
+              </p>
+            )}
             {step === 4 && sel !== 'lhs' && (
               <p className="lr-math lr-math-key" data-value="bp-sum">
                 ∂L/∂w<sub>A→H1</sub> = ∂L/∂w<sub>A→H1</sub>|<sub>G1</sub> + ∂L/∂w<sub>A→H1</sub>|<sub>G2</sub>{' '}
@@ -420,8 +641,8 @@ export function S4Backprop() {
             )}
             {done && step === 8 && (
               <Closing>
-                All ten weight gradients are calculated, from one backward pass. No weight has changed. The
-                next slide lets you inspect any of them.
+                Ten gradients from one backward pass; no weight has changed. Section 5 explores every weight,
+                path and factor freely.
               </Closing>
             )}
           </>

@@ -518,7 +518,7 @@ test('8: forward refresher, one path, two paths, then the backward pass as equat
     await c('bp-next');
     await expect(s.locator('[data-control="bp-next"]')).toBeDisabled();
     for (let k = 1; k < n; k++) await c('bp-calc');
-    for (const st of steps.filter((x) => x.stage === stage)) await check(st.id);
+    if (stage !== 4) for (const st of steps.filter((x) => x.stage === stage)) await check(st.id);
     if (stage === 2) {
       // ∂L/∂z_G1 reuses ∂L/∂a_G1: a gradient calculated earlier, with its own equation one click away.
       await c('bp-item:dz-G1');
@@ -537,21 +537,87 @@ test('8: forward refresher, one path, two paths, then the backward pass as equat
     }
   }
   await expect(s.locator('[data-control="bp-next"]')).toBeDisabled();
-  await expect(s.locator('[data-value="closing"]')).toContainText('All ten weight gradients');
-  // All ten persist on the network and can be inspected from it.
+  await expect(s.locator('[data-value="closing"]')).toContainText('Section 5 explores');
+  // All ten persist on the network.
   for (const [f, to] of allWeights('n2221')) {
     const wi = weightInfo('n2221', N2221, f, to);
     await expect(s.locator(`[data-value="edge-label-${f}-${to}"]`)).toHaveText(
       `∇ ${fixed3(t.back[wi.layer].dw[wi.j][wi.i])}`,
     );
   }
-  await edge(page, 8, 'R-H2');
-  await expect(s.locator('[data-control="bp-item:w-R-H2"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(result).toContainText(fixed3(t.back[0].dw[1][1]));
-  // Going back keeps everything calculated.
+
+  // The final state: the last weight's complete chain rule is open, and every weight can be inspected.
+  await expect(s.locator('[data-control="bp-w:G2-Out"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(s.locator('[data-value="bp-weights"] [data-control^="bp-w:"]')).toHaveCount(10);
+  await expect(s.locator('[data-value="bp-computed"] [data-control^="bp-item:"]')).toHaveCount(9);
+  for (const [f, to] of allWeights('n2221')) {
+    await c(`bp-w:${f}-${to}`);
+    const ch = weightChain('n2221', N2221, t, f, to);
+    const wi = weightInfo('n2221', N2221, f, to);
+    const g = t.back[wi.layer].dw[wi.j][wi.i];
+    const back = steps.find((x) => x.id === `w-${f}-${to}`)!;
+    await expect(s.locator(`[data-control="bp-w:${f}-${to}"]`)).toHaveAttribute('aria-pressed', 'true');
+    await expect(eq.locator('[data-row]')).toHaveCount(ch.rows.length);
+    await expect(eq.locator('.eq-term')).toHaveCount(ch.rows.reduce((n, r) => n + r.terms.length, 0));
+    await expect(panel).toHaveAttribute('data-kind', 'result');
+    await expect(result).toContainText(fixed3(g));
+    await expect(s.locator('[data-value="bp-derive-engine"]')).toContainText(fixed3(g));
+    await expect(s.locator('[data-value="bp-wback"]')).toContainText(`= ${fixed3(back.engine)}`);
+    await expect(s.locator('[data-control^="bp-path:"]')).toHaveCount(
+      ch.rows.length > 1 ? ch.rows.length + 1 : 1,
+    );
+    for (const [i, r] of ch.rows.entries())
+      await expect(s.locator(`[data-control="bp-path:${i}"]`)).toContainText(`= ${fixed3(r.product)}`);
+    expect(await lit(page, 8, to), to).toBe('true');
+  }
+  // Selecting a weight on the network does the same.
+  await edge(page, 8, 'H2-G1');
+  await expect(s.locator('[data-control="bp-w:H2-G1"]')).toHaveAttribute('aria-pressed', 'true');
+
+  // A → H1: path 2 alone (path 1 half-lit and muted), a factor in it, then a factor of path 1, then both.
+  const two2 = weightChain('n2221', N2221, t, 'A', 'H1');
+  await c('bp-w:A-H1');
+  await c('bp-path:1');
+  await expect(s.locator('[data-control="bp-path:1"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(eq.locator('[data-row="0"]')).toHaveClass(/eq-row-soft/);
+  for (const id of ['G2', 'H1-G2']) expect(await lit(page, 8, id), id).toBe('true');
+  for (const id of ['G1', 'H1-G1']) expect(await lit(page, 8, id), id).toBe('soft');
+  await expect(panel).toHaveAttribute('data-kind', 'row');
+  await expect(result).toContainText(fixed3(two2.rows[1].product));
+  await c('bp-term:1:3');
+  await expect(panel).toHaveAttribute('data-kind', 'between');
+  await expect(s.locator('[data-value="bp-derive-sub"]')).toContainText(fixed3(N2221[1].w[1][0]));
+  await expect(s.locator('[data-value="bp-derive-contrib"]')).toContainText(
+    `= ${fixed3(two2.rows[1].product)}`,
+  );
+  await expect(s.locator('[data-value="bp-wsum"] .lr-dv-sel')).toContainText(fixed3(two2.rows[1].product));
+  await expect(s.locator('[data-value="bp-wsum"]')).toContainText(`= ${fixed3(two2.total)}`);
+  // The whole equation stays: both rows, every factor.
+  await expect(eq.locator('.eq-term')).toHaveCount(12);
+  await c('bp-term:0:4');
+  await expect(s.locator('[data-control="bp-path:0"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(s.locator('[data-control="bp-w:A-H1"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel).toHaveAttribute('data-kind', 'sigmoid');
+  await c('bp-term:1:3');
+  await expect(panel).toHaveAttribute('data-kind', 'between');
+  await c('bp-path:all');
+  for (const id of ['G1', 'G2']) expect(await lit(page, 8, id), id).toBe('true');
+  for (const [i, r] of two2.rows.entries())
+    await expect(s.locator(`[data-value="bp-derive-row-${i}"]`)).toContainText(`= ${fixed3(r.product)}`);
+  await expect(result).toContainText(`= ${fixed3(two2.total)}`);
+
+  // The backward-pass step for the weight is one click away, and back again.
+  await c('bp-wstep');
+  await expect(s.locator('[data-value="bp-wback"]')).toHaveCount(0);
+  await expect(eq.locator('.eq-term')).toHaveCount(2);
+  await expect(result).toContainText(fixed3(t.back[0].dw[0][0]));
+  await c('bp-w:A-H1');
+  await expect(eq.locator('.eq-term')).toHaveCount(12);
+  // Going back keeps everything calculated, and nothing is recalculated.
   await c('bp-back');
   await c('bp-next');
-  await expect(s.locator('[data-value="bp-computed"] [data-control^="bp-item:"]')).toHaveCount(19);
+  await expect(s.locator('[data-value="bp-weights"] [data-control^="bp-w:"]')).toHaveCount(10);
+  await expect(s.locator('[data-control="bp-calc"]')).toBeDisabled();
 });
 
 test('9: inspect any weight: its paths, each factor derived in the same panel, the total against the engine', async ({
