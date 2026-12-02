@@ -149,7 +149,7 @@ One reference run serves all three slides, so loss, parameters and predictions d
 
 **Updated specs:** Stage 1's navigation now expects Stage 3 as a link; Stage 2's last slide links to Stage 3; the stripped-UI navigation includes "Training Lab".
 
-**Full Chromium suite:** FULL_SUITE_RESULT
+**Full Chromium suite:** 203 passed, 7 skipped, 0 failed (9.3 min).
 
 **Manual check** (screenshots of every slide and the lab, in light and dark themes, read one by one). Problems found and fixed:
 - **Slide 2:** Δw values had too many decimals (−0.060000).
