@@ -102,7 +102,7 @@ Engine values used by the slides, checked in unit tests and again in the browser
   - the Training Lab;
   - axe in light and dark themes after interaction;
   - layout at 1920, 1440, 1366, 1280 and 1024 px.
-- Full Chromium suite: see the summary at the end of this report.
+- Full Chromium e2e suite (206 tests, 4 workers): 199 passed, 0 failed, 7 skipped (the suite's own conditional skips), 5.7 min.
 
 ## 9. Limitations
 
