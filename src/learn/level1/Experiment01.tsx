@@ -420,9 +420,16 @@ export function Experiment01() {
       primerDemo={<PrimerDemo />}
       liveQuestions={live}
       explain={(id) => (v ? explainChallenge(id, v) : null)}
+      wide
     >
       <div className="lv-viz-title">
-        <h3>Your neuron</h3>
+        <div>
+          <h3>Your neuron</h3>
+          <p className="lv-muted lv-n1-howto">
+            Change any value on the right. The engine recomputes the neuron straight away, and every part of
+            the page shows the new calculation.
+          </p>
+        </div>
         <div className="lv-row">
           {r.result && <LiveBadge r={r.result} />}
           <button type="button" className="lv-btn lv-btn-small" onClick={reset} data-control="reset">
@@ -430,10 +437,6 @@ export function Experiment01() {
           </button>
         </div>
       </div>
-      <p className="lv-muted">
-        Change any value on the right. The engine recomputes the neuron straight away, and every part of the
-        page shows the new calculation.
-      </p>
       {r.error && <ErrorNote title="The engine could not run this setting.">{r.error}</ErrorNote>}
       {v && r.result && (
         <div className="lv-n1-main">

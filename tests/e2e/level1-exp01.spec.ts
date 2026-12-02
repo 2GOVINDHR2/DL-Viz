@@ -114,6 +114,10 @@ test('the diagram, stage results, graph and calculation agree after every change
   const calc = page.locator('.lv-n1-calc');
   await expect(calc).toContainText(`Is z ≥ 0? z = ${await z.innerText()}`);
   await expect(calc).toContainText(`a = ${await a.innerText()}`);
+  // On the wide layout (ADR-122) the picker can sit under the sticky header once the calculation has opened.
+  await page
+    .locator('[data-tour="activation-picker"]')
+    .evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await page.locator('[data-control="activation:sigmoid"]').check({ force: true });
   await expect(calc).toContainText(`a = 1 / (1 + e−(${await z.innerText()}))`);
   await expect(calc).toContainText(`a ≈ ${await a.innerText()}`);

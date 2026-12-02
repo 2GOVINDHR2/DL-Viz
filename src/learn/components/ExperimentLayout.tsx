@@ -29,6 +29,7 @@ export function ExperimentLayout({
   liveQuestions = [],
   intro,
   explain,
+  wide = false,
   children,
 }: {
   exp: LessonExperiment;
@@ -40,6 +41,9 @@ export function ExperimentLayout({
   intro?: ReactNode;
   /** For guided challenges: the explanation of one challenge, built from the learner's current engine values. */
   explain?: (challengeId: string) => ReactNode;
+  /** Desktop proportions (ADR-122): the page uses the window's width, up to 1560 px, and each section is laid out
+   *  to fit a monitor screen. Off for the experiments the stripped interface does not reach. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   const key = level.statusKey(exp.id);
@@ -51,7 +55,7 @@ export function ExperimentLayout({
   const next = nextExp && level.open.has(nextExp.id) ? nextExp : undefined;
   const questions: LiveQuestion[] = [...exp.questions, ...liveQuestions];
   return (
-    <article aria-labelledby="lv-exp-title">
+    <article aria-labelledby="lv-exp-title" className={wide ? 'lv-desktop lv-exp-wide' : undefined}>
       <header className="lv-exp-head" id="intro">
         <p className="lv-exp-kicker">
           {/* The stripped interface has no levels (ADR-115): Level 1 pages say only which experiment this is. */}
@@ -62,28 +66,30 @@ export function ExperimentLayout({
           <span className="lv-chip">⏱ {exp.minutes}</span>
           <span className="lv-chip">Main idea: {exp.concept}</span>
         </div>
-        {intro ?? <p className="lv-lede">{exp.description}</p>}
-        <div className="lv-grid-2" style={{ marginTop: 'var(--lv-s5)' }}>
-          <section aria-label="Learning objectives" className="lv-panel-quiet">
-            <h2 className="lv-small" style={{ fontSize: '1rem' }}>
-              {exp.objectivesHeading ?? 'In this experiment you will'}
-            </h2>
-            <ul className="lv-objectives">
-              {exp.objectives.map((o) => (
-                <li key={o}>{o}</li>
-              ))}
-            </ul>
-          </section>
-          <section aria-label="What you will understand" className="lv-panel-quiet">
-            <h2 className="lv-small" style={{ fontSize: '1rem' }}>
-              {exp.outcomesHeading ?? 'Afterwards you will understand'}
-            </h2>
-            <ul className="lv-objectives">
-              {exp.outcomes.map((o) => (
-                <li key={o}>{o}</li>
-              ))}
-            </ul>
-          </section>
+        <div className={wide ? 'lv-exp-head-grid' : undefined}>
+          {intro ?? <p className="lv-lede">{exp.description}</p>}
+          <div className="lv-grid-2 lv-exp-goals" style={{ marginTop: 'var(--lv-s5)' }}>
+            <section aria-label="Learning objectives" className="lv-panel-quiet">
+              <h2 className="lv-small" style={{ fontSize: '1rem' }}>
+                {exp.objectivesHeading ?? 'In this experiment you will'}
+              </h2>
+              <ul className="lv-objectives">
+                {exp.objectives.map((o) => (
+                  <li key={o}>{o}</li>
+                ))}
+              </ul>
+            </section>
+            <section aria-label="What you will understand" className="lv-panel-quiet">
+              <h2 className="lv-small" style={{ fontSize: '1rem' }}>
+                {exp.outcomesHeading ?? 'Afterwards you will understand'}
+              </h2>
+              <ul className="lv-objectives">
+                {exp.outcomes.map((o) => (
+                  <li key={o}>{o}</li>
+                ))}
+              </ul>
+            </section>
+          </div>
         </div>
         <div className="lv-row" style={{ marginTop: 'var(--lv-s5)' }}>
           <a

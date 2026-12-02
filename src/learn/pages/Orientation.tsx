@@ -5,11 +5,11 @@ import { mark } from '../status';
 export function Orientation() {
   useEffect(() => mark('orientation', 'visited'), []);
   return (
-    <article aria-labelledby="lv-or-h">
+    <article aria-labelledby="lv-or-h" className="lv-desktop lv-or-page">
       <p className="lv-exp-kicker">Experiment 0 · Orientation</p>
       <h1 id="lv-or-h">AI, machine learning and deep learning</h1>
       <p className="lv-lede">Three names you will hear. Each one sits inside the one before it.</p>
-      <div className="lv-grid-main" style={{ marginTop: 'var(--lv-s5)' }}>
+      <div className="lv-grid-main lv-or-main" style={{ marginTop: 'var(--lv-s5)' }}>
         <div className="lv-viz">
           <figure style={{ margin: 0 }}>
             <svg viewBox="0 0 420 300" role="img" aria-labelledby="lv-or-fig">
@@ -130,7 +130,7 @@ export function Orientation() {
       </div>
       <section className="lv-section" aria-labelledby="lv-or-lab">
         <h2 id="lv-or-lab">How this lab works</h2>
-        <div className="lv-callout">
+        <div className="lv-callout lv-or-lab">
           <p>
             Each experiment runs a real neural network inside your browser. When you see the label{' '}
             <span className="lv-badge-engine">Computed by the engine</span>, that number was calculated by the

@@ -1587,3 +1587,16 @@ Also clarified:
 - **`LayeredNet` (Page 2.2) gained optional props**, all off by default so Pages 2.2 and Stage 1 are unchanged: selectable connections (a rotated rectangle as the press target), a highlight set, backward-drawn connections (dashed, reversed arrow), notes under nodes, nodes drawn as boxes (the loss), and a maximum spacing between neurons.
 - **Slides.** 1 nudge w or b; 2 the gradient (manual rates vs the engine's gradients); 3 analogy and x → a → L; 4 the interactive chain rule (12 × 2 = 24) with four guided steps; 5 a 2–2–1 weight's forward path and a tried change; 6 one path for a second-layer weight, two for a first-layer weight, terms revealed one by one; 7 backpropagation in four backward steps with the calculations; 8 any weight's gradient as an interactive equation, against the engine's; 9 forward pass, MSE, backward pass, ∂MSE/∂w for any weight, the conclusion, and Stage 3 named.
 - **Tests.** `tests/unit/learning-stage2.test.ts`, `tests/e2e/learning-stage2.spec.ts`; Stage 1's spec follows the new links.
+
+## ADR-122 — 2026-12-02 — Desktop proportions for the Orientation and Experiment 01
+- **Decision (requested).** The Orientation and Level 1 Experiment 01 were the only reachable pages still in the 1180 px reading column, one long narrow scroll. They now have the curriculum pages' desktop proportions.
+- **Width.** Both pages (marked `lv-desktop`) use the window's width up to 1560 px, with the header and footer widened to match, as for Pages 2.1–2.3 and the Learning phase (ADR-117).
+- **Orientation.** The nested diagram sits beside the three definitions, now side by side (AI | ML | DL). "How this lab works" is set in two columns. The whole page, including the link to Experiment 01, fits 1440×900.
+- **Experiment 01** (`ExperimentLayout` `wide`, used only by Experiment 01; the unreachable experiments keep the old layout):
+  - header: the introduction beside the objectives;
+  - Key ideas: the four words in a 2 × 2 block beside the try-it panel;
+  - the neuron: diagram (with its two stage results) | activation graph and choice | sliders, in three columns. It fits one screen at 1920×1080, 1440×900 and 1280×800. A height media query (768–860 px tall) sets it tighter; at 1366×768 the bottom of the stage cards is about 20 px below the window;
+  - Explore: the five challenges in one row; the knowledge check: three questions per row.
+  - The page is about 3,900 px tall at 1440 px wide, down from 5,800.
+- **Below 1000 px** nothing changes: the narrow layouts and the phone layout are as before.
+- **Tests.** `tests/e2e/desktop-orientation-exp01.spec.ts` (10). One step of `level1-exp01.spec.ts` now scrolls the activation picker into view before choosing Sigmoid, since on the wide layout it can sit under the sticky header.

@@ -823,6 +823,10 @@ body:has(.lv-root) {
 .lv-viz-title h3 {
   margin: 0;
 }
+.lv-n1-howto {
+  margin: var(--lv-s1) 0 0;
+  max-width: 70ch;
+}
 .lv-part {
   border-top: 1px solid var(--lv-border);
   padding-top: var(--lv-s6);
@@ -2701,4 +2705,248 @@ section[aria-labelledby='lv-p4h'] [data-value='hidden-explanation'] {
   margin-top: 2px;
   color: var(--lv-text);
   max-width: 60ch;
+}
+
+/* ---------------------------------------------------------------- desktop proportions (ADR-122)
+   Orientation and Experiment 01 use the window's width, like the curriculum pages (up to 1560 px), and each section is
+   arranged to fit a monitor screen rather than one narrow column. */
+.lv-main:has(.lv-desktop) {
+  max-width: 1560px;
+}
+.lv-root:has(.lv-desktop) .lv-header-inner,
+.lv-root:has(.lv-desktop) .lv-footer-inner {
+  max-width: 1560px;
+}
+
+@media (min-width: 1000px) {
+  /* Orientation: the diagram beside the three definitions, set side by side; the lab note in two columns. */
+  .lv-or-page h1 {
+    margin-bottom: var(--lv-s1);
+  }
+  .lv-or-main {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 2fr);
+    margin-top: var(--lv-s4) !important;
+  }
+  .lv-or-main svg {
+    display: block;
+    max-height: min(46vh, 420px);
+    margin: 0 auto;
+  }
+  .lv-or-defs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--lv-s4);
+  }
+  .lv-or-defs > * + * {
+    margin-top: 0 !important;
+  }
+  .lv-or-page .lv-section {
+    margin-top: var(--lv-s4);
+  }
+  .lv-or-page .lv-section h2 {
+    margin-bottom: var(--lv-s2);
+  }
+  .lv-or-lab {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--lv-s5);
+  }
+  .lv-or-lab > p {
+    margin: 0;
+  }
+  .lv-or-page .lv-pager {
+    margin-top: var(--lv-s3);
+    padding-top: var(--lv-s3);
+  }
+  .lv-or-main > .lv-viz {
+    padding: var(--lv-s4);
+  }
+
+  /* Experiment 01. Header: the introduction beside what you will learn. */
+  .lv-exp-head-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: var(--lv-s6);
+    align-items: start;
+  }
+  .lv-exp-head-grid .lv-n1-intro {
+    max-width: none;
+    margin-top: 0;
+  }
+  .lv-exp-head-grid .lv-exp-goals {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--lv-s3);
+    margin-top: 0 !important;
+  }
+  .lv-exp-wide .lv-exp-head {
+    padding-bottom: var(--lv-s3);
+  }
+  .lv-exp-wide .lv-section {
+    margin-top: var(--lv-s6);
+  }
+
+  /* Key ideas: the four words beside the try-it panel. */
+  .lv-exp-wide .lv-primer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+    gap: 0 var(--lv-s5);
+    align-items: start;
+  }
+  .lv-exp-wide .lv-primer > :first-child {
+    grid-column: 1 / -1;
+  }
+  .lv-exp-wide .lv-primer .lv-terms {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: var(--lv-s3) 0 0;
+  }
+  .lv-exp-wide .lv-primer > .lv-panel {
+    margin-top: var(--lv-s3) !important;
+  }
+
+  /* The neuron: diagram (with its two stages) | activation graph and choice | controls, all on one screen. */
+  .lv-exp-wide .lv-n1-main {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(270px, 0.62fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'diagram graph controls'
+      'diagram activation controls';
+    gap: var(--lv-s3);
+  }
+  .lv-exp-wide .lv-n1-a-controls .lv-control {
+    padding: 0;
+  }
+  .lv-exp-wide .lv-n1-a-controls h3 {
+    margin: 0 0 var(--lv-s1);
+    font-size: 1.05rem;
+  }
+  .lv-exp-wide .lv-n1-a-controls h3 + * {
+    margin-top: 0;
+  }
+  .lv-exp-wide .lv-n1-a-controls > h3[style] {
+    margin-top: var(--lv-s3) !important;
+  }
+  .lv-exp-wide .lv-n1-parts {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .lv-exp-wide .lv-n1-stage-card .lv-n1-kicker {
+    font-size: 0.85rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lv-exp-wide #experiment .lv-viz-title {
+    margin-bottom: var(--lv-s1);
+  }
+  .lv-exp-wide .lv-n1-stage-card {
+    padding: var(--lv-s2) var(--lv-s3);
+  }
+  .lv-exp-wide .lv-n1-stage-card .lv-n1-eq {
+    margin: 0 0 var(--lv-s1);
+  }
+  .lv-exp-wide .lv-n1-a-activation .lv-n1-eq {
+    margin: var(--lv-s2) 0;
+  }
+  .lv-exp-wide .lv-n1-main > .lv-viz,
+  .lv-exp-wide .lv-n1-main > .lv-panel {
+    padding: var(--lv-s4);
+  }
+  .lv-exp-wide .lv-n1-svg {
+    display: block;
+    max-height: min(33vh, 300px);
+    margin: 0 auto;
+  }
+  .lv-exp-wide .lv-n1-parts {
+    margin-top: var(--lv-s2);
+    gap: 6px;
+  }
+  .lv-exp-wide .lv-n1-part {
+    min-height: 32px;
+    font-size: 0.82rem;
+    padding: 2px 9px;
+    white-space: nowrap;
+  }
+  .lv-exp-wide .lv-n1-explain {
+    min-height: 0;
+    padding: 6px var(--lv-s3);
+    font-size: 0.92rem;
+  }
+  .lv-exp-wide .lv-n1-stage-card .lv-n1-eq {
+    font-size: 0.82rem;
+    padding: 2px 6px;
+  }
+  .lv-exp-wide .lv-n1-stage-card .lv-small {
+    font-size: 0.8rem;
+    margin: 0;
+  }
+  .lv-exp-wide .lv-n1-result-value {
+    font-size: 1.35rem;
+  }
+  .lv-exp-wide .lv-n1-stages {
+    margin-top: var(--lv-s3);
+  }
+  .lv-exp-wide .lv-n1-a-graph svg {
+    max-height: min(30vh, 280px);
+  }
+
+  /* Explore and the knowledge check: side by side instead of one long column. */
+  .lv-exp-wide .lv-challenges {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .lv-exp-wide .lv-quiz {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--lv-s3);
+    align-items: start;
+  }
+  .lv-exp-wide .lv-quiz > :not(.lv-question) {
+    grid-column: 1 / -1;
+  }
+  .lv-exp-wide .lv-quiz > .lv-question {
+    margin: 0;
+  }
+}
+
+/* Shorter desktop windows (768–860 px tall): the same arrangement, set tighter so the neuron still fits. */
+@media (min-width: 1000px) and (max-height: 860px) {
+  .lv-exp-wide .lv-n1-svg {
+    max-height: 27vh;
+  }
+  .lv-exp-wide .lv-n1-a-graph svg {
+    max-height: 24vh;
+  }
+  .lv-exp-wide #experiment .lv-viz-title h3 {
+    font-size: 1.1rem;
+  }
+  .lv-exp-wide .lv-n1-howto {
+    font-size: 0.92rem;
+  }
+  .lv-exp-wide .lv-n1-a-controls .lv-control input[type='range'] {
+    min-height: 34px;
+  }
+  .lv-exp-wide .lv-n1-a-controls .lv-control-num {
+    padding: 2px 6px;
+  }
+  .lv-exp-wide .lv-n1-a-activation .lv-small {
+    font-size: 0.82rem;
+  }
+  .lv-exp-wide .lv-n1-stages {
+    gap: var(--lv-s2);
+    margin-top: var(--lv-s2);
+  }
+  .lv-exp-wide .lv-n1-main > .lv-viz,
+  .lv-exp-wide .lv-n1-main > .lv-panel {
+    padding: var(--lv-s3);
+  }
+  .lv-or-main svg {
+    max-height: 36vh;
+  }
+  .lv-or-page .lv-or-meaning,
+  .lv-or-page .lv-or-example {
+    font-size: 0.92rem;
+    line-height: 1.45;
+  }
+  .lv-or-page .lv-callout {
+    font-size: 0.95rem;
+  }
 }
