@@ -548,3 +548,33 @@
   stroke: var(--lv-weight);
   stroke-width: 3.5;
 }
+
+/* Signed weights (Learning Stage 3, ADR-130): sign by colour and pattern, magnitude by thickness. */
+.p22-w {
+  transition:
+    stroke-width 0.6s ease,
+    stroke 0.6s ease;
+}
+.p22-w-pos {
+  stroke: var(--lv-input);
+}
+.p22-w-neg {
+  stroke: var(--lv-bias);
+  stroke-dasharray: 7 4;
+}
+.p22-w-zero {
+  stroke: var(--lv-muted);
+  stroke-dasharray: 2 3;
+}
+.p22-packet-grad {
+  fill: var(--lv-weight);
+}
+.p22-node-fill {
+  transition: fill 0.5s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .p22-w,
+  .p22-node-fill {
+    transition: none;
+  }
+}

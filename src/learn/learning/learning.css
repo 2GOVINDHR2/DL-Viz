@@ -1912,3 +1912,192 @@
   flex-direction: column;
   gap: 0;
 }
+
+/* ================================================================== Stage 3 refinement (ADR-130) */
+/* Primary area: the network (or graph) beside the phase, the equation and the inspector. */
+.s3-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
+  gap: var(--lv-s3) var(--lv-s4);
+  align-items: start;
+}
+.s3-stage-even {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+@media (max-width: 1100px) {
+  .s3-stage,
+  .s3-stage-even {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.s3-aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lv-s2);
+  min-width: 0;
+}
+.s3-live .p22-net {
+  max-height: 330px;
+}
+.s3-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--lv-muted);
+}
+.s3-key {
+  display: inline-block;
+  width: 26px;
+  height: 0;
+  border-top: 3px solid var(--lv-input);
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.s3-key-neg {
+  border-top: 3px dashed var(--lv-bias);
+}
+.s3-key-fill {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--lv-text);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--lv-input) 40%, var(--lv-surface));
+}
+.s3-key-w {
+  font-style: italic;
+}
+.s3-tex {
+  font-size: 1.02rem;
+}
+.s3-tex-block {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+}
+.s3-tex-block .katex-display {
+  margin: 0.35em 0;
+  text-align: left;
+}
+.s3-tex-block .katex-display > .katex {
+  text-align: left;
+}
+.s3-insp {
+  border: 1px solid var(--lv-border);
+  border-left: 4px solid var(--lv-focus);
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: var(--lv-surface);
+}
+.s3-insp-head {
+  margin: 0;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.s3-insp-dir {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--lv-muted);
+}
+.s3-phase {
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: var(--lv-surface-2);
+}
+.s3-phase-title {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+.s3-change {
+  font-family: var(--lv-mono);
+  white-space: nowrap;
+}
+.s3-up::after {
+  content: ' ↑';
+}
+.s3-down::after {
+  content: ' ↓';
+}
+.s3-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lv-s1) var(--lv-s2);
+}
+.s3-kv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 0;
+  font-size: 0.92rem;
+}
+.s3-kv dt {
+  color: var(--lv-muted);
+}
+.s3-kv dd {
+  margin: 0;
+  font-family: var(--lv-mono);
+}
+.s3-pending {
+  opacity: 0;
+}
+.s3-dot-pick {
+  cursor: pointer;
+}
+.s3-dot-pick:focus-visible {
+  outline: none;
+  stroke: var(--lv-focus);
+  stroke-width: 3;
+}
+.s3-step {
+  stroke: var(--lv-weight);
+  stroke-width: 2.5;
+}
+.s3-step-text {
+  font-family: var(--lv-mono);
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--lv-weight);
+}
+.s3-arrowhead {
+  fill: var(--lv-weight);
+}
+.s3-gap {
+  stroke: var(--lv-incorrect);
+  stroke-width: 3;
+}
+.s3-key-tan {
+  border-top: 3px dashed var(--lv-bias);
+}
+.s3-key-gap {
+  width: 14px;
+  border-top: 3px solid var(--lv-incorrect);
+}
+.s3-dotkey {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  vertical-align: middle;
+  margin: 0 2px 0 6px;
+}
+.s3-dotkey-act {
+  background: var(--lv-weight);
+}
+.s3-dotkey-tan {
+  background: var(--lv-bias);
+}
+.s3-outcome {
+  min-width: 0;
+}
+.s3-guide {
+  stroke: var(--lv-muted);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+.s3-aside .s3-tex-block .katex,
+.s3-insp .s3-tex-block .katex {
+  font-size: 1.04em;
+}

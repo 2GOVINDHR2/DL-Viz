@@ -62,7 +62,7 @@ Decision record: ADR-129.
 | **Section 4** | | **Training the complete network** |
 | 11 | Training the complete network | One run (three houses, η = 0.0002), each iteration in five phases: forward (house picker, layer equations), loss (each house's ℓ, then L), backpropagation (∂ℓ/∂ŷ per house; the selected parameter's gradient as the mean of the three), updates (all 15), next iteration (L before → after). Start, pause, resume, next phase, finish iteration, run 10 more. Earlier and later iterations can be inspected without losing the run. A loss chart with the inspected iteration marked. |
 | **Section 5** | | **Observing learning** (one reference run, η = 0.0002, iterations 0–600; continued to 1000 for one fact) |
-| 12 | Loss reduction | The loss curve and a table at 0, 1, 10, 50, 100, 300 and 600. What the run shows: L fell on 600 of 600 iterations; how unevenly (the fastest 50 iterations against the slowest); "not always": the same run continued past 600 rises again from iteration 966. Why a low training loss is not generalisation. |
+| 12 | Loss reduction | The loss curve and a table at 0, 1, 10, 50, 100, 300 and 600. What the run shows: L fell on 600 of 600 iterations; how unevenly (the fastest 50 iterations against the slowest); "not always": the same run continued past 600 rises again from about iteration 960 (959 in Chromium; 966 in Node.js — see the correction below). Why a low training loss is not generalisation. |
 | 13 | Parameter evolution | A selected parameter (network) at chosen iterations: value, gradient, −η·gradient. A fitted trajectory. The sum of 600 updates equals the total change. How its gradient's size changed (computed). The three parameters that moved most. |
 | 14 | Prediction improvement | Bars of predictions against targets at a chosen iteration; a table of y, ŷ at 0, ŷ at k, (ŷ − y)² and L. For one house: θ → ŷ → (ŷ − y)². The five-step chain. The Stage 3 closing, with a link to the Training Lab. |
 
@@ -89,7 +89,7 @@ Slide 11 runs the engine one iteration at a time; each phase shows that iteratio
 
 One reference run serves all three slides, so loss, parameters and predictions describe the same training.
 - **Iterations 0–600:** L falls at every iteration (11.174 → 0.342) and every house's prediction moves closer to its target.
-- **Continued to 1000:** the same η starts to overshoot from iteration 966. The loss slide reports this, so "loss reduction" is not presented as always smooth.
+- **Continued to 1000:** the same η starts to overshoot from about iteration 960 (959 in Chromium, where the slide computes it; 966 in Node.js). The loss slide reports this, so "loss reduction" is not presented as always smooth.
 
 ## 7. The Training Lab
 
@@ -162,7 +162,7 @@ One reference run serves all three slides, so loss, parameters and predictions d
 - **Slide 13:**
   - the trajectory was a flat line on an axis starting at 0 (`fit`);
   - the text claimed the gradient always shrinks (it is now computed: for w G1→Out it changes sign and grows before it shrinks).
-- **Section 5:** I first assumed the reference run kept falling. Running it to 1000 iterations showed it rising again from 966; the slides now show iterations 0–600 and report the rise.
+- **Section 5:** I first assumed the reference run kept falling. Running it to 1000 iterations showed it rising again from about iteration 960; the slides now show iterations 0–600 and report the rise.
 - **Lab:** my first trial (XOR from seed 1) sits on a plateau; verified presets were added.
 - **Labels:** parameter names in titles read "G1-Out" (now "w G1→Out").
 
@@ -175,3 +175,11 @@ One reference run serves all three slides, so loss, parameters and predictions d
 - **Generalisation** is explained, not demonstrated: the experiment has no held-out house.
 - **Section 4's slide** runs at most 400 iterations; Section 3's live run at most 600.
 - **"Local minimum" and "saddle point"** are defined, but not shown in a run: the flat region is identified as a plateau (∇ ≈ 0 with a high L), not classified further, and the slide says the gradient alone cannot tell these apart.
+
+## Correction (ADR-130)
+
+This report first gave iteration 966 as the first rise of the reference run, and 34 rises. Those figures came from running the engine in Node.js. The slide computes the run in the learner's browser, and in Chromium the first rise is at iteration **959**, with 40 rises.
+
+The cause is the platform's `Math.exp`, which differs in the last bit between Node.js and Chromium for about 10% of inputs (measured on 200,000 values). Up to iteration 600 the two agree to every digit shown. Near iteration 960 the run is on an unstable edge, where such differences grow.
+
+The slide's text, its checkpoints and its new chart of iterations 600–1000 all come from the same stored history, so they agree with each other. The unit test checks only that a rise occurs between iterations 600 and 1000, which holds on both platforms.

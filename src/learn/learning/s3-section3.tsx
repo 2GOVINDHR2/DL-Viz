@@ -18,7 +18,6 @@ import {
   Choices,
   PARAMS,
   PName,
-  ParamNet,
   ParamTable,
   fx,
   lossCurve,
@@ -30,7 +29,8 @@ import {
   pText,
 } from './s3common';
 import { Closing } from './Stage1';
-import { traceAll } from './gradients';
+import { traceAll, traceHouse } from './gradients';
+import { LiveNet, ParamInspector, Tex, ad, texName, tn } from './s3viz';
 import { Trainer, housesData, valueOf, type Iter } from './train';
 
 export const HOUSES3 = housesData();
@@ -111,7 +111,7 @@ function Trajectory({
   return (
     <div className="p21-two" data-value={`${name}-trajectory`}>
       <div>
-        <ParamNet
+        <LiveNet
           layers={runs[0].t.start}
           sel={sel}
           onSel={setSel}
@@ -187,6 +187,10 @@ export function S3Compare() {
     });
   };
   const labelled = runs?.map((t, i) => ({ label: `η = ${lrText(t.lr)} (${RATE_NAME[i]})`, t }));
+  const [ri, setRi] = useState(1);
+  const cur = labelled?.[ri] ?? null;
+  const curLayers = cur ? paramsAt(cur.t, k) : null;
+  const curTrace = useMemo(() => (curLayers ? traceHouse(curLayers, HOUSES[0]) : undefined), [curLayers]);
   return (
     <div className="p21-body">
       <p className="p21-lede">
@@ -215,7 +219,15 @@ export function S3Compare() {
         </div>
       ) : (
         <>
-          <div className="p21-two p21-two-wide">
+          <Choices
+            label="Run"
+            options={[0, 1, 2]}
+            value={ri}
+            set={setRi}
+            name="s38-sel"
+            text={(v) => `η = ${lrText(RATES[v])} (${RATE_NAME[v]})`}
+          />
+          <div className="s3-stage s3-stage-even">
             <div data-value="s38-chart">
               <RunsChart
                 title="Loss L during training, three learning rates"
@@ -224,57 +236,93 @@ export function S3Compare() {
                 start0
                 wide
                 marker={k}
+                emphasis={ri}
+                onPick={setK}
                 series={labelled!.map((r) => ({ label: r.label, values: lossCurve(r.t.history) }))}
               />
-              <p className="p21-hint">Logarithmic loss axis: each grid line is ten times the one below.</p>
+              <Choices
+                label="Inspect iteration"
+                options={ITER_CHOICES}
+                value={ITER_CHOICES.includes(k as never) ? k : null}
+                set={setK}
+                name="s38-k"
+              />
             </div>
-            <div className="p21-side">
-              <Choices label="Inspect iteration" options={ITER_CHOICES} value={k} set={setK} name="s38-k" />
-              <table className="lv-table lv-small" data-value="s38-at">
-                <thead>
-                  <tr>
-                    <th scope="col">Run</th>
-                    <th scope="col" className="num">
-                      L at {k}
-                    </th>
-                    {HOUSES.map((h) => (
-                      <th key={h.id} scope="col" className="num">
-                        ŷ {h.area} m²
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {labelled!.map((r, i) => {
-                    const L = lossCurve(r.t.history);
-                    const preds = k < r.t.history.length ? r.t.history[k].preds : r.t.predictions();
-                    return (
-                      <tr key={r.label}>
-                        <th scope="row">{r.label}</th>
-                        <td className="num" data-value={`s38-L-${i}`}>
-                          {fx(L[k])}
-                        </td>
-                        {preds.map((v, j) => (
-                          <td key={j} className="num">
-                            {fx(v, 2)}
-                          </td>
-                        ))}
-                      </tr>
-                    );
-                  })}
-                  <tr>
-                    <th scope="row">Target y</th>
-                    <td />
-                    {HOUSES.map((h) => (
-                      <td key={h.id} className="num">
-                        {h.actual}
+            <div className="s3-aside" data-value="s38-state">
+              <LiveNet
+                name="s38-net"
+                layers={paramsAt(cur!.t, k)}
+                trace={curTrace}
+                lossText={fx(lossCurve(cur!.t.history)[k])}
+                sel={sel}
+                onSel={setSel}
+                height={250}
+                label={`${cur!.label}, iteration ${k}: the network`}
+              />
+              {k < cur!.t.history.length ? (
+                <ParamInspector
+                  p={paramById(sel)}
+                  before={valueOf(paramById(sel), cur!.t.history[k].before)}
+                  grad={valueOf(paramById(sel), cur!.t.history[k].grads)}
+                  lr={cur!.t.lr}
+                  after={valueOf(paramById(sel), cur!.t.history[k].after)}
+                  title={
+                    <>
+                      <Tex tex={texName(paramById(sel))} /> · {cur!.label} · iteration {k}
+                    </>
+                  }
+                />
+              ) : (
+                <p className="s3-insp" data-value="insp-param">
+                  <PName p={paramById(sel)} /> after {k} updates:{' '}
+                  {fx(valueOf(paramById(sel), cur!.t.params()), 4)}
+                </p>
+              )}
+            </div>
+          </div>
+          <table className="lv-table lv-small" data-value="s38-at">
+            <thead>
+              <tr>
+                <th scope="col">Run</th>
+                <th scope="col" className="num">
+                  L at {k}
+                </th>
+                {HOUSES.map((h) => (
+                  <th key={h.id} scope="col" className="num">
+                    ŷ {h.area} m²
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {labelled!.map((r, i) => {
+                const L = lossCurve(r.t.history);
+                const preds = k < r.t.history.length ? r.t.history[k].preds : r.t.predictions();
+                return (
+                  <tr key={r.label} className={i === ri ? 's3-row-on' : undefined}>
+                    <th scope="row">{r.label}</th>
+                    <td className="num" data-value={`s38-L-${i}`}>
+                      {fx(L[k])}
+                    </td>
+                    {preds.map((v, j) => (
+                      <td key={j} className="num">
+                        {fx(v, 2)}
                       </td>
                     ))}
                   </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
+                );
+              })}
+              <tr>
+                <th scope="row">Target y</th>
+                <td />
+                {HOUSES.map((h) => (
+                  <td key={h.id} className="num">
+                    {h.actual}
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
           <Disclosure summary="Weight trajectory: how one parameter moves in each run">
             <Trajectory runs={labelled!} sel={sel} setSel={setSel} marker={k} name="s38" />
           </Disclosure>
@@ -310,9 +358,90 @@ export function extraRuns() {
 }
 const gradNorm = (it: Iter) => Math.sqrt(PARAMS.reduce((s, p) => s + valueOf(p, it.grads) ** 2, 0));
 
+/** A notable update of a run: the one that took the loss from L_{k−1} to L_k. */
+interface Point {
+  id: string;
+  label: string;
+  t: Trainer;
+  k: number;
+  kind: 'rise' | 'peak' | 'smooth' | 'flat' | 'diverge';
+}
+
+/** What one update did: loss before and after, the first-order prediction, a parameter's step, the network. */
+function PointInspector({ pt, sel, setSel }: { pt: Point; sel: string; setSel: (id: string) => void }) {
+  const u = pt.t.history[pt.k - 1];
+  const neuron = pt.t.start.length === 1;
+  const g2 = neuron
+    ? u.grads[0].w[0][0] ** 2 + u.grads[0].b[0] ** 2
+    : PARAMS.reduce((a, q) => a + valueOf(q, u.grads) ** 2, 0);
+  const pred = -u.lr * g2;
+  const act = u.lossAfter - u.loss;
+  const p = paramById(sel);
+  const lastStep = (it: Iter) => Math.abs(it.after[0].w[0][0] - it.before[0].w[0][0]);
+  return (
+    <div className="s3-stage" data-value="s39-point" data-point={pt.id}>
+      <div className="s3-aside">
+        <Tex
+          block
+          name="s39-point-math"
+          tex={`\\begin{aligned}
+L_{${pt.k - 1}} &= ${tn(u.loss)} \\;\\to\\; L_{${pt.k}} = ${tn(u.lossAfter)} \\qquad \\eta = ${u.lr}\\\\
+\\Delta L_{\\text{first order}} &\\approx -\\eta\\,\\lVert\\nabla_\\theta L\\rVert^2 = -${u.lr}\\times ${tn(g2, ad(g2))} = ${tn(pred, ad(pred))}\\\\
+\\Delta L_{\\text{actual}} &= ${tn(act, ad(act))}
+\\end{aligned}`}
+        />
+        <p className="p21-hint" data-value="s39-point-read">
+          {pt.kind === 'rise' || pt.kind === 'peak'
+            ? `The first-order prediction says the loss falls (${fx(pred, 4)}); it ${act > 0 ? `rose by ${fx(act, 4)}: the step overshot` : `fell by ${fx(-act, 4)}`}.`
+            : pt.kind === 'flat'
+              ? `‖∇θL‖² = ${fx(g2, 6)}: almost no gradient, so almost no step, although L = ${fx(u.lossAfter)} is far from the best seen. ŷ = ${pt.t.history[pt.k - 1].preds.map((v) => fx(v, 2)).join(', ')} (mean target ${fx(HOUSES3.ys.reduce((a, b) => a + b, 0) / 3, 2)}).`
+              : pt.kind === 'diverge'
+                ? `|Δw| at this update: ${fx(lastStep(u), 2)}; at the one before: ${fx(lastStep(pt.t.history[pt.k - 2]), 2)}. Each step lands further from the minimum than the last.`
+                : `A small step: the first-order prediction and the actual change agree closely.`}
+        </p>
+        {neuron ? (
+          <Tex
+            block
+            tex={`w: ${tn(u.before[0].w[0][0], 2)} \\to ${tn(u.after[0].w[0][0], 2)} \\qquad b: ${tn(u.before[0].b[0], 2)} \\to ${tn(u.after[0].b[0], 2)} \\qquad \\frac{\\partial L}{\\partial w} = ${tn(u.grads[0].w[0][0], 1)}`}
+          />
+        ) : (
+          <ParamInspector
+            p={p}
+            before={valueOf(p, u.before)}
+            grad={valueOf(p, u.grads)}
+            lr={u.lr}
+            after={valueOf(p, u.after)}
+            title={
+              <>
+                <Tex tex={texName(p)} /> in this update (iteration {pt.k - 1} → {pt.k})
+              </>
+            }
+          />
+        )}
+      </div>
+      {!neuron && (
+        <LiveNet
+          name="s39-net"
+          layers={u.after as Layer[]}
+          trace={traceHouse(u.after as Layer[], HOUSES[0])}
+          lossText={fx(u.lossAfter)}
+          prev={u.before as Layer[]}
+          mode="change"
+          sel={sel}
+          onSel={setSel}
+          height={250}
+          label={`${pt.label}: the network after the update, connections labelled with their change`}
+        />
+      )}
+    </div>
+  );
+}
+
 export function S3Behaviour() {
   const runs = comparedRuns();
   const [more, setMore] = useState(extra !== null);
+  const [pid, setPid] = useState('large-rise');
+  const [psel, setPsel] = useState('w:G1-Out');
   const facts = useMemo(() => runs?.map(runFacts), [runs]);
   if (!runs || !facts)
     return (
@@ -325,6 +454,47 @@ export function S3Behaviour() {
     );
   const x = more ? extraRuns() : null;
   const flatLast = x ? x.flat.history[x.flat.history.length - 1] : null;
+  const argmax = (t: Trainer) => {
+    const L = lossCurve(t.history);
+    return L.reduce((b, v, i) => (v > L[b] ? i : b), 0);
+  };
+  const points: Point[] = [
+    {
+      id: 'large-rise',
+      label: `η = ${lrText(RATES[2])}: first rise`,
+      t: runs[2],
+      k: facts[2].firstUp,
+      kind: 'rise' as const,
+    },
+    {
+      id: 'large-peak',
+      label: `η = ${lrText(RATES[2])}: largest loss`,
+      t: runs[2],
+      k: argmax(runs[2]),
+      kind: 'peak' as const,
+    },
+    {
+      id: 'small-1',
+      label: `η = ${lrText(RATES[0])}: first update`,
+      t: runs[0],
+      k: 1,
+      kind: 'smooth' as const,
+    },
+    ...(x
+      ? ([
+          { id: 'flat-1', label: `η = ${FLAT_LR}: first update`, t: x.flat, k: 1, kind: 'rise' as const },
+          { id: 'flat-end', label: `η = ${FLAT_LR}: iteration ${ITERS}`, t: x.flat, k: ITERS, kind: 'flat' },
+          {
+            id: 'div-end',
+            label: `neuron, η = ${DIVERGE_LR}: last update`,
+            t: x.diverge,
+            k: x.diverge.history.length,
+            kind: 'diverge',
+          },
+        ] as Point[])
+      : []),
+  ].filter((q) => q.k >= 1);
+  const point = points.find((q) => q.id === pid) ?? points[0];
   const meanY = HOUSES3.ys.reduce((a, b) => a + b, 0) / HOUSES3.ys.length;
   return (
     <div className="p21-body">
@@ -381,6 +551,15 @@ export function S3Behaviour() {
           })}
         </tbody>
       </table>
+      <Choices
+        label="Inspect an update"
+        options={points.map((q) => q.id)}
+        value={point.id}
+        set={setPid}
+        name="s39-pt"
+        text={(id) => points.find((q) => q.id === id)!.label}
+      />
+      <PointInspector pt={point} sel={psel} setSel={setPsel} />
       <div className="p21-two">
         <div className="lr-dv" data-value="s39-why">
           <dl className="lr-dv-grid">
@@ -462,6 +641,10 @@ export function S3Behaviour() {
 
 /* ================================================================== slide 10 */
 
+/** The size of one update over all fifteen parameters, ‖Δθ‖. */
+const stepNorm = (it: Iter) =>
+  Math.sqrt(PARAMS.reduce((a, q) => a + (valueOf(q, it.after) - valueOf(q, it.before)) ** 2, 0));
+
 /** The loss of the starting network on the three houses (an engine run). */
 export const startLoss = () => {
   const r = traceAll(NET, HOUSES3.xs, HOUSES3.ys);
@@ -503,6 +686,8 @@ export function S3Live() {
   const marks = h.map((it, i) => (i > 0 && it.lr !== h[i - 1].lr ? i : -1)).filter((i) => i > 0);
   const last = h[h.length - 1];
   const cur = t.params();
+  const lastMark = marks.length ? marks[marks.length - 1] : 0;
+  const liveTrace = traceHouse(cur, HOUSES[0]);
   const p = paramById(sel);
   return (
     <div className="p21-body">
@@ -570,13 +755,16 @@ export function S3Live() {
             </p>
           )}
         </div>
-        <div className="p21-side">
-          <ParamNet
+        <div className="s3-aside">
+          <LiveNet
+            name="s310-net"
             layers={cur}
+            trace={liveTrace}
+            lossText={fx(last ? last.lossAfter : startLoss())}
             sel={sel}
             onSel={setSel}
             label={`Current network after ${h.length} iterations; selected ${sel}`}
-            height={260}
+            height={250}
           />
           {last && (
             <p className="lr-math" data-value="s310-last">
@@ -584,8 +772,36 @@ export function S3Live() {
               {fx(valueOf(p, last.grads))} = {fx(valueOf(p, last.after), 4)}
             </p>
           )}
+          {lastMark > 0 && (
+            <Tex
+              block
+              name="s310-switch"
+              tex={`\\begin{aligned}
+&\\text{iteration } ${lastMark}:\\; \\eta\\; ${lrText(h[lastMark - 1].lr)} \\to ${lrText(h[lastMark].lr)}\\\\
+&\\lVert\\Delta\\theta\\rVert:\\; ${tn(stepNorm(h[lastMark - 1]), 5)}\\;(\\text{before}) \\to ${tn(stepNorm(h[lastMark]), 5)}\\;(\\text{after})\\\\
+&|\\Delta ${texName(p)}|:\\; ${tn(Math.abs(valueOf(p, h[lastMark - 1].after) - valueOf(p, h[lastMark - 1].before)), 6)} \\to ${tn(Math.abs(valueOf(p, h[lastMark].after) - valueOf(p, h[lastMark].before)), 6)}
+\\end{aligned}`}
+            />
+          )}
         </div>
       </div>
+      {h.length > 1 && (
+        <RunsChart
+          title={`Update size |Δ${pText(p)}| per iteration`}
+          xLabel="iteration"
+          log
+          start0
+
+          height={140}
+          marks={marks}
+          series={[
+            {
+              label: `|Δ ${pText(p)}|`,
+              values: h.map((it) => Math.abs(valueOf(p, it.after) - valueOf(p, it.before))),
+            },
+          ]}
+        />
+      )}
       {h.length > 0 && (
         <Disclosure summary={`Weight trajectory: ${pText(p)} in this run`}>
           <RunsChart

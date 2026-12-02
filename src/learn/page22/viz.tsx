@@ -65,6 +65,11 @@ export function LayeredNet({
   maxGap = 78,
   soft = [],
   focus = [],
+  edgeWeight,
+  weightScale = 1,
+  labelSpread = false,
+  flowReverse = false,
+  nodeFill = {},
 }: {
   layers: NetLayer[];
   /** Text written by a neuron (its output, a score). */
@@ -108,6 +113,19 @@ export function LayeredNet({
   soft?: string[];
   /** Nodes and connections singled out within the highlight (e.g. one chain-rule term's step). */
   focus?: string[];
+  /**
+   * Signed weights (Learning Stage 3, ADR-130): each connection is drawn by its weight. The sign is shown by colour
+   * and by line pattern (positive solid, negative dashed, near zero dotted), the magnitude by thickness.
+   */
+  edgeWeight?: (from: string, to: string) => number | null;
+  /** The magnitude drawn at full thickness. */
+  weightScale?: number;
+  /** Place the labels of crossing connections apart (near their sources, above or below the line). */
+  labelSpread?: boolean;
+  /** The values in flight travel backwards (gradients, from the loss towards the inputs). */
+  flowReverse?: boolean;
+  /** A neuron's fill from 0 to 1 (e.g. its sigmoid activation). */
+  nodeFill?: Record<string, number | undefined>;
 }) {
   const reduced = useReducedMotion();
   // The drawing is as wide as its layers need, so a two-layer network is not stretched (and its text not shrunk).
@@ -192,7 +210,16 @@ export function LayeredNet({
         const isBack = back.has(key);
         const text = edgeLabel?.(from, to) ?? null;
         // Labels sit near the start of a connection, where connections from the same neuron are still apart.
-        const at = l === 0 ? 0.3 : 0.42;
+        const crossing = labelSpread && Math.abs(pos[from].y - pos[to].y) > 1;
+        const at = crossing ? 0.2 : l === 0 ? 0.3 : 0.42;
+        // A crossing connection's label sits nearer its source than a straight one's, so the two never meet.
+        const ly = -7;
+        const w = edgeWeight?.(from, to);
+        const signed = w !== undefined && w !== null;
+        const sign = signed ? (Math.abs(w) < 0.005 ? 'zero' : w > 0 ? 'pos' : 'neg') : null;
+        const width = signed
+          ? 1.4 + 4.2 * Math.min(1, Math.log1p(Math.abs(w)) / Math.log1p(Math.max(weightScale, 1e-9)))
+          : undefined;
         const fl = flow === l ? flowLabel?.(from) : undefined;
         return (
           <g
@@ -206,7 +233,9 @@ export function LayeredNet({
               y1={a.y}
               x2={b.x}
               y2={b.y}
-              className={`p21-edge${on ? ' p21-edge-active' : ''}${selectedEdge === key ? ' p22-edge-selected' : ''}${foc.has(key) ? ' p22-edge-focus' : ''}${isBack ? ' p22-edge-back' : ''}`}
+              className={`p21-edge${on && !signed ? ' p21-edge-active' : ''}${signed ? ` p22-w p22-w-${sign}${on ? ' p22-w-on' : ''}` : ''}${selectedEdge === key ? ' p22-edge-selected' : ''}${foc.has(key) ? ' p22-edge-focus' : ''}${isBack ? ' p22-edge-back' : ''}`}
+              style={signed ? { strokeWidth: width } : undefined}
+              data-sign={sign ?? undefined}
               markerEnd={isBack ? undefined : 'url(#p22-arrow)'}
               markerStart={isBack ? 'url(#p22-arrow)' : undefined}
               data-edge={key}
@@ -232,7 +261,7 @@ export function LayeredNet({
             {text !== null && (
               <text
                 x={a.x + (b.x - a.x) * at}
-                y={a.y + (b.y - a.y) * at - 7}
+                y={a.y + (b.y - a.y) * at + ly}
                 textAnchor="middle"
                 className="p21-edge-label"
                 data-value={`edge-label-${from}-${to}`}
@@ -241,7 +270,15 @@ export function LayeredNet({
               </text>
             )}
             {flow === l && (
-              <Packet a={a} b={b} reduced={reduced} ms={flowMs} label={fl} big={!!fl && fl.length > 2} />
+              <Packet
+                a={flowReverse ? b : a}
+                b={flowReverse ? a : b}
+                reduced={reduced}
+                ms={flowMs}
+                label={fl}
+                big={!!fl && fl.length > 2}
+                grad={flowReverse}
+              />
             )}
           </g>
         );
@@ -305,7 +342,15 @@ export function LayeredNet({
                 cx={p.x}
                 cy={p.y}
                 r={R}
-                className={`p21-neuron${sel || lit?.has(id) ? ' p21-selected' : ''}${highlightLayer === p.layer ? ' p21-stage-on' : ''}`}
+                className={`p21-neuron${sel || lit?.has(id) ? ' p21-selected' : ''}${highlightLayer === p.layer ? ' p21-stage-on' : ''}${nodeFill[id] !== undefined ? ' p22-node-fill' : ''}`}
+                style={
+                  nodeFill[id] !== undefined
+                    ? {
+                        fill: `color-mix(in srgb, var(--lv-input) ${Math.round(8 + 40 * Math.min(1, Math.max(0, nodeFill[id]!)))}%, var(--lv-surface))`,
+                      }
+                    : undefined
+                }
+                data-fill={nodeFill[id] !== undefined ? nodeFill[id]!.toFixed(3) : undefined}
               />
             )}
             <text
@@ -375,6 +420,7 @@ function Packet({
   ms,
   label,
   big,
+  grad = false,
 }: {
   a: { x: number; y: number };
   b: { x: number; y: number };
@@ -382,6 +428,8 @@ function Packet({
   ms: number;
   label?: string;
   big?: boolean;
+  /** A gradient travelling backwards (drawn in the gradient colour). */
+  grad?: boolean;
 }) {
   const style = (dy = 0) =>
     ({
@@ -396,7 +444,7 @@ function Packet({
     <g aria-hidden="true" data-packet>
       <circle
         r={label ? (big ? 21 : 11) : 7}
-        className={`p21-packet${reduced ? '' : ' p21-packet-move'}`}
+        className={`p21-packet${grad ? ' p22-packet-grad' : ''}${reduced ? '' : ' p21-packet-move'}`}
         style={style()}
       />
       {label && (

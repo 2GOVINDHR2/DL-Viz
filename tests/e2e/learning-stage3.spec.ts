@@ -100,7 +100,13 @@ test('3: the rule derived line by line; the worked example’s numbers', async (
   await page.goto(P(3));
   const s = passage(page, 3);
   for (let i = 0; i < 3; i++) await c(page, 3, 's33-next');
-  await expect(s.locator('[data-value="s33-line-4"]')).toContainText('wnew = wold − η · ∂L/∂w');
+  await expect(s.locator('[data-value="s33-line-4"]')).toHaveAttribute(
+    'aria-label',
+    'wnew = wold − η · ∂L/∂w',
+  );
+  // Each line lights its step on the zoomed curve: the step, the tangent, the direction, the new point.
+  for (const part of ['step', 'tangent', 'dir', 'after'])
+    await expect(s.locator(`[data-value="s33-plot-${part}"]`)).toHaveCount(1);
   const g = traceHouse(NET, H0).back[2].dw[0][0];
   const w1 = 90 - 0.0001 * g;
   await expect(s.locator('[data-value="s33-sub"]')).toContainText(fx(w1, 6));
@@ -118,6 +124,7 @@ test('4–5: θ and ∇θL; the table and the network select the same parameter,
   }
   await edge(page, 5, 'H1-G2');
   await expect(s.locator('tr[data-row="w:H1-G2"]')).toHaveClass(/s3-row-on/);
+  await s.getByText('All 15 parameters: value, gradient, value after one update').click();
   await c(page, 5, 's35-row:w:A-H1');
   await expect(s.locator('[data-control="edge:A-H1"]')).toHaveAttribute('aria-pressed', 'true');
   await c(page, 5, 's35-row:b:G2');
@@ -147,7 +154,7 @@ test('6: one complete step in seven phases; start, pause, resume, step; the new 
     await expect(s.locator(`[data-value="s36-new-${p.id}"]`)).toHaveText(fx(valueOf(p, it.after), 6));
   await c(page, 6, 's36-next');
   await c(page, 6, 's36-next');
-  await expect(s.locator('[data-value="s36-body"]')).toContainText(`= ${fx(t1.loss)}`);
+  await expect(s.locator('[data-value="s36-body"]')).toContainText(fx(t1.loss));
   await expect(s.locator('[data-value="s36-g1-w:A-H1"]')).toHaveText(fx(t1.back[0].dw[0][0]));
   expect(it.lossAfter).toBeCloseTo(t1.loss, 10);
   await c(page, 6, 's36-restart');
@@ -185,7 +192,7 @@ test('8–9: three learning rates from one start; the curves, an iteration, a tr
   for (const [i, t] of runs.entries())
     await expect(s.locator(`[data-value="s38-L-${i}"]`)).toHaveText(fx(t.history[50].loss));
   await s.getByText('Weight trajectory: how one parameter moves in each run').click();
-  await edge(page, 8, 'A-H1');
+  await s.locator('[data-value="s38-trajectory"] [data-control="edge:A-H1"]').press('Enter');
   await expect(s.locator('[data-value="s38-traj-table"]')).toContainText(
     fx(runs[1].history[50].before[0].w[0][0], 4),
   );
@@ -246,9 +253,8 @@ test('11: the complete network, iteration by iteration; inspect an earlier itera
   await c(page, 11, 's411-ten');
   await expect(s.locator('[data-value="s411-count"]')).toContainText('12 iterations run');
   await c(page, 11, 's411-prev');
-  await expect(s.locator('[data-value="s411-next"]')).toContainText(
-    `L ${fx(t.history[10].loss)} → ${fx(t.history[10].lossAfter)}`,
-  );
+  await expect(s.locator('[data-value="s411-next"]')).toContainText(fx(t.history[10].loss));
+  await expect(s.locator('[data-value="s411-next"]')).toContainText(fx(t.history[10].lossAfter));
   await expect(s.locator('[data-value="s411-count"]')).toContainText('12 iterations run');
   await c(page, 11, 's411-play');
   await expect(s.locator('[data-value="s411-where"]')).toContainText('Forward', { timeout: 5000 });
@@ -278,6 +284,113 @@ test('12–14: one run read three ways — loss, parameters, predictions', async
   for (let i = 0; i < 3; i++)
     await expect(d.locator(`[data-value="s514-y-${i}"]`)).toHaveText(fx(t.history[600].preds[i], 2));
   await expect(d.locator('[data-value="closing"] a')).toHaveAttribute('href', '#/learning/training-lab');
+});
+
+test('the network as the teaching surface: signed weights, the change travelling through it, its states in sync', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  // Slide 1: signed weights; a chosen value travels weight → weighted input → prediction → loss.
+  await page.goto(P(1));
+  const a = passage(page, 1);
+  await expect(a.locator('[data-value="s31-net"] [data-edge="G1-Out"]')).toHaveAttribute('data-sign', 'pos');
+  await expect(a.locator('[data-value="s31-net"] [data-edge="A-H2"]')).toHaveAttribute('data-sign', 'neg');
+  await c(page, 1, 's31-w:87');
+  const t0 = traceHouse(NET, H0);
+  const t87 = traceHouse(withParam(NET, param('w:G1-Out'), 87), H0);
+  await expect(a.locator('[data-value="s31-why"]')).toHaveAttribute('data-stage', '3', { timeout: 6000 });
+  await expect(a.locator('[data-value="s31-chain-1"]')).toContainText(
+    fx(t87.layers[2].z[0] - t0.layers[2].z[0]),
+  );
+  await expect(a.locator('[data-value="s31-chain-3"]')).toContainText(fx(t87.loss));
+  await expect(a.locator('[data-value="s31-net"] [data-value="node-Out"]')).toHaveText(fx(t87.yhat));
+  await c(page, 1, 's31-w:93');
+  await a.locator('[data-control="s31-dot:87"]').press('Enter');
+  await expect(a.locator('[data-value="s31-w1"]')).toHaveText('87.000');
+
+  // Slide 7: two actual updates side by side, and the loss along the step's direction.
+  await page.goto(P(7));
+  const b = passage(page, 7);
+  for (const [i, lr] of [0.0001, 0.0005].entries()) {
+    const it = new Trainer(NET, housesData([H0]), lr).step()!;
+    await expect(b.locator(`[data-value="s37-out-${i}"]`)).toContainText(fx(it.lossAfter));
+    await expect(b.locator(`[data-value="s37-verdict-${i}"]`)).toContainText(
+      it.lossAfter > it.loss ? 'went up' : 'went down',
+    );
+  }
+  await expect(b.locator('[data-value="s37-along"] svg')).toBeVisible();
+
+  // Slide 11: the network shows the selected iteration's own state.
+  await page.goto(P(11));
+  const d = passage(page, 11);
+  const t = new Trainer(NET, housesData(), 0.0002);
+  t.run(12);
+  await c(page, 11, 's411-ten');
+  await c(page, 11, 's411-prev');
+  await expect(d.locator('[data-value="s411-where"]')).toContainText('Iteration 10 · Next iteration');
+  await expect(d.locator('[data-value="s411-net"] [data-value="node-Out"]')).toHaveText(
+    fx(traceHouse(t.history[9].after, H0).yhat),
+  );
+  await c(page, 11, 's411-house:2');
+  await expect(d.locator('[data-value="s411-net"] [data-value="node-Out"]')).toHaveText(
+    fx(traceHouse(t.history[9].after, HOUSES[2]).yhat),
+  );
+  // The update phase draws the connections by their change and the inspector computes the update.
+  await c(page, 11, 's411-prev');
+  await c(page, 11, 's411-phase');
+  await expect(d.locator('[data-value="s411-where"]')).toContainText('Iteration 10 · Forward');
+  for (let i = 0; i < 3; i++) await c(page, 11, 's411-phase');
+  await expect(d.locator('[data-value="s411-upd"]')).toContainText(
+    fx(t.history[9].after[2].w[0][0], 4).slice(0, 6),
+  );
+  await expect(d.locator('[data-value="s411-net"] [data-value="edge-label-G1-Out"]')).toHaveText(
+    sx(t.history[9].after[2].w[0][0] - t.history[9].before[2].w[0][0], 4),
+  );
+
+  // Slides 12–14 share one selection: the iteration chosen on one is the one shown on the next.
+  const r = new Trainer(NET, housesData(), 0.0002);
+  r.run(600);
+  await page.goto(P(12));
+  const e = passage(page, 12);
+  await c(page, 12, 's512-k:50');
+  for (let i = 0; i < 3; i++)
+    await expect(e.locator(`[data-value="s512-y-${i}"]`)).toHaveText(fx(r.history[50].preds[i], 2));
+  await expect(e.locator('[data-value="s512-net"] [data-value="node-L"]')).toHaveText(fx(r.history[50].loss));
+  // A click on the curve selects an iteration too.
+  const before = await e.locator('[data-value="s512-Lk"]').textContent();
+  const pick = e.locator('[data-control="chart-pick"]').first();
+  await pick.scrollIntoViewIfNeeded();
+  const box = (await pick.boundingBox())!;
+  await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2);
+  await expect(e.locator('[data-value="s512-Lk"]')).not.toHaveText(before!);
+  await c(page, 12, 's512-k:50');
+  await page.locator('[data-control="p21-next"]').click();
+  await expect(passage(page, 13).locator('[data-value="insp-param"]')).toContainText('iteration 50');
+  await page.locator('[data-control="p21-next"]').click();
+  await expect(passage(page, 14).locator('[data-value="s514-y-0"]')).toHaveText(
+    fx(r.history[50].preds[0], 2),
+  );
+});
+
+test('9: an update inspected: the first-order prediction against the actual change', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto(P(8));
+  await c(page, 8, 's38-run');
+  await expect(passage(page, 8).locator('[data-value="s38-chart"]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-control="p21-next"]').click();
+  const s = passage(page, 9);
+  const big = new Trainer(NET, housesData(), 0.0004);
+  big.run(200);
+  const L = [...big.history.map((h) => h.loss), big.history.at(-1)!.lossAfter];
+  const first = L.findIndex((v, i) => i > 0 && v > L[i - 1]);
+  await c(page, 9, 's39-pt:large-rise');
+  const u = big.history[first - 1];
+  await expect(s.locator('[data-value="s39-point-math"]')).toContainText(fx(u.loss));
+  await expect(s.locator('[data-value="s39-point-math"]')).toContainText(fx(u.lossAfter));
+  await expect(s.locator('[data-value="s39-point-read"]')).toContainText('the step overshot');
+  await c(page, 9, 's39-more');
+  await c(page, 9, 's39-pt:flat-end');
+  await expect(s.locator('[data-value="s39-point-read"]')).toContainText('mean target 61.67');
 });
 
 test('Training Lab: presets, steps, a learning-rate change, kept runs, reset, and independent runs', async ({
@@ -326,7 +439,7 @@ test('accessibility of every Stage 3 slide and the Training Lab after interactio
     2: ['s32-d:3'],
     3: ['s33-next', 's33-next', 's33-next'],
     4: ['s34-p:w:A-H1'],
-    5: ['s35-row:b:G1'],
+    5: ['s35-show'],
     6: ['s36-next', 's36-next', 's36-next', 's36-next'],
     7: ['s37-lr:0.0005'],
     8: ['s38-run'],

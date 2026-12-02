@@ -1725,7 +1725,7 @@ Also clarified:
   - η 0.00002, 0.0002 and 0.0004 are slow, steady and overshooting;
   - 0.002 lands on a flat region (L = 205.56, the variance of the targets; ∇ ≈ 0);
   - Stage 1's neuron at 0.00005 diverges;
-  - the 0.0002 reference run falls on every one of its first 600 iterations and starts to rise again from iteration 966.
+  - the 0.0002 reference run falls on every one of its first 600 iterations and starts to rise again near iteration 960 (959 in Chromium, 966 in Node.js; see ADR-130).
   - The slides state behaviour from each run's own numbers, never from its rate.
 - **Shared code.**
   - `s3common.tsx`: the network with weights and biases, the two-way-linked parameter table, the ticker and the choices.
@@ -1737,3 +1737,35 @@ Also clarified:
   - `learning-stage3-claims.test.ts` (13): every claim above, and the lab presets.
   - `learning-stage3.spec.ts` (18): every slide's values against independent engine runs, navigation, the lab, axe in light and dark themes, and layout at five widths.
   - Stage 1, Stage 2 and stripped-UI tests updated for the new links and navigation.
+
+## ADR-130 — 2026-12-02 — Stage 3 refined: the network as the teaching surface
+- **Decision (requested).**
+  - The 14 Stage 3 slides keep their curriculum, engine runs and numbers. What changes is how they are presented: the network is the primary visual, equations are typeset, and full tables move into collapsed panels.
+  - The engine, `train.ts`, the runs, the datasets and the Training Lab are unchanged.
+- **Shared visual model (`s3viz.tsx`).**
+  - `Tex`: KaTeX, the project's existing renderer, inline or display. A display equation that overflows its column becomes a focusable, labelled region.
+  - `LiveNet`: the 2–2–2–1 network with:
+    - signed weights (sign by colour and pattern; magnitude by thickness);
+    - activation shading;
+    - forward values revealed layer by layer, with packets travelling forwards;
+    - gradients travelling backwards (gradient-coloured packets, ∇ labels);
+    - change labels after an update, with connections morphing to their new values;
+    - a selected weight (its connection) or bias (its neuron).
+  - `ParamInspector` (value, gradient, η, Δ, new value), `NeuronInspector` (weighted sum, bias, pre-activation, activation) and `GradInspector` (∂L/∂w = ∂L/∂z·a, ∂L/∂b = ∂L/∂z; the mean over houses when there are three).
+- **Opt-in additions to shared components.** Their defaults are unchanged, so Pages 2.2–2.3, Stages 1–2, Level 3 and the Training Lab are unaffected.
+  - `LayeredNet`: `edgeWeight`, `weightScale`, `labelSpread` (crossing connections' labels sit near their source, so they no longer overlap), `flowReverse` and `nodeFill`.
+  - `RunsChart`: `onPick` (pointer selection; the same choices exist as buttons), `emphasis` (one run emphasised, the others subdued, with a dot at the marker) and `offset`.
+- **Slides.**
+  - Slide 11: the five phases animate on the network, with the equation and inspector beside it. The loss chart selects any stored iteration; the table and the per-house calculations are collapsed.
+  - Slides 12–14 share one selection (iteration, parameter, house), so they read as one run. Slide 12's chart is clickable, and a new collapsed chart shows iterations 600–1000.
+  - Slide 8: run and iteration selection, showing that run's network and parameter update.
+  - Slide 9: real updates can be inspected (first-order prediction against actual ΔL, the parameter's step, the network).
+  - Slide 10: the step size before and after a learning-rate change, and a per-iteration update-size chart.
+  - Slides 4–7: parameter groups, the update shown on the network, the seven-phase step animated, two updates side by side, and the loss along the step's direction (engine runs).
+  - Slides 1–3: the change traced step by step through the network; the tangent, step, prediction and gap on the loss curve; each derivation line lit on a zoomed curve.
+- **Correctness findings.**
+  - The reference run's first rise after 600 is at iteration 959 in Chromium and 966 in Node.js (`Math.exp` differs in the last bit; the run is on an unstable edge there). The page computes it in the browser and says so; ADR-129's report is corrected.
+  - The near-zero weight threshold is absolute (|w| < 0.005), not relative to the largest weight.
+- **Tests.**
+  - `learning-stage3.spec.ts`: 20 tests. The existing ones were updated for typeset formulas and collapsed panels.
+  - New tests cover signed weights, the change chain on slide 1, the two outcomes and along-step curve on slide 7, the network matching the selected iteration and house on slide 11, the update phase's change labels, the shared selection across slides 12–14, chart picking, and the update inspection on slide 9.

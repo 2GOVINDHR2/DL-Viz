@@ -32,6 +32,9 @@ export function RunsChart({
   marks = [],
   wide = false,
   fit = false,
+  onPick,
+  emphasis,
+  offset,
 }: {
   series: Series[];
   title: string;
@@ -51,8 +54,14 @@ export function RunsChart({
   wide?: boolean;
   /** Linear axis spanning the data's own range (a parameter that moves from 90.00 to 90.09), not from 0. */
   fit?: boolean;
+  /** Pointer selection of a position (the page offers the same choice as buttons for the keyboard). */
+  onPick?: (i: number) => void;
+  /** One series drawn emphasised (with a dot at the marker); the others subdued. */
+  emphasis?: number;
+  /** The number of the first position (overrides start0), e.g. 600 for a run's later part. */
+  offset?: number;
 }) {
-  const o = start0 ? 0 : 1;
+  const o = offset ?? (start0 ? 0 : 1);
   const W = 560;
   const H = height;
   const m = { l: 52, r: 14, t: 12, b: 32 };
@@ -137,10 +146,45 @@ export function RunsChart({
             d={s.values.map((v, i) => `${i ? 'L' : 'M'}${x(i)},${y(v)}`).join(' ')}
             fill="none"
             stroke={COLORS[k % COLORS.length]}
-            strokeWidth={2.5}
+            strokeWidth={emphasis === undefined ? 2.5 : emphasis === k ? 3.5 : 1.8}
             strokeDasharray={DASHES[k % DASHES.length]}
+            opacity={emphasis === undefined || emphasis === k ? 1 : 0.35}
+            data-series={k}
+            data-emphasis={emphasis === k || undefined}
           />
         ))}
+        {marker !== undefined &&
+          emphasis !== undefined &&
+          series[emphasis]?.values[marker] !== undefined &&
+          Number.isFinite(series[emphasis].values[marker]) && (
+            <circle
+              cx={x(marker)}
+              cy={y(series[emphasis].values[marker])}
+              r={5.5}
+              fill={COLORS[emphasis % COLORS.length]}
+              stroke="var(--lv-surface)"
+              strokeWidth={2}
+              data-value="chart-point"
+            />
+          )}
+        {onPick && (
+          <rect
+            x={m.l}
+            y={m.t}
+            width={W - m.l - m.r}
+            height={H - m.t - m.b}
+            fill="transparent"
+            style={{ cursor: 'crosshair' }}
+            aria-hidden="true"
+            data-control="chart-pick"
+            onClick={(e) => {
+              const box = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
+              const px = ((e.clientX - box.left) / box.width) * W;
+              const i = Math.round(((px - m.l) / (W - m.l - m.r)) * Math.max(1, n - 1));
+              onPick(Math.min(n - 1, Math.max(0, i)));
+            }}
+          />
+        )}
       </svg>
       <ul className="lv-legend">
         {series.map((s, k) => (
