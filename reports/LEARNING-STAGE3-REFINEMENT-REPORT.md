@@ -114,7 +114,7 @@ Screenshots of every slide after interaction, at 1440 px wide, are in `reports/l
 | Typecheck, lint, format, build | Pass |
 | Unit tests | 1242 passed (94 files). The Stage 3 engine and claims tests are unchanged. |
 | `learning-stage3.spec.ts` | 20 passed. |
-| Full Chromium suite | FULL_SUITE_RESULT |
+| Full Chromium suite | 204 passed, 7 skipped, 1 failed (9.9 min). The failure is Experiment 01's touch-device test (`level1-exp01.spec.ts`, "on a device with touch"): a hover/touch explanation showed the previous part's text within its 5 s timeout. It passed 5 of 5 when re-run on its own. No file it uses changed in this work (Level 1, `viz` and the shared components are untouched), so I take it to be timing under full-suite load, not a regression; it is not fixed here. |
 
 **What `learning-stage3.spec.ts` covers:**
 - **Kept:** every earlier check of values against independent engine runs.
