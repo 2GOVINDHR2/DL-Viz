@@ -1,11 +1,14 @@
 /**
- * Stage 3's shared pieces (ADR-131): predictions against targets, the learning-rate choice, and a loss curve with
- * update steps drawn on it. The network itself is `LiveNet` (s3viz.tsx); equations are `Tex` (KaTeX).
+ * Stage 3's shared pieces (ADR-132): predictions against targets, a loss curve with an update step drawn on it, the
+ * interactive update equation θ_new = θ_old − η ∂L/∂θ (every factor selectable, explained below it), and a
+ * learning-rate slider on a log scale. The network itself is `LiveNet` (s3viz.tsx); equations are `Tex` (KaTeX).
  */
 import type { ReactNode } from 'react';
 import { HOUSES } from './experiment';
-import { RATES, type RateId } from './s3-runs';
+import { SLIDER_STEPS, lrAt, posOf } from './s3-runs';
 import { fx, lrText } from './s3common';
+import { Tex, ad, tn, tp, texName } from './s3viz';
+import type { ParamRef } from './train';
 
 /** The three houses: each target (line) and prediction (bar); optionally a reference prediction (outlined bar). */
 export function PredBars({
@@ -87,44 +90,6 @@ export function PredBars({
     </figure>
   );
 }
-
-/** The three learning rates as one choice. */
-export function RateChoice({
-  value,
-  set,
-  name,
-  label = 'Learning rate η',
-}: {
-  value: RateId;
-  set: (r: RateId) => void;
-  name: string;
-  label?: ReactNode;
-}) {
-  return (
-    <div className="lv-row s3-choices" role="group" aria-label="Learning rate">
-      <span className="lr-pick-label">{label}</span>
-      {RATES.map((r) => (
-        <button
-          key={r.id}
-          type="button"
-          className={`lv-btn p22-btn-sm s3-rate s3-rate-${r.id}`}
-          aria-pressed={value === r.id}
-          onClick={() => set(r.id)}
-          data-control={`${name}:${r.id}`}
-        >
-          {r.name} <span className="s3-rate-val">η = {lrText(r.lr)}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** Colour of each rate's curve, arrow and button marker. */
-export const RATE_COLOR: Record<RateId, string> = {
-  small: 'var(--lv-input)',
-  suitable: 'var(--lv-correct)',
-  large: 'var(--lv-incorrect)',
-};
 
 export interface CurveStep {
   id: string;
@@ -252,5 +217,193 @@ export function StepCurve({
         </text>
       </svg>
     </figure>
+  );
+}
+
+/* ------------------------------------------------------------------ the update equation */
+
+export type UpdKey = 'new' | 'old' | 'eta' | 'grad' | 'step';
+export const UPD_KEYS: UpdKey[] = ['new', 'old', 'eta', 'grad', 'step'];
+
+/** Decimals that show a parameter's change (at least 4). */
+const dd = (v: number) => Math.max(4, ad(v) + 1);
+
+/**
+ * θ_new = θ_old − η ∂L/∂θ for one parameter, written out; each factor is a button, with its value beneath it.
+ * `after` is the engine's updated value (equal to the formula's, which the tests check).
+ */
+export function UpdateEquation({
+  p,
+  before,
+  grad,
+  lr,
+  after,
+  sel,
+  onSel,
+  name,
+  showNew = true,
+}: {
+  p: ParamRef;
+  before: number;
+  grad: number;
+  lr: number;
+  after: number;
+  sel: UpdKey | null;
+  onSel: (k: UpdKey) => void;
+  name: string;
+  /** False until the update has been applied (the new value shows "?"). */
+  showNew?: boolean;
+}) {
+  const n = texName(p);
+  const d = -lr * grad;
+  const F = (k: UpdKey, tex: string, value: string, label: string) => (
+    <span className="s3-ueq-f">
+      <button
+        type="button"
+        className="eq-sym s3-ueq-b"
+        aria-pressed={sel === k}
+        aria-label={label}
+        onClick={() => onSel(k)}
+        data-control={`${name}-f:${k}`}
+      >
+        <Tex tex={tex} />
+      </button>
+      <span className="eq-val" data-value={`${name}-v-${k}`}>
+        {value}
+      </span>
+    </span>
+  );
+  return (
+    <div className="eq s3-ueq" role="group" aria-label={`Update of ${p.id}`} data-equation={name}>
+      <div className="eq-line">
+        {F('new', `${n}^{\\text{new}}`, showNew ? fx(after, dd(d)) : '?', 'New value')}
+        <span className="eq-op">=</span>
+        {F('old', `${n}^{\\text{old}}`, fx(before, 4), 'Old value')}
+        <span className="eq-op">−</span>
+        {F('eta', '\\eta', lrText(lr), 'Learning rate')}
+        <span className="eq-op">×</span>
+        {F(
+          'grad',
+          `\\dfrac{\\partial L}{\\partial ${n}}`,
+          fx(grad),
+          'Gradient of the loss with respect to this parameter',
+        )}
+        <span className="eq-op s3-ueq-sep">⟹</span>
+        {F('step', `\\Delta ${n}`, fx(d, dd(d)), 'The update amount')}
+      </div>
+    </div>
+  );
+}
+
+/** What the selected factor of the update equation is, with its numbers. */
+export function UpdateExplain({
+  p,
+  sel,
+  before,
+  grad,
+  lr,
+  after,
+  houses,
+  name,
+}: {
+  p: ParamRef;
+  sel: UpdKey | null;
+  before: number;
+  grad: number;
+  lr: number;
+  after: number;
+  /** Each house's gradient of its own loss, from the backward pass (their mean is `grad`). */
+  houses: number[];
+  name: string;
+}) {
+  const n = texName(p);
+  const d = -lr * grad;
+  const what = p.kind === 'w' ? 'weight' : 'bias';
+  const rows: Record<UpdKey, { title: string; tex: string; note: ReactNode }> = {
+    old: {
+      title: `The current ${what}`,
+      tex: `${n}^{\\text{old}} = ${tn(before, 4)}`,
+      note: 'Its value before this update: here, the starting value.',
+    },
+    eta: {
+      title: 'The learning rate η',
+      tex: `\\eta = ${lr}`,
+      note: 'Chosen before the update; the same for every weight and bias. Section 2 looks at its effect.',
+    },
+    grad: {
+      title: 'The gradient, from backpropagation',
+      tex: `\\frac{\\partial L}{\\partial ${n}} = \\tfrac13\\big(${houses
+        .map((g) => tn(g))
+        .join(' + ')
+        .replace(/\+ -/g, '- ')}\\big) = ${tn(grad)}`,
+      note: (
+        <>
+          L averages the three houses, so its gradient averages theirs. {grad > 0 ? '> 0' : '< 0'}: increasing
+          the {what} {grad > 0 ? 'raises' : 'lowers'} L, so the update {grad > 0 ? 'decreases' : 'increases'}{' '}
+          it.
+        </>
+      ),
+    },
+    step: {
+      title: 'The update',
+      tex: `\\Delta ${n} = -\\eta\\,\\frac{\\partial L}{\\partial ${n}} = -${lr}\\times ${tp(grad)} = ${tn(d, dd(d))}`,
+      note: 'Opposite in sign to the gradient: a step towards lower loss.',
+    },
+    new: {
+      title: `The new ${what}`,
+      tex: `${n}^{\\text{new}} = ${tn(before, 4)} ${d < 0 ? '-' : '+'} ${tn(Math.abs(d), dd(d))} = ${tn(after, dd(d))}`,
+      note: 'The value the network uses from now on.',
+    },
+  };
+  if (!sel)
+    return (
+      <div className="eq-explain eq-explain-empty" data-value={`${name}-explain`}>
+        Select any part of the equation.
+      </div>
+    );
+  const r = rows[sel];
+  return (
+    <div className="eq-explain" aria-live="polite" data-value={`${name}-explain`} data-kind={sel}>
+      <p className="eq-explain-title">{r.title}</p>
+      <Tex block tex={r.tex} name={`${name}-explain-math`} />
+      <p className="p21-hint">{r.note}</p>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ learning-rate slider */
+
+export function LrSlider({
+  value,
+  set,
+  range,
+  name,
+  label = 'Learning rate η',
+}: {
+  value: number;
+  set: (v: number) => void;
+  range: readonly [number, number];
+  name: string;
+  label?: string;
+}) {
+  const id = `${name}-slider`;
+  return (
+    <div className="s3-slider">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        type="range"
+        min={0}
+        max={SLIDER_STEPS}
+        step={1}
+        value={posOf(value, range)}
+        onChange={(e) => set(lrAt(Number(e.target.value), range))}
+        aria-valuetext={`η = ${value}`}
+        data-control={id}
+      />
+      <output htmlFor={id} data-value={`${name}-eta`}>
+        η = {String(value)}
+      </output>
+    </div>
   );
 }

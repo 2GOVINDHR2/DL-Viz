@@ -6,14 +6,14 @@
  *   thickness for the magnitude), activations as neuron shading, forward values revealed layer by layer, gradients or
  *   changes on the connections, values or gradients travelling forwards or backwards, and selection of a connection
  *   (its weight) or a neuron (its bias and its computation).
- * - `ParamInspector`: a selected parameter's update, with its numbers (NeuronInspector and GradInspector were removed
- *   with the old slides, ADR-131).
+ * - `Change`: a number before → after, with the difference. (The inspectors were removed with the old slides:
+ *   NeuronInspector and GradInspector in ADR-131, ParamInspector in ADR-132.)
  *
  * Every number is passed in from the engine (`train.ts`, `gradients.ts`); nothing here computes a value of its own
  * beyond formatting and the products and sums the equations display.
  */
 import katex from 'katex';
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LayeredNet } from '../page22/viz';
 import { NODES, type Layer } from './experiment';
 import type { Trace } from './gradients';
@@ -130,7 +130,11 @@ export function LiveNet({
   prev,
   flow = null,
   flowReverse = false,
+  flowOnly,
   flowLabel,
+  reveal,
+  focus,
+  backward,
   highlight,
   soft,
   notes,
@@ -155,7 +159,15 @@ export function LiveNet({
   prev?: Layer[];
   flow?: number | null;
   flowReverse?: boolean;
+  /** Only these connections carry packets. */
+  flowOnly?: string[];
   flowLabel?: (from: string) => string | undefined;
+  /** Only these neurons show their values and shading (all revealed layers, when not given). */
+  reveal?: string[];
+  /** Elements drawn as the current focus. */
+  focus?: string[];
+  /** Connections drawn as carrying gradients backwards. */
+  backward?: string[];
   highlight?: string[];
   soft?: string[];
   /** Extra notes under neurons (after the bias). */
@@ -191,7 +203,15 @@ export function LiveNet({
       <LayeredNet
         label={label}
         layers={drawn('n2221')}
-        values={trace ? revealValues(trace, upTo, lossText) : undefined}
+        values={
+          trace
+            ? reveal
+              ? Object.fromEntries(
+                  Object.entries(revealValues(trace, upTo, lossText)).filter(([k]) => reveal.includes(k)),
+                )
+              : revealValues(trace, upTo, lossText)
+            : undefined
+        }
         boxIds={['L']}
         notes={all}
         edgeLabel={edgeText}
@@ -205,7 +225,11 @@ export function LiveNet({
         }
         weightScale={MAX_W(layers)}
         labelSpread
-        nodeFill={fillOf(trace, upTo)}
+        nodeFill={
+          reveal
+            ? Object.fromEntries(Object.entries(fillOf(trace, upTo)).filter(([k]) => reveal.includes(k)))
+            : fillOf(trace, upTo)
+        }
         selectedEdge={p?.kind === 'w' ? `${p.from}-${p.to}` : null}
         selected={p?.kind === 'b' ? p.to : null}
         onSelectEdge={onSel ? (f, to) => to !== 'L' && onSel(`w:${f}-${to}`) : undefined}
@@ -220,7 +244,10 @@ export function LiveNet({
         soft={soft}
         flow={flow}
         flowReverse={flowReverse}
+        flowOnly={flowOnly}
         flowLabel={flowLabel}
+        focus={focus}
+        backward={backward}
         flowMs={900}
         height={height}
         maxGap={112}
@@ -229,56 +256,6 @@ export function LiveNet({
         <span className="s3-key s3-key-pos" /> positive weight <span className="s3-key s3-key-neg" /> negative
         <span className="s3-key-w">thickness = size</span>
         <span className="s3-key s3-key-fill" /> activation
-      </p>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ inspectors */
-
-/** One parameter's update: value, gradient, learning rate, change, new value. */
-export function ParamInspector({
-  p,
-  before,
-  grad,
-  lr,
-  after,
-  title,
-}: {
-  p: ParamRef;
-  before: number;
-  grad: number;
-  lr: number;
-  after?: number;
-  title?: ReactNode;
-}) {
-  const d = -lr * grad;
-  const n = after ?? before + d;
-  const dd = Math.max(4, Math.min(8, 3 - Math.floor(Math.log10(Math.abs(d) || 1e-9))));
-  return (
-    <div className="s3-insp" data-value="insp-param" data-param={p.id}>
-      <p className="s3-insp-head">
-        {title ?? (
-          <>
-            <Tex tex={texName(p)} /> {p.kind === 'w' ? `weight ${p.from} → ${p.to}` : `bias of ${p.to}`}
-          </>
-        )}
-      </p>
-      <Tex
-        block
-        name="insp-param-math"
-        tex={`\\begin{aligned}
-${texName(p)} &= ${tn(before, 4)} \\qquad \\frac{\\partial L}{\\partial ${texName(p)}} = ${tn(grad, ad(grad))} \\qquad \\eta = ${lr}\\\\
-\\Delta ${texName(p)} &= -\\eta\\,\\frac{\\partial L}{\\partial ${texName(p)}} = -${lr}\\times ${tp(grad, ad(grad))} = ${tn(d, dd)}\\\\
-${texName(p)}^{\\text{new}} &= ${tn(before, 4)} ${d < 0 ? '-' : '+'} ${tn(Math.abs(d), dd)} = ${tn(n, dd)}
-\\end{aligned}`}
-      />
-      <p className="s3-insp-dir" data-value="insp-dir">
-        {grad > 0
-          ? '∂L/∂θ > 0 → the update lowers it ↓'
-          : grad < 0
-            ? '∂L/∂θ < 0 → the update raises it ↑'
-            : 'zero gradient → no change'}
       </p>
     </div>
   );

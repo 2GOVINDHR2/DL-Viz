@@ -69,6 +69,7 @@ export function LayeredNet({
   weightScale = 1,
   labelSpread = false,
   flowReverse = false,
+  flowOnly,
   nodeFill = {},
 }: {
   layers: NetLayer[];
@@ -124,6 +125,8 @@ export function LayeredNet({
   labelSpread?: boolean;
   /** The values in flight travel backwards (gradients, from the loss towards the inputs). */
   flowReverse?: boolean;
+  /** Only these connections ("from-to") carry packets when `flow` is set (all of the layer's, when not given). */
+  flowOnly?: string[];
   /** A neuron's fill from 0 to 1 (e.g. its sigmoid activation). */
   nodeFill?: Record<string, number | undefined>;
 }) {
@@ -269,7 +272,7 @@ export function LayeredNet({
                 {text}
               </text>
             )}
-            {flow === l && (
+            {flow === l && (!flowOnly || flowOnly.includes(key)) && (
               <Packet
                 a={flowReverse ? b : a}
                 b={flowReverse ? a : b}

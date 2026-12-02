@@ -1984,23 +1984,6 @@
 .s3-tex-block .katex-display > .katex {
   text-align: left;
 }
-.s3-insp {
-  border: 1px solid var(--lv-border);
-  border-left: 4px solid var(--lv-focus);
-  border-radius: 8px;
-  padding: 8px 12px;
-  background: var(--lv-surface);
-}
-.s3-insp-head {
-  margin: 0;
-  font-weight: 700;
-  font-size: 0.95rem;
-}
-.s3-insp-dir {
-  margin: 0;
-  font-size: 0.88rem;
-  color: var(--lv-muted);
-}
 .s3-phase {
   border-radius: 8px;
   padding: 8px 12px;
@@ -2097,12 +2080,10 @@
   stroke-width: 1;
   stroke-dasharray: 2 3;
 }
-.s3-aside .s3-tex-block .katex,
-.s3-insp .s3-tex-block .katex {
+.s3-aside .s3-tex-block .katex {
   font-size: 1.04em;
 }
-
-/* ================================================================== Stage 3, six slides (ADR-131) */
+/* ================================================================== Stage 3, five slides (ADR-132) */
 .s3-bar-ref {
   fill: none;
   stroke: var(--lv-muted);
@@ -2131,36 +2112,6 @@
   width: 18px;
   border-top: 3px solid var(--lv-text);
 }
-.s3-rate::before {
-  content: '';
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  margin-right: 6px;
-  vertical-align: middle;
-}
-.s3-rate-small::before {
-  background: var(--lv-input);
-}
-.s3-rate-suitable::before {
-  background: var(--lv-correct);
-}
-.s3-rate-large::before {
-  background: var(--lv-incorrect);
-}
-.s3-rate-val {
-  font-weight: 400;
-  font-size: 0.85em;
-  color: var(--lv-muted);
-}
-.s3-points {
-  margin: var(--lv-s2) 0 0;
-  padding-left: 1.3em;
-}
-.s3-points li + li {
-  margin-top: 4px;
-}
 .s3-chain-line {
   margin: 0;
   font-size: 0.9rem;
@@ -2172,10 +2123,209 @@
 .s3-kv-wide dd {
   font-family: inherit;
 }
-.s3-takeaways {
-  margin: 0;
-  padding-left: 1.3em;
+.s3-stage-net {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
 }
-.s3-takeaways li + li {
-  margin-top: 4px;
+.s3-stage-eq {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+}
+.s3-stage-cycle {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+@media (max-width: 1100px) {
+  .s3-stage-net,
+  .s3-stage-eq,
+  .s3-stage-cycle {
+    grid-template-columns: 1fr;
+  }
+}
+.s3-flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  margin: var(--lv-s3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+  color: var(--lv-muted);
+}
+.s3-flow li + li::before {
+  content: '→';
+  margin: 0 8px;
+}
+.s3-flow[data-on] {
+  color: var(--lv-text);
+  font-weight: 600;
+}
+.s3-key-line {
+  margin: var(--lv-s3) 0 0;
+  padding: var(--lv-s2) var(--lv-s3);
+  border-left: 4px solid var(--lv-accent);
+  background: var(--lv-surface-2);
+  font-weight: 600;
+}
+.s3-ueq .eq-line {
+  flex-wrap: wrap;
+  row-gap: var(--lv-s2);
+}
+.s3-ueq .eq-line + .eq-line {
+  margin-top: var(--lv-s2);
+}
+.s3-ueq-f {
+  display: inline-grid;
+  justify-items: center;
+  gap: 2px;
+}
+.s3-ueq-b {
+  min-height: 44px;
+  font-size: 1.05rem;
+}
+.s3-ueq .eq-val {
+  font-family: var(--lv-mono);
+  font-size: 0.8rem;
+  color: var(--lv-muted);
+}
+.s3-ueq-sep {
+  color: var(--lv-muted);
+  padding: 0 6px;
+}
+.s3-neq-note {
+  font-family: var(--lv-font);
+  font-size: 0.9rem;
+  color: var(--lv-muted);
+}
+.s3-neq-res {
+  font-size: 1.1rem;
+}
+.s3-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: var(--lv-s3) 0 0;
+  font-size: 0.9rem;
+}
+.s3-lr-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lv-s2) var(--lv-s4);
+  margin-bottom: var(--lv-s3);
+}
+.s3-slider {
+  display: flex;
+  align-items: center;
+  gap: var(--lv-s2);
+  flex-wrap: wrap;
+}
+.s3-slider label {
+  font-weight: 600;
+}
+.s3-slider input[type='range'] {
+  width: min(320px, 60vw);
+}
+.s3-slider output {
+  font-family: var(--lv-mono);
+  font-weight: 700;
+  min-width: 11ch;
+}
+.s3-fixed {
+  font-family: var(--lv-font);
+  font-size: 0.8rem;
+  color: var(--lv-muted);
+}
+.s3-runs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lv-s3);
+  align-items: stretch;
+  margin-bottom: var(--lv-s3);
+}
+.s3-run {
+  display: grid;
+  gap: var(--lv-s2);
+  align-content: start;
+  padding: var(--lv-s3);
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius);
+  background: var(--lv-surface);
+  min-width: 260px;
+}
+.s3-run[data-locked] {
+  background: var(--lv-surface-2);
+}
+.s3-run-head {
+  margin: 0;
+  font-weight: 700;
+}
+.s3-run-lock {
+  font-weight: 400;
+  font-family: var(--lv-mono);
+  font-size: 0.85rem;
+}
+.s3-run-dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.s3-run-add {
+  align-self: center;
+}
+.s3-chart-empty {
+  min-height: 160px;
+  display: grid;
+  place-items: center;
+}
+.s3-summary {
+  margin-top: var(--lv-s3);
+}
+.s3-cycle-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lv-s2);
+}
+.s3-cycle-phases {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--lv-s2);
+  margin-left: auto;
+}
+.s3-cycle-status {
+  margin: var(--lv-s2) 0 var(--lv-s3);
+  font-weight: 600;
+}
+.s3-chip-line {
+  margin: 0 0 var(--lv-s2);
+  font-size: 0.9rem;
+  color: var(--lv-muted);
+}
+.s3-math {
+  display: grid;
+  gap: var(--lv-s3);
+  align-content: start;
+}
+.s3-timeline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lv-s2);
+  margin: var(--lv-s3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+.s3-timeline li {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--lv-border);
+  color: var(--lv-muted);
+}
+.s3-timeline li[data-state='done'] {
+  color: var(--lv-text);
+}
+.s3-timeline li[data-state='now'] {
+  border-color: var(--lv-accent);
+  color: var(--lv-text);
+  font-weight: 700;
 }

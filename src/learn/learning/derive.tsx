@@ -40,6 +40,7 @@ const KIND: Record<string, string> = {
   between: 'Weighted sum',
   weight: 'Weighted sum',
   grad: 'Gradient calculated earlier',
+  bias: 'Weighted sum (bias)',
 };
 
 interface Parts {
@@ -174,6 +175,32 @@ function parts(t: Term, steps?: BackStep[]): Parts {
             )
           </>
         ),
+      };
+    }
+    case 'bias': {
+      const target = at === 'Out' ? <>ŷ</> : v('z', at);
+      const srcs = at === 'Out' ? ['G1', 'G2'] : at.startsWith('G') ? ['H1', 'H2'] : ['A', 'R'];
+      const input = at.startsWith('H');
+      return {
+        where: <>Neuron {at}</>,
+        original: [
+          <>
+            {target} ={' '}
+            {srcs.map((s, i) => (
+              <span key={s}>
+                {i > 0 && ' + '}
+                {W(s, at)}·{input ? v('x', s) : v('a', s)}
+              </span>
+            ))}{' '}
+            + {v('b', at)}
+          </>,
+        ],
+        differentiate: [
+          <>
+            ∂{target}/∂{v('b', at)} = 0 + 0 + 1 = 1
+          </>,
+        ],
+        substitute: <>nothing to substitute: the bias is added once, so its derivative is 1</>,
       };
     }
     case 'grad':

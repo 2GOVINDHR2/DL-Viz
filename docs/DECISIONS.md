@@ -1791,3 +1791,46 @@ Also clarified:
   - `learning-stage3-claims.test.ts` rewritten: every slide's claim computed through `s3-runs.ts` (with `learning-stage3-train.test.ts`: 21 tests).
   - `learning-stage3.spec.ts` rewritten (14 tests): navigation (six passages, `/stage-3/7` not found, no sliders), each slide's numbers against independent engine runs in the test, slide 5's Start/Pause/Resume/Reset and its independent per-rate runs, slide 6's comparison and lab link, the Training Lab, axe in both themes, layout at five widths.
   - Values from 200-iteration runs are compared with a 0.2 % relative tolerance (the large rate's rise count within 5) because Node's and Chromium's `Math.exp` can differ in the last bit; single-update values are compared exactly.
+
+## ADR-132 — 2026-12-02 — Stage 3 final: five slides in three sections
+- **Decision (requested, final).** The six-slide Stage 3 (ADR-131) is replaced by the final specification. There are five slides; there is no sixth.
+  - **Updating network parameters:** 1 Why do parameters need updating? 2 How does gradient descent update parameters?
+  - **Understanding learning rates:** 3 How does learning rate affect parameter updates? 4 Experimenting with learning rates.
+  - **Watching a network learn:** 5 Inside a complete learning iteration.
+- **Scope.**
+  - Model: Stage 2's 2–2–2–1 network from its starting parameters, the three houses, and MSE. Nothing new.
+  - `train.ts`, `gradients.ts`, the engine, Stages 1–2 and the Training Lab are unchanged in behaviour.
+  - Sliders appear only where the learning rate is the experiment (slides 3 and 4). They are logarithmic, 200 positions, with values at two significant figures.
+- **Slides.**
+  1. A selected connection (picked on the network) is set to one of four values around its own, chosen from its gradient's scale. The network, the three predictions (against the original) and L are recomputed by the engine.
+  2. `w_new = w_old − η ∂L/∂w` and `b_new = b_old − η ∂L/∂b`, for w A→H1 and b H1.
+     - Every factor is selectable: the network highlights what it refers to, and the panel explains it. The gradient is shown as ⅓ of the three houses' backprop gradients.
+     - "Apply" shows the new value, the network after it, the predictions and L. A note gives the full fifteen-parameter step.
+     - Roles: backpropagation calculates, gradient descent updates.
+  3. One update of w R→H1 with η on a slider.
+     - The gradient at w_old is fixed; the step, the landing point on the engine-probed loss curve, the network, the predictions and L follow η.
+     - The gradient at w_new is recalculated by the engine.
+     - The reading (short, useful, past the low point, too far) comes from the computed losses.
+  4. Up to three runs (A, B, C), each with its own η, slider, train and remove controls, colour and legend entry.
+     - A run is an independent `Trainer` of 200 iterations from the same start.
+     - Display: one log-scale loss chart and a summary (η, initial L, L after 200, a reading computed from the run's losses).
+     - Excluded: network, parameter table, dashboard. "Diverged" appears only if the engine reports divergence.
+  5. One full iteration as 20 beats in four phases. Start, Pause/Resume, Replay, step back/forward and phase buttons drive it.
+     - A: each neuron's z = Σw·a + b and a = σ(z), with the values travelling and every factor selectable, then the loss over the three houses.
+     - B: four backward stages from the loss to the inputs. Stage 2's interactive equation and derivation panel are used for any selected weight. A bias uses ∂L/∂b = ∂L/∂z × 1. The mean over the houses is the update's gradient.
+     - C: the update rule for the selected parameter, then every parameter updated, with change labels on the network.
+     - D: the forward pass again with the updated parameters, the new loss, a before/after table, a verdict computed from the two losses, and the boxed cycle.
+- **Modules.**
+  - `s3-runs.ts`: rewritten for the five slides.
+  - `s3-params.tsx` (slides 1–2), `s3-lr.tsx` (slides 3–4), `s3-cycle.tsx` (slide 5): new.
+  - `s3-ui.tsx`: added `UpdateEquation`, `UpdateExplain`, `LrSlider`.
+- **Removed.**
+  - `s3-updating.tsx`, `s3-rates.tsx`, `s3-watch.tsx`.
+  - `RateChoice` and `RATE_COLOR`, and `ParamInspector` with its CSS.
+- **Shared-component changes (opt-in, defaults unchanged).**
+  - `LayeredNet` gained `flowOnly`.
+  - `LiveNet` gained `flowOnly`, `reveal`, `focus` and `backward`.
+  - The chain-term kind gained `bias`, which `derive.tsx` explains (∂z/∂b = 1).
+- **Tests.**
+  - `learning-stage3-claims.test.ts` rewritten (14 tests; 27 with `learning-stage3-train.test.ts`).
+  - `learning-stage3.spec.ts` rewritten (13 tests): navigation; slides 1–5 against independent engine computations in the test; the Training Lab; axe in both themes; layout at five widths.

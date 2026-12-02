@@ -44,7 +44,7 @@ export interface Term {
    * What kind of step it is, and the full-precision numbers it is built from (for the detailed explanations of
    * ADR-124): the loss, the output's linear sum, a sigmoid, a weighted sum, or the weight's own input.
    */
-  kind?: 'loss' | 'out' | 'sigmoid' | 'between' | 'weight' | 'grad';
+  kind?: 'loss' | 'out' | 'sigmoid' | 'between' | 'weight' | 'grad' | 'bias';
   /** The neuron the step is about (for 'weight': the neuron the weight feeds), and the earlier neuron or input. */
   at?: string;
   from?: string;
