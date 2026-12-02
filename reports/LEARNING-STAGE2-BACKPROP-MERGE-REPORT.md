@@ -103,7 +103,7 @@ Any fraction bar in the equation can be selected. The panel below the equation t
 | Typecheck, lint, format, build | Pass |
 | Unit tests | 1221 passed (92 files) |
 | `learning-stage2.spec.ts` | 18 tests: all passed. 17 in the first full run; the slide 8 test after two fixes to the test itself (see below), then re-run |
-| Full Chromium suite | See the commit message / final summary |
+| Full Chromium suite | 185 passed, 7 skipped, 0 failed (9.4 min) |
 
 The two fixes were to the test, not the app: Replay already starts playback, so the test no longer presses Play after it; and the test now reads ∂L/∂a_G1 from the right layer of the engine trace.
 
