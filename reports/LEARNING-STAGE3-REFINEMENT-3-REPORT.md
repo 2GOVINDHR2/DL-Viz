@@ -114,7 +114,41 @@ Unit tests check both.
 | **Removed** | The rate passage's statistics panel (`s33-facts`), points list (`s33-points`) and message line (`s33-message`) |
 
 ## 4. Tests executed and results
-__RESULTS__
+All of these were actually run, on the final code.
+
+**Full regression**
+
+| Check | Result |
+|---|---|
+| ESLint | 0 problems |
+| Typecheck | 0 errors |
+| Prettier | clean |
+| Production build | OK |
+| Vitest | 1258 / 1258 passed (94 files) |
+| Chromium e2e | 199 passed, 0 failed, 7 skipped (206) |
+
+The Level 1 touch test that failed under load in the previous run passed this time.
+
+**Stage 3 unit tests** (`learning-stage3-claims` + `learning-stage3-train`): 37 / 37. New since the last report:
+- every parameter's chain rule on every house equals the engine's gradient;
+- the three-house mean equals the update's gradient;
+- a bias chain ends in ∂z/∂b = 1;
+- the large run's loss really alternates, and the readings say "alternating" only for it.
+
+**Stage 3 e2e:** 14 / 14.
+- **Passage 2:**
+  - house contributions, derivation results, engine values and the first factor 2(ŷ − y) for all three houses, for the weight and the bias;
+  - the mean.
+- **The learning-rate passage:**
+  - no network, statistics panel or second chart; the causal chain is shown; nothing is drawn before training;
+  - each scenario trained live: 201 points drawn, the reading's kind, update size and losses against an independent `Trainer` run, no "diverge";
+  - earlier runs kept and faded; "alternating" for the large run.
+- **Also covered:**
+  - the backup passage, the landscape and the complete iteration (unchanged tests, passing);
+  - axe (WCAG 2.1 AA) in light and dark after interaction;
+  - no overflow at 1920 / 1440 / 1366 / 1280 / 1024 px.
+
+**Screenshots:** light and dark, no console or page errors.
 
 ## 5. Remaining limitations
 - **Size of the trace.** It is complete but tall: two six-factor paths, the derivation panel and the mean. It appears only while ∂L/∂θ is selected.
