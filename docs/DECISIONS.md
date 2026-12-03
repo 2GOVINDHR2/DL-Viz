@@ -1881,3 +1881,22 @@ Also clarified:
 - **Tests.**
   - `learning-stage3-claims.test.ts`: slide 3's runs, readings and update sizes; slide 4's derivative, critical points, update rule, the boundedness grid and the four behaviours (33 tests with `learning-stage3-train.test.ts`).
   - `learning-stage3.spec.ts`: slides 1–4 rewritten. Bar values and tooltips against the engine, by hover and by keyboard focus; the box states. Slide 2's factors, apply, automatic bars and loss box, and no house picker. Slide 3's runs against independent `Trainer` runs. Slide 4's every update against the formula written out in the test, plus play/pause/resume/step/reset, the four behaviours and the curve unchanged by η. Slide 5, the Training Lab, axe in both themes and layout at five widths are kept.
+
+## ADR-134 — Stage 3: the previous slide 2 kept beside the refined one, for comparison
+
+**Context.** After ADR-133 refined slide 2 ("How does gradient descent update parameters?"), the user asked for the
+previous implementation to be shown as another passage, so the two can be compared.
+
+**Decision.** A sixth passage, placed directly after slide 2 (Section 1, passage 3): "How does gradient descent update
+parameters? (previous version)". `s3-prev.tsx` holds the ADR-132 `S2Update` unchanged except that:
+
+- its names are prefixed `s32p-` (every slide stays mounted, so they must not collide with slide 2's `s32-`);
+- a callout at the top says it is the previous version, kept for comparison.
+
+It still uses the same engine values (`firstUpdate`, `evaluate`), so both versions show the same numbers
+(A→H1: L 11.174 → 9.817; full step 11.174 → 6.621). The later passages move to 4 (learning rates), 5 (landscape) and
+6 (complete iteration), with their content unchanged. `LEARNING_STAGE3_PASSAGES` is now 6.
+
+**Tests.** The Stage 3 e2e has a new test for passage 3 (note, table, both parameters applied against an independent
+engine computation, house selector present, Before resets). Navigation, accessibility and layout loops cover six
+passages. `stripped.ts` lists six Stage 3 routes.

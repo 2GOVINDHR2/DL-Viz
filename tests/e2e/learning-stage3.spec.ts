@@ -51,41 +51,44 @@ const settle = (page: Page) =>
 const ACT: Record<number, string[]> = {
   1: ['s31-w:89'],
   2: ['s32-apply', 's32-f:grad'],
-  3: ['s33-rate:large'],
-  4: ['s34-try:large', 's34-step', 's34-step', 's34-step'],
-  5: ['s35-phase:B', 's35-next', 's35-next', 's35-next'],
+  3: ['s32p-apply', 's32p-f:grad'],
+  4: ['s33-rate:large'],
+  5: ['s34-try:large', 's34-step', 's34-step', 's34-step'],
+  6: ['s35-phase:B', 's35-next', 's35-next', 's35-next'],
 };
 
-test('navigation: five passages in three sections; the Training Lab apart', async ({ page }) => {
+test('navigation: six passages in three sections; the Training Lab apart', async ({ page }) => {
   await page.goto(P(1));
   const bar = page.locator('[data-value="stage-bar"]');
   await expect(bar.locator('[data-stage="3"]')).toHaveAttribute('aria-current', 'step');
-  await expect(page.locator('.p21-seg')).toHaveCount(5);
+  await expect(page.locator('.p21-seg')).toHaveCount(6);
   const titles = [
     'Why do parameters need updating?',
     'How does gradient descent update parameters?',
+    'How does gradient descent update parameters? (previous version)',
     'How does learning rate affect parameter updates?',
     'Exploring the learning-rate landscape',
     'Inside a complete learning iteration',
   ];
-  for (let n = 1; n <= 5; n++) {
+  for (let n = 1; n <= 6; n++) {
     if (n > 1) await page.locator('[data-control="p21-next"]').click();
-    await expect(page.locator('[data-value="passage-count"]')).toContainText(`Passage ${n} of 5`);
+    await expect(page.locator('[data-value="passage-count"]')).toContainText(`Passage ${n} of 6`);
     await expect(page.locator(`[data-passage="${n}"] h1`)).toHaveText(titles[n - 1]);
   }
   await expect(page.locator('[data-control="p21-next"]')).toBeDisabled();
   for (const s of ['Updating network parameters', 'Understanding learning rates', 'Watching a network learn'])
     await expect(page.locator('main')).toContainText(new RegExp(s, 'i'));
-  // A slider only on the landscape (slide 4).
+  // A slider only on the landscape (slide 5).
   for (const [n, k] of [
     [1, 0],
     [2, 0],
     [3, 0],
-    [4, 1],
-    [5, 0],
+    [4, 0],
+    [5, 1],
+    [6, 0],
   ])
     await expect(passage(page, n).locator('input[type="range"]')).toHaveCount(k);
-  await page.goto(P(6));
+  await page.goto(P(7));
   await expect(page.locator('main')).toContainText(/not found/i);
   await page.goto(P(1));
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Training Lab' }).click();
@@ -233,12 +236,37 @@ test('2: why gradient descent works; the update equation; applied on a large net
   }
 });
 
-test('3: three learning rates, trained by the engine: one loss chart, the numbers and a computed reading', async ({
+test('3: the previous version of slide 2, kept for comparison: the same engine update, with a house selector and table', async ({
+  page,
+}) => {
+  await page.goto(P(3));
+  const s = passage(page, 3);
+  await expect(s.locator('[data-value="s32p-note"]')).toContainText('Previous version, for comparison');
+  await expect(s.locator('[data-value="s32p-table"]')).toContainText(fx(L0));
+  await expect(s.locator('[data-value="s32p-L1"]')).toHaveText('?');
+  for (const id of ['w:A-H1', 'b:H1']) {
+    const p = param(id);
+    const after = withParam(NET, p, valueOf(p, first.after));
+    const e = ev(after);
+    await c(page, 3, `s32p-p:${id}`);
+    await c(page, 3, 's32p-apply');
+    await expect(s.locator('[data-value="s32p-L1"]')).toHaveText(fx(e.L));
+    for (let i = 0; i < 3; i++)
+      await expect(s.locator(`[data-value="s32p-y1-${i}"]`)).toHaveText(fx(e.preds[i], 2));
+    await expect(s.locator('[data-value="s32p-all"]')).toContainText(fx(first.lossAfter));
+  }
+  // The house selector is still there in the previous version (it was removed from slide 2).
+  await expect(s.locator('[data-control^="s32p-house"]').first()).toBeVisible();
+  await c(page, 3, 's32p-before');
+  await expect(s.locator('[data-value="s32p-L1"]')).toHaveText('?');
+});
+
+test('4: three learning rates, trained by the engine: one loss chart, the numbers and a computed reading', async ({
   page,
 }) => {
   test.setTimeout(60_000);
-  await page.goto(P(3));
-  const s = passage(page, 3);
+  await page.goto(P(4));
+  const s = passage(page, 4);
   await expect(s.locator('.s3-live')).toHaveCount(0);
   await expect(s.locator('[data-value="s33-chart"]')).toContainText('Loss L (MSE, log scale)');
   await expect(s.locator('[data-value="s33-chart"]')).toContainText('Iteration');
@@ -248,7 +276,7 @@ test('3: three learning rates, trained by the engine: one loss chart, the number
     large: { lr: 0.0004, kind: 'overshoot' },
   };
   for (const [id, w] of Object.entries(want)) {
-    await c(page, 3, `s33-rate:${id}`);
+    await c(page, 4, `s33-rate:${id}`);
     const t = run(w.lr);
     const L = lossesOf(t);
     const rises = L.filter((v, i) => i > 0 && v > L[i - 1]).length;
@@ -267,20 +295,20 @@ test('3: three learning rates, trained by the engine: one loss chart, the number
   await expect(s.locator('[data-value="s33-read"]')).not.toContainText('diverge');
 });
 
-test('4: the illustrative landscape: η moves w along a fixed curve; start, pause, resume, step, reset; four behaviours', async ({
+test('5: the illustrative landscape: η moves w along a fixed curve; start, pause, resume, step, reset; four behaviours', async ({
   page,
 }) => {
   test.setTimeout(90_000);
-  await page.goto(P(4));
-  const s = passage(page, 4);
+  await page.goto(P(5));
+  const s = passage(page, 5);
   await expect(s.locator('[data-value="s34-land"]')).toContainText('Illustrative mathematical landscape');
   await expect(s.locator('[data-value="s34-causal"] li')).toHaveCount(6);
   const curve = await s.locator('[data-value="s34-land"] .s3-curve').getAttribute('d');
   // Step by hand: every number is w − η L′(w) of the formula.
-  await c(page, 4, 's34-try:suitable');
+  await c(page, 5, 's34-try:suitable');
   let w = -2.2;
   for (let k = 1; k <= 3; k++) {
-    await c(page, 4, 's34-step');
+    await c(page, 5, 's34-step');
     const g = dLw(w);
     const w1 = w - 0.1 * g;
     await expect(s.locator('[data-value="s34-status"]')).toContainText(`Update ${k} of`);
@@ -293,37 +321,37 @@ test('4: the illustrative landscape: η moves w along a fixed curve; start, paus
     w = w1;
   }
   // Inspect an earlier update.
-  await c(page, 4, 's34-prev');
+  await c(page, 5, 's34-prev');
   await expect(s.locator('[data-value="s34-wnew"]')).toHaveText(
     fx(-2.2 - 0.1 * dLw(-2.2) - 0.1 * dLw(-2.2 - 0.1 * dLw(-2.2)), 4),
   );
   // Start, pause, resume, to the end.
-  await c(page, 4, 's34-play');
+  await c(page, 5, 's34-play');
   await expect(s.locator('[data-control="s34-play"]')).toHaveText(/Pause/);
-  await c(page, 4, 's34-play');
+  await c(page, 5, 's34-play');
   await expect(s.locator('[data-control="s34-play"]')).toHaveText(/Resume/);
   const paused = await s.locator('[data-value="s34-status"]').innerText();
   await page.waitForTimeout(700);
   await expect(s.locator('[data-value="s34-status"]')).toHaveText(paused);
-  await c(page, 4, 's34-play');
+  await c(page, 5, 's34-play');
   await expect(s.locator('[data-value="s34-reading"]')).toHaveAttribute('data-state', 'settled', {
     timeout: 15_000,
   });
   await expect(s.locator('[data-value="s34-reading"]')).toHaveAttribute('data-near', 'global');
   await expect(s.locator('[data-value="s34-reading"]')).toContainText('appropriately selected learning rate');
   // Reset.
-  await c(page, 4, 's34-reset');
+  await c(page, 5, 's34-reset');
   await expect(s.locator('[data-value="s34-status"]')).toContainText('Update 0 of');
   await expect(s.locator('[data-value="s34-reading"]')).toHaveCount(0);
   // Another start: the local minimum.
-  await c(page, 4, 's34-try:local');
-  await c(page, 4, 's34-play');
+  await c(page, 5, 's34-try:local');
+  await c(page, 5, 's34-play');
   await expect(s.locator('[data-value="s34-reading"]')).toHaveAttribute('data-near', 'local', {
     timeout: 15_000,
   });
   await expect(s.locator('[data-value="s34-minnote"]')).toContainText('local minimum');
   // Large: oscillation, reported only after the run; never divergence.
-  await c(page, 4, 's34-try:large');
+  await c(page, 5, 's34-try:large');
   for (let k = 0; k < 100; k++) {
     const b = s.locator('[data-control="s34-step"]');
     if (await b.isDisabled()) break;
@@ -333,7 +361,7 @@ test('4: the illustrative landscape: η moves w along a fixed curve; start, paus
   await expect(s.locator('[data-value="s34-reading"]')).toContainText('jump across a minimum');
   await expect(s.locator('[data-value="s34-reading"]')).not.toContainText('diverg');
   // Small: still moving after the maximum number of updates.
-  await c(page, 4, 's34-try:small');
+  await c(page, 5, 's34-try:small');
   for (let k = 0; k < 100; k++) await s.locator('[data-control="s34-step"]').click();
   await expect(s.locator('[data-value="s34-reading"]')).toHaveAttribute('data-state', 'moving');
   await expect(s.locator('[data-value="s34-reading"]')).toContainText('very small learning rate');
@@ -343,19 +371,19 @@ test('4: the illustrative landscape: η moves w along a fixed curve; start, paus
   expect(await s.locator('[data-value="s34-land"] .s3-curve').getAttribute('d')).toBe(curve);
 });
 
-test('5: one complete iteration — forward, loss, backpropagation, update, forward again — from the engine', async ({
+test('6: one complete iteration — forward, loss, backpropagation, update, forward again — from the engine', async ({
   page,
 }) => {
   test.setTimeout(90_000);
-  await page.goto(P(5));
-  const s = passage(page, 5);
+  await page.goto(P(6));
+  const s = passage(page, 6);
   const status = s.locator('[data-value="s35-status"]');
   const t0 = ev(NET).t[0];
   // The animation runs on its own and follows the forward pass neuron by neuron.
-  await c(page, 5, 's35-play');
+  await c(page, 6, 's35-play');
   await expect(status).toContainText('Neuron H1', { timeout: 8000 });
   await expect(s.locator('[data-value="s35-nv-z"]')).toHaveText(fx(t0.layers[0].z[0]), { timeout: 8000 });
-  await c(page, 5, 's35-play');
+  await c(page, 6, 's35-play');
   await expect(s.locator('[data-control="s35-play"]')).toHaveText(/Resume/);
   // Selecting a connection on the network: its contribution w·x.
   await s.locator('[data-control="edge:R-H1"]').press('Enter');
@@ -363,21 +391,21 @@ test('5: one complete iteration — forward, loss, backpropagation, update, forw
     `${(-0.2 * 2).toFixed(3)}`.replace('-', '−').replace('−', '-'),
   );
   // Each neuron's weighted sum and activation, against the engine.
-  await c(page, 5, 's35-phase:A');
+  await c(page, 6, 's35-phase:A');
   const names = ['H1', 'H2', 'G1', 'G2', 'Out'];
   for (let k = 0; k < 5; k++) {
-    await c(page, 5, 's35-next');
+    await c(page, 6, 's35-next');
     await expect(status).toContainText(`Neuron ${names[k]}`);
     const l = k < 2 ? 0 : k < 4 ? 1 : 2;
     const j = k === 4 ? 0 : k % 2;
     await expect(s.locator('[data-value="s35-nv-z"]')).toHaveText(fx(t0.layers[l].z[j]));
     if (k < 4) await expect(s.locator('[data-value="s35-nv-a"]')).toHaveText(fx(t0.layers[l].a[j]));
   }
-  await c(page, 5, 's35-next');
+  await c(page, 6, 's35-next');
   await expect(s.locator('[data-value="s35-loss0-L"]')).toHaveText(fx(L0));
   // Backpropagation: stage 4, a weight's gradient, then averaged over the houses.
-  await c(page, 5, 's35-phase:B');
-  for (let k = 0; k < 3; k++) await c(page, 5, 's35-next');
+  await c(page, 6, 's35-phase:B');
+  for (let k = 0; k < 3; k++) await c(page, 6, 's35-next');
   await expect(status).toContainText('Weight and bias gradients');
   await s.locator('[data-control="edge:H1-G1"]').press('Enter');
   const pw = param('w:H1-G1');
@@ -389,11 +417,11 @@ test('5: one complete iteration — forward, loss, backpropagation, update, forw
     Math.abs(valueOf(param('b:G2'), first.grads)).toFixed(3),
   );
   // Gradient descent: the update of the selected parameter, then all of them.
-  await c(page, 5, 's35-phase:C');
+  await c(page, 6, 's35-phase:C');
   await expect(s.locator('[data-value="s35-upd-v-grad"]')).toHaveText(
     fx(valueOf(param('w:A-H1'), first.grads)),
   );
-  await c(page, 5, 's35-next');
+  await c(page, 6, 's35-next');
   await expect(s.locator('[data-value="s35-upd-v-new"]')).toContainText(
     valueOf(param('w:A-H1'), first.after).toFixed(4),
   );
@@ -401,12 +429,12 @@ test('5: one complete iteration — forward, loss, backpropagation, update, forw
     `${valueOf(param('w:A-H1'), first.after) - 1.4 > 0 ? '+' : '−'}${Math.abs(valueOf(param('w:A-H1'), first.after) - 1.4).toFixed(4)}`,
   );
   // Forward again with the updated parameters; the comparison.
-  await c(page, 5, 's35-phase:D');
+  await c(page, 6, 's35-phase:D');
   const t1 = ev(first.after).t[0];
   await expect(s.locator('[data-value="s35-nv-z"]')).toHaveText(fx(t1.layers[0].z[0]));
-  for (let k = 0; k < 5; k++) await c(page, 5, 's35-next');
+  for (let k = 0; k < 5; k++) await c(page, 6, 's35-next');
   await expect(s.locator('[data-value="s35-loss1-L"]')).toHaveText(fx(first.lossAfter));
-  await c(page, 5, 's35-next');
+  await c(page, 6, 's35-next');
   await expect(s.locator('[data-value="s35-L1"]')).toHaveText(fx(first.lossAfter));
   const e1 = ev(first.after);
   for (let i = 0; i < 3; i++)
@@ -414,7 +442,7 @@ test('5: one complete iteration — forward, loss, backpropagation, update, forw
   await expect(s.locator('[data-value="s35-verdict"]')).toContainText('lowered the loss');
   await expect(s.locator('[data-value="s35-cycle"]')).toContainText('Gradient descent');
   // Replay starts again at the beginning.
-  await c(page, 5, 's35-replay');
+  await c(page, 6, 's35-replay');
   await expect(status).toContainText('A · Forward propagation');
 });
 
@@ -462,7 +490,7 @@ test('accessibility of every Stage 3 slide and the Training Lab after interactio
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto('about:blank');
-    for (let n = 1; n <= 5; n++) {
+    for (let n = 1; n <= 6; n++) {
       await page.goto(P(n));
       await expect(page.locator(`[data-passage="${n}"] h1`)).toBeVisible();
       for (const k of ACT[n]) await c(page, n, k);
@@ -514,7 +542,7 @@ test.describe('desktop layout', () => {
         expect(r.overflow, name).toBeLessThanOrEqual(0);
         expect(r.clipped, name).toEqual([]);
       };
-      for (let n = 1; n <= 5; n++) {
+      for (let n = 1; n <= 6; n++) {
         await page.goto(P(n));
         await expect(page.locator(`[data-passage="${n}"] h1`)).toBeVisible();
         for (const k of ACT[n]) await c(page, n, k);

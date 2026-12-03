@@ -2,6 +2,8 @@
 
 A focused refinement of the five-slide Stage 3 (ADR-132): passages 1–4 changed as specified, and passage 5 was not modified.
 
+**Added afterwards, on request (ADR-134):** a comparison passage. The previous version of "How does gradient descent update parameters?" now sits directly after the refined one, as passage 3 of 6. The later passages therefore move up by one: below, "passage 3, 4, 5" mean the pages now at **4, 5, 6**. See section 8.
+
 - **Screenshots** (1440×900): `reports/learning-stage3-v2/light/` and `reports/learning-stage3-v2/dark/`.
 
   | Files | What they show |
@@ -11,6 +13,7 @@ A focused refinement of the five-slide Stage 3 (ADR-132): passages 1–4 changed
   | 3a–3b | passage 3: small rate; large rate |
   | 4a–4d | passage 4: start; suitable run; large-rate oscillation; another start reaching the local minimum |
   | 5 | passage 5, as a regression check |
+  | 2p-a, 2p-b | the previous version of passage 2 (now passage 3): before; after applying the update |
 
 ## 1. Changes made to each passage
 
@@ -145,7 +148,24 @@ Not modified (see 5).
 `git diff` shows no change to `s3-cycle.tsx`. The two shared components it uses gained only optional props, and passage 5 passes neither: `UpdateExplain` (`notes`) and `LiveNet` (`big`). All its browser assertions (animation, phases, forward values, backprop equations, bias gradient, update, second pass, verdict, replay) pass unchanged. The Training Lab, `train.ts`, `gradients.ts` and Stages 1–2 also have no diff.
 
 ## 6. Tests executed and results
-__RESULTS__
+All of these were actually run.
+
+- **Full regression** (after all four passages were refined, before the last cosmetic Δw-arrowhead change and before the comparison passage):
+
+  | Check | Result |
+  |---|---|
+  | ESLint | 0 problems |
+  | Typecheck | 0 errors |
+  | Prettier | one file flagged (`s3-lr.tsx`, the arrowhead edit made during the run); formatted afterwards |
+  | Vitest | 1254 / 1254 passed (94 files) |
+  | Chromium e2e | 197 passed, 1 failed, 7 skipped (205) |
+
+  The one failure is `level1-exp01.spec.ts:47` ("on a device with touch › the parts of the neuron explain themselves…"). No Level 1 file was changed. Run alone, it passes. It failed again only when run alongside the Stage 3 spec, so it is a timing-sensitive touch test under load, not a regression from this work.
+- **After the arrowhead edit:** rebuilt, and the Stage 3 e2e passed 13 / 13.
+- **After the comparison passage was added** (six passages): typecheck 0 errors, ESLint 0 problems, build OK. The Stage 3 e2e (now 14 tests, including the new passage-3 test) plus the stripped-routes spec: 17 / 17 passed. This covers axe (WCAG 2.1 AA) in light and dark and the five desktop widths, all on six passages.
+- **Unit** (`learning-stage3-claims` + `learning-stage3-train`): 33 / 33 passed.
+- **Screenshots:** light and dark, 1440×900, with no console errors in either theme.
+- **Not re-run:** the full Chromium suite after the comparison passage was added.
 
 ## 7. Remaining limitations
 - **Passage 2 network.** It shows weights and biases but no per-house activations, because house selection was removed as specified. The activations remain visible on passages 1 and 5.
@@ -153,3 +173,13 @@ __RESULTS__
 - **Passage 3.** The "fell at every iteration, slowly" reading compares the slow run with the suitable run. It is a statement about these three runs, not a general threshold for η.
 - **Passage 4 large-η oscillation.** The positions cluster tightly around the minimum, so the trajectory is dense at the bottom of the curve. The update panel and the Δw arrow give the exact numbers.
 - **Testing scope.** Desktop only (1024 px and wider), as before. Checked visually and by automated tests, not with learners.
+
+## 8. Comparison passage (ADR-134)
+- **Where.** Section 1, passage 3: "How does gradient descent update parameters? (previous version)", right after the refined passage 2.
+- **What.** The ADR-132 slide 2 component, unchanged (`s3-prev.tsx`): the update rules, the weight/bias choice, the selectable equation and its explanation, the house selector, the network with Before / Apply, the before/after table, and the full-step note.
+
+  Two differences:
+  - its names are prefixed `s32p-`, so they don't collide with passage 2's on the page;
+  - a callout at the top says it is the previous version, kept for comparison.
+- **Same numbers.** Both versions use the same engine values, so they show identical numbers (for example A→H1: L 11.174 → 9.817).
+- **Removing it later.** Delete `s3-prev.tsx` and its entry in `Stage3.tsx`, set `LEARNING_STAGE3_PASSAGES` back to 5, and revert the spec's renumbering.
