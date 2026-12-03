@@ -10,6 +10,7 @@ import { traceAll } from '../../src/learn/learning/gradients';
 import { DATASETS, PRESETS, startOf } from '../../src/learn/learning/lab';
 import { BEATS, PHASES, biasChain } from '../../src/learn/learning/s3-cycle';
 import * as LS from '../../src/learn/learning/s3-landscape';
+import { paramChain } from '../../src/learn/learning/s3-gradtrace';
 import { p3Reading, p3Runs } from '../../src/learn/learning/s3-lr';
 import {
   DATA,
@@ -121,6 +122,16 @@ describe('Slide 3: three learning rates, chosen from the engine’s runs', () =>
     expect(p3Reading('suitable').kind).toBe('effective');
     expect(p3Reading('large').kind).toBe('overshoot');
     expect(p3Reading('large').text).not.toContain('diverge');
+  });
+  it('the large run’s loss really alternates up and down (the reading says so only then)', () => {
+    const L = lossHistory(runs.large);
+    const d = L.slice(1).map((v, i) => v - L[i]);
+    const flips = d.filter((v, i) => i > 0 && Math.sign(v) !== Math.sign(d[i - 1])).length;
+    expect(flips).toBeGreaterThanOrEqual(ITERS * 0.75);
+    expect(p3Reading('large').text).toContain('alternating');
+    const r = p3Runs().find((x) => x.id === 'large')!;
+    expect(r.L[r.peakAt]).toBe(behaviour(runs.large).max);
+    for (const id of ['small', 'suitable'] as const) expect(p3Reading(id).text).not.toContain('alternating');
   });
   it('the log slider maps reach both ends and round-trip', () => {
     for (const r of [LS.LR_RANGE, [0.00001, 0.001] as const]) {
@@ -264,4 +275,37 @@ describe('Training Lab presets train well within 1000 iterations', () => {
       expect(Math.min(...L)).toBeLessThan(L[0] * (x.data === 'houses' ? 0.05 : 0.4));
       expect(t.diverged).toBe(false);
     });
+});
+
+describe('Slide 2: the gradient traced house by house (ADR-135)', () => {
+  const ev = evaluate(NET);
+  const it0 = firstUpdate(ETA);
+  it('every parameter’s chain rule, on every house, equals the engine’s back-propagated gradient', () => {
+    for (const p of paramRefs())
+      ev.traces.forEach((t) => {
+        const c = paramChain(NET, t, p);
+        expect(c.total).toBeCloseTo(houseGrad(t, p), 9);
+        // Each path is the product of its factors.
+        c.rows.forEach((r) =>
+          expect(r.product).toBeCloseTo(
+            r.terms.reduce((a, x) => a * x.value, 1),
+            9,
+          ),
+        );
+      });
+  });
+  it('the mean of the three houses is the gradient used in the update', () => {
+    for (const p of paramRefs()) {
+      const mean = ev.traces.reduce((a, t) => a + paramChain(NET, t, p).total, 0) / ev.traces.length;
+      expect(mean).toBeCloseTo(valueOf(p, it0.grads), 9);
+    }
+  });
+  it('a bias’s chain ends in ∂z/∂b = 1; a weight’s in the value it multiplies', () => {
+    const t = ev.traces[1];
+    const b = paramChain(NET, t, param('b:H1'));
+    b.rows.forEach((r) => expect(r.terms[r.terms.length - 1]).toMatchObject({ kind: 'bias', value: 1 }));
+    const w = paramChain(NET, t, param('w:A-H1'));
+    w.rows.forEach((r) => expect(r.terms[r.terms.length - 1].kind).toBe('weight'));
+    expect(w.rows.map((r) => r.label)).toEqual(['through G1', 'through G2']);
+  });
 });

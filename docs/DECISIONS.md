@@ -1900,3 +1900,42 @@ It still uses the same engine values (`firstUpdate`, `evaluate`), so both versio
 **Tests.** The Stage 3 e2e has a new test for passage 3 (note, table, both parameters applied against an independent
 engine computation, house selector present, Before resets). Navigation, accessibility and layout loops cover six
 passages. `stripped.ts` lists six Stage 3 routes.
+
+## ADR-135 — Stage 3: the gradient traced house by house; the learning-rate passage as a guided experiment
+
+**Targets, identified by title and content (not position).**
+
+- "How does gradient descent update parameters?" — the current implementation is `S2Update` (`s3-params.tsx`): it alone has the explanation panel titled "∂L/∂θ: how the loss changes with this parameter" (`s2Notes`). The backup copy `S2UpdatePrev` (`s3-prev.tsx`, ADR-134) uses the shared panel's default title and is untouched.
+- "How does learning rate affect parameter updates?" — `S3Rates` (`s3-lr.tsx`).
+- "Exploring the learning-rate landscape" is **not** modified. The request's first specification asked for its redesign, but its later scope section says "Passage 4 — do not modify under any circumstances". The stricter, later instruction was followed.
+
+**1. The gradient, traced (`s3-gradtrace.tsx`, used only by `S2Update`).**
+
+When the ∂L/∂θ factor is selected, a compact block under the explanation shows where the three numbers come from:
+
+- **House choice.** One button per house, each with its contribution ∂Lᵢ/∂θ.
+- **Chain rule.** For the chosen house, every path from the parameter to Lᵢ = (ŷᵢ − yᵢ)², with each local derivative. It uses Stage 2's `weightChain`, `InteractiveEquation` and `DerivationPanel`, the backpropagation slide's own approach. For a bias, the same paths, whose last factor is ∂z/∂b = 1.
+- **Engine check.** The derivation panel shows the result and the engine's back-propagated value side by side.
+- **Mean.** ∂L/∂θ = ⅓(…) with the chosen house's term boxed.
+- **Network.** Shows that house's forward values (`trace`), and highlights the selected factor's neurons and connections, or every path when the whole equation is selected.
+
+Shared components are unchanged; the backup copy and slide 5 are unaffected. Unit tests check every parameter's chain on every house against the engine (1e-9), and the mean against `Trainer.step()`.
+
+**2. The learning-rate experiment.** The statistics panel, the points list and the first-update-size figure are gone.
+
+- **Causal chain.** One line: η → size of each update → weights and biases change → predictions change → loss is recalculated. Then one sentence: the gradient sets direction, η scales it, and the graph is loss against iteration, not against η.
+- **Controls.**
+  - Three scenario buttons, one learning rate at a time.
+  - One Train button. It runs the engine's own `Trainer` live (2 iterations per frame; all at once under reduced motion) from the same start, and draws the curve as it trains.
+- **Chart.** Fixed axes; earlier runs stay faded for comparison.
+- **Reading.** One under the chart, computed from the run: the update size η produced (the first ‖Δθ‖, in proportion to the smallest rate's) and what the recalculated loss did.
+
+Rates are unchanged (0.00001 / 0.0002 / 0.0004), confirmed by a new 14-rate sweep:
+
+| η | Loss after 200 | Rises | Direction changes | First ‖Δθ‖ |
+|---|---|---|---|---|
+| 0.00001 | 4.847 | 0 | 0 | 0.0028 |
+| 0.0002 | 1.927 | 0 | 0 | 0.0557 |
+| 0.0004 | 20.632 (peak 408.26 at iteration 4) | — | 191 of 199 | 0.1115 |
+
+"Alternating" is said only when the loss reverses direction on at least 75 % of iterations; no run diverges. `LossChart` (used only here) gained optional fixed axes.

@@ -4,7 +4,7 @@
  * page's values must be the engine's, never constants.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { START_NETS } from '../../src/learn/learning/experiment';
 import { traceAll } from '../../src/learn/learning/gradients';
 import { DATASETS, PRESETS, startOf } from '../../src/learn/learning/lab';
@@ -36,11 +36,6 @@ const run = (lr: number) => {
   t.run(ITERS);
   return t;
 };
-/** Long runs: Node's and Chromium's Math.exp can differ in the last bit, so compare to a relative tolerance. */
-const near = async (loc: Locator, want: number, rel = 2e-3) => {
-  const got = Number((await loc.innerText()).replace('−', '-').match(/-?\d+(\.\d+)?/)![0]);
-  expect(Math.abs(got - want), `${got} vs ${want}`).toBeLessThanOrEqual(Math.max(1e-3, Math.abs(want) * rel));
-};
 const settle = (page: Page) =>
   page.waitForFunction(() =>
     document
@@ -52,7 +47,7 @@ const ACT: Record<number, string[]> = {
   1: ['s31-w:89'],
   2: ['s32-apply', 's32-f:grad'],
   3: ['s32p-apply', 's32p-f:grad'],
-  4: ['s33-rate:large'],
+  4: ['s33-scn:large', 's33-run'],
   5: ['s34-try:large', 's34-step', 's34-step', 's34-step'],
   6: ['s35-phase:B', 's35-next', 's35-next', 's35-next'],
 };
@@ -203,6 +198,24 @@ test('2: why gradient descent works; the update equation; applied on a large net
     );
     for (const x of per)
       await expect(s.locator('[data-value="s32-explain"]')).toContainText(Math.abs(x).toFixed(3));
+    // ADR-135: each house's number traced through the network by the chain rule, then averaged.
+    const gt = s.locator('[data-value="s32-gt"]');
+    await expect(gt).toBeVisible();
+    await expect(gt).toContainText('through G1');
+    await expect(gt).toContainText('through G2');
+    for (let i = 0; i < 3; i++) {
+      await c(page, 2, `s32-gt-h:${i}`);
+      await expect(gt).toHaveAttribute('data-house', String(i));
+      await expect(s.locator(`[data-value="s32-gt-hg-${i}"]`)).toHaveText(fx(per[i]));
+      // The result of the chain rule, with the engine's own back-propagated value beside it.
+      await expect(s.locator('[data-value="s32-gt-eq-derive-result"]')).toContainText(fx(per[i]));
+      await expect(s.locator('[data-value="s32-gt-eq-derive-engine"]')).toContainText(fx(per[i]));
+      // The first factor, ∂Lᵢ/∂ŷ = 2(ŷ − y), from this house's forward pass.
+      await c(page, 2, 's32-gt-eq-term:0:0');
+      const t = ev(NET).t[i];
+      await expect(s.locator('[data-value="s32-gt-eq-derive"]')).toContainText(fx(2 * (t.yhat - t.y)));
+    }
+    await expect(s.locator('[data-value="s32-gt-mean"]')).toContainText(fx(g));
     await c(page, 2, 's32-f:eta');
     await expect(s.locator('[data-value="s32-explain"]')).toContainText('controls the update size');
     await c(page, 2, 's32-f:old');
@@ -261,38 +274,62 @@ test('3: the previous version of slide 2, kept for comparison: the same engine u
   await expect(s.locator('[data-value="s32p-L1"]')).toHaveText('?');
 });
 
-test('4: three learning rates, trained by the engine: one loss chart, the numbers and a computed reading', async ({
+test('4: one learning rate at a time, trained live by the engine: one loss chart and a reading from the run', async ({
   page,
 }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   await page.goto(P(4));
   const s = passage(page, 4);
+  const exp = s.locator('[data-value="s33-exp"]');
+  // No network, no statistics panel, one chart.
   await expect(s.locator('.s3-live')).toHaveCount(0);
+  await expect(s.locator('[data-value="s33-facts"]')).toHaveCount(0);
+  await expect(s.locator('figure')).toHaveCount(1);
+  await expect(s.locator('[data-value="s33-causal"] li')).toHaveCount(5);
   await expect(s.locator('[data-value="s33-chart"]')).toContainText('Loss L (MSE, log scale)');
   await expect(s.locator('[data-value="s33-chart"]')).toContainText('Iteration');
-  const want: Record<string, { lr: number; kind: string }> = {
-    small: { lr: 0.00001, kind: 'slow' },
-    suitable: { lr: 0.0002, kind: 'effective' },
-    large: { lr: 0.0004, kind: 'overshoot' },
+  // Nothing is drawn until the learner trains.
+  await expect(exp).toHaveAttribute('data-state', 'idle');
+  await expect(s.locator('[data-value="s33-chart"] [data-series]')).toHaveCount(0);
+  const want: Record<string, { lr: number; kind: string; first: number }> = {
+    small: { lr: 0.00001, kind: 'slow', first: 0.0028 },
+    suitable: { lr: 0.0002, kind: 'effective', first: 0.0557 },
+    large: { lr: 0.0004, kind: 'overshoot', first: 0.1115 },
   };
+  let trained = 0;
   for (const [id, w] of Object.entries(want)) {
-    await c(page, 4, `s33-rate:${id}`);
-    const t = run(w.lr);
-    const L = lossesOf(t);
-    const rises = L.filter((v, i) => i > 0 && v > L[i - 1]).length;
-    await expect(s.locator('[data-value="s33-eta"]')).toHaveText(String(w.lr));
-    await expect(s.locator('[data-value="s33-start"]')).toHaveText(fx(L0));
-    await near(s.locator('[data-value="s33-end"]'), L[ITERS]);
-    expect(
-      Math.abs(Number(await s.locator('[data-value="s33-rises"]').innerText()) - rises),
-    ).toBeLessThanOrEqual(5);
-    await expect(s.locator('[data-value="s33-read"]')).toHaveAttribute('data-kind', w.kind);
+    await c(page, 4, `s33-scn:${id}`);
+    await expect(exp).toHaveAttribute('data-run', id);
+    await expect(s.locator('[data-value="s33-status"]')).toContainText(`η = ${w.lr}`);
+    await c(page, 4, 's33-run');
+    await expect(exp).toHaveAttribute('data-state', 'done', { timeout: 20_000 });
+    trained++;
+    const L = lossesOf(run(w.lr));
+    // The drawn curve is the engine's run: 201 points, starting at L0, ending at the 200th recalculated loss.
+    const read = s.locator('[data-value="s33-read"]');
+    await expect(read).toHaveAttribute('data-kind', w.kind);
+    await expect(read).toContainText(fx(w.first, 4));
+    if (w.kind !== 'effective') await expect(read).toContainText(fx(L[ITERS]));
+    else await expect(read).toContainText(`${fx(L0)} → ${fx(L[ITERS])}`);
+    await expect(read).not.toContainText('diverge');
+    const d = await s.locator(`[data-value="s33-chart"] [data-series="${id}"] path`).getAttribute('d');
+    expect(d!.match(/[ML]/g)).toHaveLength(ITERS + 1);
     await expect(s.locator(`[data-value="s33-chart"] [data-series="${id}"]`)).toHaveAttribute(
       'data-on',
       'true',
     );
+    // Earlier runs stay on the chart, faded, for comparison.
+    await expect(s.locator('[data-value="s33-chart"] [data-series]')).toHaveCount(trained);
+    await expect(s.locator('[data-control="s33-run"]')).toContainText('Train again');
   }
-  await expect(s.locator('[data-value="s33-read"]')).not.toContainText('diverge');
+  await expect(s.locator('[data-value="s33-read"]')).toContainText('alternating');
+  await expect(s.locator('[data-value="s33-chart"] [data-series="small"]')).not.toHaveAttribute(
+    'data-on',
+    'true',
+  );
+  // Switching back shows that run's reading without retraining.
+  await c(page, 4, 's33-scn:small');
+  await expect(exp).toHaveAttribute('data-state', 'done');
 });
 
 test('5: the illustrative landscape: η moves w along a fixed curve; start, pause, resume, step, reset; four behaviours', async ({

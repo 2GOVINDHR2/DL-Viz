@@ -13,6 +13,8 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { HOUSES } from './experiment';
+import { chainMarks } from './chain';
+import { selectionMarks, type EqSel } from './equation';
 import { HousePicker } from './netdraw';
 import {
   ETA,
@@ -28,6 +30,7 @@ import {
 } from './s3-runs';
 import { Choices, fx, paramMarks } from './s3common';
 import { HouseBars, LossBox, UpdateEquation, UpdateExplain, type UpdKey } from './s3-ui';
+import { GradTrace, paramChain } from './s3-gradtrace';
 import { Change, LiveNet, Tex, tn, tp, texName } from './s3viz';
 import type { ParamRef } from './train';
 
@@ -178,8 +181,8 @@ function s2Notes(p: ParamRef, grad: number): Partial<Record<UpdKey, { title: str
       note: (
         <>
           Backpropagation calculates it for each house; L averages the three houses, so the gradient averages
-          theirs. It is {grad > 0 ? 'positive' : 'negative'}: increasing this {what} would locally{' '}
-          {grad > 0 ? 'increase' : 'decrease'} the loss.
+          theirs — traced house by house below. It is {grad > 0 ? 'positive' : 'negative'}: increasing this{' '}
+          {what} would locally {grad > 0 ? 'increase' : 'decrease'} the loss.
         </>
       ),
     },
@@ -208,6 +211,9 @@ export function S2Update() {
   const [applied, setApplied] = useState(false);
   /** The animation's progress, 0 … 1 (1 = the update fully applied). */
   const [t, setT] = useState(0);
+  /** The house whose chain rule is traced under the ∂L/∂θ explanation, and the selected part of it. */
+  const [gh, setGh] = useState(0);
+  const [gsel, setGsel] = useState<EqSel>('lhs');
   const p = param(pid);
   const it = firstUpdate(ETA);
   const before = valueOf(p, it.before);
@@ -247,8 +253,13 @@ export function S2Update() {
     setApplied(false);
     setT(0);
     setSel('grad');
+    setGsel('lhs');
   };
-  const marks = [...paramMarks(p), ...(sel === 'grad' ? ['L', 'Out-L'] : [])];
+  const tracing = sel === 'grad';
+  const gchain = useMemo(() => paramChain(NET, base.traces[gh], p), [base, gh, p]);
+  const marks = tracing
+    ? [...new Set([...paramMarks(p), ...(selectionMarks(gchain, gsel) ?? chainMarks(gchain)), 'L', 'Out-L'])]
+    : paramMarks(p);
   const notes = useMemo(() => s2Notes(p, g), [p, g]);
   return (
     <div className="p21-body">
@@ -375,11 +386,25 @@ export function S2Update() {
           notes={notes}
         />
       </div>
+      {tracing && (
+        <GradTrace
+          p={p}
+          layers={NET}
+          traces={base.traces}
+          grad={g}
+          house={gh}
+          setHouse={setGh}
+          sel={gsel}
+          setSel={setGsel}
+          name="s32-gt"
+        />
+      )}
       <LiveNet
         name="s32-net"
         layers={shown}
         prev={NET}
         mode="weight"
+        trace={tracing && !applied ? base.traces[gh] : undefined}
         lossText={fx(done ? ev1.mse : base.mse)}
         sel={pid}
         onSel={choose}

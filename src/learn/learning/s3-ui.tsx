@@ -234,25 +234,40 @@ export interface LossSeries {
   dash?: string;
 }
 
-/** Loss against iteration on a log axis, several runs; one can be emphasised. Values come from engine runs. */
+/**
+ * Loss against iteration on a log axis, several runs; one can be emphasised. Values come from engine runs. With
+ * `iters` and `range` the axes are fixed, so a run can be drawn while it trains without the axes moving.
+ */
 export function LossChart({
   series,
   emphasis,
   name,
   title,
+  iters,
+  range,
+  start,
 }: {
   series: LossSeries[];
   emphasis?: string;
   name: string;
   title: string;
+  /** The last iteration on the x axis (default: the longest series). */
+  iters?: number;
+  /** The losses the y axis must cover (default: the series' own). */
+  range?: [number, number];
+  /** The starting loss, marked at iteration 0 (default: the first series' first value). */
+  start?: number;
 }) {
   const W = 900;
   const H = 330;
   const m = { l: 70, r: 20, t: 14, b: 52 };
-  const n = Math.max(...series.map((s) => s.values.length)) - 1;
-  const all = series.flatMap((s) => s.values).filter((v) => v > 0 && Number.isFinite(v));
+  const n = iters ?? Math.max(...series.map((s) => s.values.length)) - 1;
+  const all = [...series.flatMap((s) => s.values), ...(range ?? [])].filter(
+    (v) => v > 0 && Number.isFinite(v),
+  );
   const lo = Math.floor(Math.log10(Math.min(...all)));
   const hi = Math.ceil(Math.log10(Math.max(...all)));
+  const L0 = start ?? series[0]?.values[0];
   const x = (i: number) => m.l + (i / n) * (W - m.l - m.r);
   const y = (v: number) => H - m.b - ((Math.log10(v) - lo) / (hi - lo || 1)) * (H - m.t - m.b);
   const decades = Array.from({ length: hi - lo + 1 }, (_, k) => lo + k);
@@ -264,7 +279,7 @@ export function LossChart({
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`${title}: ${series.map((s) => `${s.label} from ${fx(s.values[0])} to ${fx(s.values[s.values.length - 1])}`).join('; ')}`}
+        aria-label={`${title}: ${series.length ? series.map((s) => `${s.label} from ${fx(s.values[0])} to ${fx(s.values[s.values.length - 1])}`).join('; ') : 'no run yet'}`}
       >
         {decades.map((e) => (
           <g key={e}>
@@ -308,7 +323,7 @@ export function LossChart({
             </g>
           );
         })}
-        <circle cx={x(0)} cy={y(series[0].values[0])} r={5} className="s3-dot-orig" />
+        {L0 !== undefined && <circle cx={x(0)} cy={y(L0)} r={5} className="s3-dot-orig" />}
       </svg>
       <p className="s3-legend">
         {series.map((s) => (

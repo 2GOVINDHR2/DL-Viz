@@ -1,16 +1,19 @@
 /**
  * Stage 3, Section 2 — Understanding learning rates (ADR-133).
  *
- * 3. How does learning rate affect parameter updates? The network trained for 200 iterations at three learning rates,
- *    chosen from engine sweeps (small, suitable, large); one loss-per-iteration chart, the selected run emphasised,
- *    with its numbers and a reading computed from its own losses. Every value is the engine's (`s3-runs.ts`).
+ * 3. How does learning rate affect parameter updates? (ADR-135) A guided experiment: one learning-rate scenario at a
+ *    time (rates chosen from engine sweeps), trained live by the engine's own loop for 200 iterations and drawn on one
+ *    loss-per-iteration chart as it trains; earlier runs stay, faded, for comparison. One short reading under the
+ *    chart, computed from the run's own losses and update sizes. Every value is the engine's (`s3-runs.ts`).
  * 4. Exploring the learning-rate landscape. Gradient descent on an ILLUSTRATIVE one-dimensional loss landscape
  *    (`s3-landscape.ts`: a formula, not the network): the learner picks η and a starting position, and runs, pauses,
  *    steps and resets the updates, watching w move along the fixed curve L(w).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  DATA,
   ITERS,
+  NET,
   P3_RATES,
   behaviour,
   lossHistory,
@@ -36,6 +39,7 @@ import {
 import { fx } from './s3common';
 import { LossChart, LrSlider } from './s3-ui';
 import { Tex } from './s3viz';
+import { Trainer } from './train';
 
 /* ================================================================== slide 3 */
 
@@ -45,129 +49,201 @@ const P3_COLOR: Record<P3Id, string> = {
   large: 'var(--lv-incorrect)',
 };
 const P3_DASH: Record<P3Id, string | undefined> = { small: '7 4', suitable: undefined, large: '2 3' };
+/** Iterations trained per animation frame while a run is drawn. */
+const P3_PER_FRAME = 2;
 
-/** The three runs (engine, computed once). */
+/** The three runs (engine, computed once): the readings and the chart's fixed axes come from them. */
 let p3Cache: ReturnType<typeof computeP3> | null = null;
 function computeP3() {
   return P3_RATES.map((r) => {
     const t = trainRun(r.lr, ITERS);
     const L = lossHistory(t);
     const sizes = updateSizes(t);
-    return {
-      ...r,
-      L,
-      b: behaviour(t),
-      first: sizes[0],
-      mean: sizes.reduce((a, v) => a + v, 0) / sizes.length,
-    };
+    // How often the loss changed direction between consecutive iterations (rise after fall, or fall after rise).
+    const d = L.slice(1).map((v, i) => v - L[i]);
+    const flips = d.filter((v, i) => i > 0 && Math.sign(v) !== Math.sign(d[i - 1])).length;
+    return { ...r, L, b: behaviour(t), first: sizes[0], flips, peakAt: L.indexOf(Math.max(...L)) };
   });
 }
 export const p3Runs = () => (p3Cache ??= computeP3());
 
-/** The reading of one run, from its own losses and, for a steady run, a comparison with the steadiest-furthest one. */
+/**
+ * What one run shows, read from its own losses and update sizes (never from its label): the update size the rate
+ * produced, and what the recalculated loss did. A steady run is "slow" only if another steady run got lower.
+ */
 export function p3Reading(id: P3Id) {
   const runs = p3Runs();
   const r = runs.find((x) => x.id === id)!;
-  const steady = runs.filter((x) => x.b.rises === 0 && !Number.isNaN(x.b.end));
+  const steady = runs.filter((x) => x.b.rises === 0);
   const best = steady.reduce<(typeof runs)[number] | null>((a, x) => (!a || x.b.end < a.b.end ? x : a), null);
-  if (r.b.rises === 0 && best && r.id !== best.id) {
-    const k = reachedAt(best.L, r.b.end);
+  const smallest = runs.reduce((a, x) => (x.first < a.first ? x : a));
+  const size =
+    r.id === smallest.id
+      ? `Each update moved the parameters only a little (the first by ‖Δθ‖ = ${fx(r.first, 4)})`
+      : `Each update was about ${Math.round(r.first / smallest.first)}× larger than at η = ${smallest.lr} (the first ‖Δθ‖ = ${fx(r.first, 4)})`;
+  if (r.b.rises === 0 && best && r.id !== best.id)
     return {
       kind: 'slow' as const,
-      text: `The loss fell at every iteration, but slowly: after ${ITERS} iterations it is ${fx(r.b.end)}. At η = ${best.lr} the network reached that loss after ${k} iterations.`,
-      message: 'Small updates make slow progress: training needs many more iterations.',
+      text: `${size}, so each recalculated loss was only slightly lower. The loss fell at every iteration, but after ${ITERS} it is still ${fx(r.b.end)}; at η = ${best.lr} it was that low after ${reachedAt(best.L, r.b.end)} iterations.`,
     };
-  }
   if (r.b.rises === 0)
     return {
       kind: 'effective' as const,
-      text: `The loss fell at every iteration, and furthest of the three runs: ${fx(r.b.start)} → ${fx(r.b.end)}.`,
-      message: 'A suitable learning rate makes each update count: the loss falls steadily and faster.',
+      text: `${size}, still in the gradient’s direction, so every recalculated loss was clearly lower: ${fx(r.b.start)} → ${fx(r.b.end)} after ${ITERS} iterations, without a single rise.`,
     };
+  const alternating = r.flips >= ITERS * 0.75;
   if (r.b.end > r.b.start)
     return {
       kind: 'overshoot' as const,
-      text: `The loss rose on ${r.b.rises} of ${ITERS} iterations, reached ${fx(r.b.max, 1)} and ended above its start.`,
-      message:
-        'Updates that are too large overshoot: the loss jumps up and down and can end higher than it began.',
+      text: `${size}: too far. The updates carry the parameters past the values that lower the loss, so the recalculated loss climbed to ${fx(r.b.max, 1)} by iteration ${r.peakAt}, then ${alternating ? 'rose and fell on alternating iterations' : `rose on ${r.b.rises} of ${ITERS} iterations`}. After ${ITERS} it is ${fx(r.b.end)}, higher than where it started (${fx(r.b.start)}).`,
     };
   return {
     kind: 'fluctuating' as const,
-    text: `The loss fell overall (${fx(r.b.start)} → ${fx(r.b.end)}) but rose on ${r.b.rises} iterations.`,
-    message: 'Large updates make the loss fluctuate instead of falling steadily.',
+    text: `${size}. The loss fell overall (${fx(r.b.start)} → ${fx(r.b.end)}) but rose on ${r.b.rises} iterations: some updates overshot.`,
   };
 }
 
 export function S3Rates() {
-  const [sel, setSel] = useState<P3Id>('small');
   const runs = p3Runs();
-  const r = runs.find((x) => x.id === sel)!;
-  const read = p3Reading(sel);
+  const [scn, setScn] = useState<P3Id>('small');
+  /** Finished runs, trained on this page (their losses, iteration 0 … ITERS). */
+  const [done, setDone] = useState<Partial<Record<P3Id, number[]>>>({});
+  /** The run being trained now, if any. */
+  const [live, setLive] = useState<{ id: P3Id; L: number[] } | null>(null);
+  const raf = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  const r = runs.find((x) => x.id === scn)!;
+  const all = runs.flatMap((x) => x.L);
+  const choose = (id: P3Id) => {
+    cancelAnimationFrame(raf.current);
+    setLive(null);
+    setScn(id);
+  };
+  const train = () => {
+    cancelAnimationFrame(raf.current);
+    const id = scn;
+    // The engine's own training loop, the same start for every rate (s3-runs: NET, DATA).
+    const t = new Trainer(NET, DATA, r.lr);
+    const L: number[] = [];
+    const advance = (k: number) => {
+      for (let i = 0; i < k && t.history.length < ITERS; i++) {
+        const it = t.step();
+        if (!it) break;
+        L.push(it.loss);
+      }
+      const finished = t.history.length >= ITERS;
+      if (finished) L.push(t.history[t.history.length - 1].lossAfter);
+      return finished;
+    };
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      advance(ITERS);
+      setLive(null);
+      setDone((d) => ({ ...d, [id]: [...L] }));
+      return;
+    }
+    setDone((d) => ({ ...d, [id]: undefined }));
+    const tick = () => {
+      if (advance(P3_PER_FRAME)) {
+        setLive(null);
+        setDone((d) => ({ ...d, [id]: [...L] }));
+      } else {
+        setLive({ id, L: [...L] });
+        raf.current = requestAnimationFrame(tick);
+      }
+    };
+    raf.current = requestAnimationFrame(tick);
+  };
+  const running = live?.id === scn;
+  const cur = running ? live.L : done[scn];
+  const finished = !running && !!done[scn];
+  const read = p3Reading(scn);
+  const series = runs
+    .filter((x) => x.id !== scn && done[x.id])
+    .map((x) => ({ x, values: done[x.id]! }))
+    .concat(cur && cur.length ? [{ x: r, values: cur }] : [])
+    .map(({ x, values }) => ({
+      key: x.id,
+      label: `${x.name} η = ${x.lr}`,
+      values,
+      color: P3_COLOR[x.id],
+      dash: P3_DASH[x.id],
+    }));
   return (
     <div className="p21-body">
       <p className="p21-lede">
-        The network trained for {ITERS} iterations at three learning rates, each run starting from the same
-        parameters on the same three houses. The rates were chosen by running the engine, not assumed.
+        Train the same network — the same starting weights and biases, the same three houses — at one learning
+        rate at a time, and watch the loss recalculated after every update.
       </p>
-      <ul className="s3-points" data-value="s33-points">
-        <li>
-          The <strong>learning rate</strong> controls the size of each parameter update.
-        </li>
-        <li>
-          The <strong>gradient</strong> sets each update’s direction.
-        </li>
-        <li>
-          After every update the network runs again and the <strong>loss is recalculated</strong>.
-        </li>
-      </ul>
-      <div className="lv-row s3-choices" role="group" aria-label="Learning rate">
-        {runs.map((x) => (
+      <ol className="s3-causal" data-value="s33-causal" aria-label="How the learning rate affects the loss">
+        <li>Learning rate η</li>
+        <li>size of each update</li>
+        <li>weights and biases change</li>
+        <li>predictions change</li>
+        <li>loss is recalculated</li>
+      </ol>
+      <p className="p21-hint">
+        The gradient sets each update’s direction; η only scales how far the parameters move. The graph plots
+        that recalculated loss against the iteration — not against η.
+      </p>
+      <div className="lv-row s3-choices" role="group" aria-label="Learning-rate scenario">
+        {runs.map((x, i) => (
           <button
             key={x.id}
             type="button"
             className="lv-btn p22-btn-sm"
-            aria-pressed={sel === x.id}
-            onClick={() => setSel(x.id)}
-            data-control={`s33-rate:${x.id}`}
+            aria-pressed={scn === x.id}
+            onClick={() => choose(x.id)}
+            data-control={`s33-scn:${x.id}`}
           >
-            <span className="s3-run-dot" style={{ background: P3_COLOR[x.id] }} /> {x.name}: η = {x.lr}
+            <span className="s3-run-dot" style={{ background: P3_COLOR[x.id] }} /> {i + 1} · {x.name} η ={' '}
+            {x.lr}
           </button>
         ))}
+        <span className="s3-sep" aria-hidden="true" />
+        <button
+          type="button"
+          className="lv-btn lv-btn-primary p22-btn-sm"
+          disabled={running}
+          onClick={train}
+          data-control="s33-run"
+        >
+          {done[scn] ? '↻ Train again' : `▶ Train ${ITERS} iterations`}
+        </button>
+        <span className="s3-chip-line" data-value="s33-status" aria-live="polite">
+          {running
+            ? `Iteration ${live.L.length - 1} of ${ITERS} · L = ${fx(live.L[live.L.length - 1])}`
+            : finished
+              ? `${ITERS} iterations at η = ${r.lr}`
+              : `Not trained yet at η = ${r.lr}`}
+        </span>
       </div>
-      <div className="s3-stage s3-stage-chart">
+      <div
+        className="s3-p3"
+        data-value="s33-exp"
+        data-run={scn}
+        data-state={running ? 'running' : finished ? 'done' : 'idle'}
+      >
         <LossChart
           name="s33-chart"
-          title="Loss during training at three learning rates"
-          emphasis={sel}
-          series={runs.map((x) => ({
-            key: x.id,
-            label: `${x.name} (η = ${x.lr})`,
-            values: x.L,
-            color: P3_COLOR[x.id],
-            dash: P3_DASH[x.id],
-          }))}
+          title={`Loss after each update, η = ${r.lr}${series.length > 1 ? ' (earlier runs faded, for comparison)' : ''}`}
+          emphasis={scn}
+          series={series}
+          iters={ITERS}
+          range={[Math.min(...all), Math.max(...all)]}
+          start={runs[0].L[0]}
         />
-        <div className="s3-aside" data-value="s33-facts" data-run={sel}>
-          <p className="s3-phase-title">
-            {r.name}: η = <span data-value="s33-eta">{r.lr}</span>
-          </p>
-          <dl className="s3-kv s3-kv-wide">
-            <dt>initial loss</dt>
-            <dd data-value="s33-start">{fx(r.b.start)}</dd>
-            <dt>loss after {ITERS}</dt>
-            <dd data-value="s33-end">{fx(r.b.end)}</dd>
-            <dt>iterations where L rose</dt>
-            <dd data-value="s33-rises">{r.b.rises}</dd>
-            <dt>first update size ‖Δθ‖</dt>
-            <dd data-value="s33-first">{fx(r.first, 4)}</dd>
-          </dl>
-          <p className="p21-hint" data-value="s33-read" data-kind={read.kind}>
-            {read.text}
-          </p>
-          <p className="s3-key-line" data-value="s33-message">
-            {read.message}
-          </p>
-        </div>
+        <p
+          className="s3-p3-read"
+          data-value="s33-read"
+          data-kind={finished ? read.kind : undefined}
+          style={{ borderLeftColor: P3_COLOR[scn] }}
+        >
+          {finished
+            ? read.text
+            : running
+              ? 'Each point is the loss recalculated after one update of all fifteen weights and biases.'
+              : `Train the network to see what η = ${r.lr} does to the loss.`}
+        </p>
       </div>
     </div>
   );

@@ -2533,3 +2533,45 @@
 .s3-land-dw-head {
   fill: var(--lv-bias);
 }
+
+/* ADR-135: the gradient trace under slide 2's ∂L/∂θ explanation; slide 3's guided learning-rate experiment. */
+.s3-gtrace {
+  display: grid;
+  gap: var(--lv-s2);
+  margin: var(--lv-s3) 0;
+  padding: var(--lv-s3) var(--lv-s4);
+  border: 1px solid var(--lv-border);
+  border-left: 4px solid var(--lv-weight);
+  border-radius: 0 var(--lv-radius-sm) var(--lv-radius-sm) 0;
+  background: var(--lv-surface);
+}
+.s3-gtrace-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lv-s2) var(--lv-s4);
+}
+.s3-gtrace-head .s3-why-title {
+  margin: 0;
+}
+.s3-gtrace .p21-hint {
+  margin: 0;
+}
+.s3-p3 {
+  display: grid;
+  gap: var(--lv-s2);
+}
+.s3-p3 .s3-losschart {
+  margin: 0;
+}
+.s3-p3-read {
+  margin: 0;
+  padding: var(--lv-s2) var(--lv-s3);
+  border-left: 4px solid var(--lv-border);
+  max-width: 78ch;
+  line-height: 1.5;
+}
+.s3-p3[data-state='idle'] .s3-p3-read,
+.s3-p3[data-state='running'] .s3-p3-read {
+  color: var(--lv-muted);
+}
