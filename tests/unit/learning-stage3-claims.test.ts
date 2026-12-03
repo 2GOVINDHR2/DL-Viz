@@ -1,6 +1,7 @@
 /**
- * Stage 3 (ADR-132): what the five slides compute holds for the engine's own runs. Everything is computed through
- * `s3-runs.ts` (the module the slides read) and checked against independent engine calls or the textbook formula.
+ * Stage 3 (ADR-132, refined in ADR-133): what the five slides compute holds for the engine's own runs. Everything is
+ * computed through `s3-runs.ts` (the module the slides read) and checked against independent engine calls or the
+ * textbook formula. Slide 4's illustrative landscape (`s3-landscape.ts`, not the engine) is checked against calculus.
  */
 import { describe, expect, it } from 'vitest';
 import { backChains } from '../../src/learn/learning/chain';
@@ -8,14 +9,14 @@ import { START_NETS } from '../../src/learn/learning/experiment';
 import { traceAll } from '../../src/learn/learning/gradients';
 import { DATASETS, PRESETS, startOf } from '../../src/learn/learning/lab';
 import { BEATS, PHASES, biasChain } from '../../src/learn/learning/s3-cycle';
+import * as LS from '../../src/learn/learning/s3-landscape';
+import { p3Reading, p3Runs } from '../../src/learn/learning/s3-lr';
 import {
   DATA,
   ETA,
   ITERS,
   NET,
-  S3_PARAM,
-  S3_RANGE,
-  S4_RANGE,
+  P3_RATES,
   behaviour,
   choicesFor,
   evaluate,
@@ -25,8 +26,9 @@ import {
   lrAt,
   param,
   posOf,
-  singleUpdate,
+  reachedAt,
   trainRun,
+  updateSizes,
 } from '../../src/learn/learning/s3-runs';
 import { Trainer, paramRefs, valueOf, withParam } from '../../src/learn/learning/train';
 
@@ -78,34 +80,50 @@ describe('Slide 2: the update of a weight and of a bias', () => {
   });
 });
 
-describe('Slide 3: one parameter, the learning rate on a slider', () => {
-  const p = param(S3_PARAM);
-  it('the gradient at the start does not depend on η; the step does, exactly', () => {
-    const us = [0.00001, 0.0001, 0.0003, 0.001].map((lr) => ({ lr, u: singleUpdate(p, lr) }));
-    for (const { lr, u } of us) {
-      expect(u.g).toBe(us[0].u.g);
-      expect(u.w1).toBe(u.w0 - lr * u.g);
-      expect(valueOf(p, u.layers)).toBe(u.w1);
-      // Only this parameter moved.
-      for (const q of paramRefs()) if (q.id !== p.id) expect(valueOf(q, u.layers)).toBe(valueOf(q, NET));
+describe('Slide 3: three learning rates, chosen from the engine’s runs', () => {
+  const runs = Object.fromEntries(P3_RATES.map((r) => [r.id, trainRun(r.lr)]));
+  it('every run starts from the same parameters and data; only η differs', () => {
+    for (const t of Object.values(runs)) {
+      expect(flat(t.start)).toEqual(flat(START_NETS.n2221));
+      expect(t.data.ys).toEqual(DATA.ys);
+      expect(t.history).toHaveLength(ITERS);
+      expect(t.diverged).toBe(false);
     }
   });
-  it('small: L falls a little; moderate: L falls more; large: L rises', () => {
-    const L0 = evaluate(NET).mse;
-    const L = (lr: number) => singleUpdate(p, lr).ev.mse;
-    expect(L(0.00001)).toBeLessThan(L0);
-    expect(L0 - L(0.00001)).toBeLessThan(0.5);
-    expect(L(0.0002)).toBeLessThan(L(0.00001));
-    expect(L(0.001)).toBeGreaterThan(L0);
+  it('small: falls at every iteration but ends highest of the steady runs; suitable: falls at every iteration, furthest', () => {
+    const s = behaviour(runs.small);
+    const m = behaviour(runs.suitable);
+    expect(s.rises).toBe(0);
+    expect(m.rises).toBe(0);
+    expect(m.end).toBeLessThan(s.end);
+    expect(s.end).toBeCloseTo(4.847, 3);
+    expect(m.end).toBeCloseTo(1.927, 3);
+    // The suitable run reaches the small run's final loss much earlier.
+    expect(reachedAt(lossHistory(runs.suitable), s.end)!).toBeLessThan(ITERS / 4);
   });
-  it('the gradient at the new position is recalculated by the engine', () => {
-    const u = singleUpdate(p, 0.001);
-    const fresh = new Trainer(u.layers, DATA, 0.001).step()!;
-    expect(u.gNew).toBeCloseTo(valueOf(p, fresh.grads), 9);
-    expect(Math.sign(u.gNew)).not.toBe(Math.sign(u.g));
+  it('large: the loss rises on many iterations and ends above its start (overshooting), without diverging', () => {
+    const b = behaviour(runs.large);
+    expect(b.rises).toBeGreaterThan(50);
+    expect(b.end).toBeGreaterThan(b.start);
+    expect(b.max).toBeGreaterThan(100);
   });
-  it('the log slider reaches both ends and round-trips', () => {
-    for (const r of [S3_RANGE, S4_RANGE]) {
+  it('update sizes come from the engine’s parameter records and scale with η', () => {
+    const first = (id: string) => updateSizes(runs[id])[0];
+    expect(first('suitable') / first('small')).toBeCloseTo(0.0002 / 0.00001, 6);
+    expect(first('large') / first('suitable')).toBeCloseTo(2, 6);
+    const g = firstUpdate(0.0002).grads;
+    const norm = Math.sqrt(flat(g).reduce((a, v) => a + v * v, 0));
+    expect(first('suitable')).toBeCloseTo(0.0002 * norm, 9);
+  });
+  it('the page’s readings follow the runs: slow, effective, overshoot', () => {
+    expect(p3Runs().map((r) => r.id)).toEqual(['small', 'suitable', 'large']);
+    expect(p3Reading('small').kind).toBe('slow');
+    expect(p3Reading('suitable').kind).toBe('effective');
+    expect(p3Reading('large').kind).toBe('overshoot');
+    expect(p3Reading('large').text).not.toContain('diverge');
+  });
+  it('the log slider maps reach both ends and round-trip', () => {
+    for (const r of [LS.LR_RANGE, [0.00001, 0.001] as const]) {
       expect(lrAt(0, r)).toBe(r[0]);
       expect(lrAt(200, r)).toBe(r[1]);
       for (const pos of [0, 37, 100, 163, 200])
@@ -114,28 +132,73 @@ describe('Slide 3: one parameter, the learning rate on a slider', () => {
   });
 });
 
-describe('Slide 4: independent runs from identical starting conditions', () => {
-  it('only η differs; a run is reproducible; runs do not share state', () => {
-    const a = trainRun(0.0001);
-    const b = trainRun(0.001);
-    const a2 = trainRun(0.0001);
-    for (const t of [a, b]) {
-      expect(flat(t.start)).toEqual(flat(START_NETS.n2221));
-      expect(t.data.ys).toEqual(DATA.ys);
-      expect(t.history).toHaveLength(ITERS);
+describe('Slide 4: the illustrative landscape L(w) = ¼w⁴ − w² + 0.3w + 2', () => {
+  it('the derivative is the derivative (central differences)', () => {
+    for (let w = -2.5; w <= 2.5; w += 0.125) {
+      const h = 1e-5;
+      expect(LS.dLoss(w)).toBeCloseTo((LS.loss(w + h) - LS.loss(w - h)) / (2 * h), 6);
+      expect(LS.d2Loss(w)).toBeCloseTo((LS.dLoss(w + h) - LS.dLoss(w - h)) / (2 * h), 5);
     }
-    expect(lossHistory(a2)).toEqual(lossHistory(a));
-    expect(lossHistory(b)).not.toEqual(lossHistory(a));
-    expect(a.history[0].before).not.toBe(b.history[0].before);
   });
-  it('the readings come from the losses: steady at 0.0001, rising at 0.001; no divergence claimed', () => {
-    const s = behaviour(trainRun(0.0001));
-    const l = behaviour(trainRun(0.001));
-    expect(s.rises).toBe(0);
-    expect(s.reading).toContain('fell at every iteration');
-    expect(l.rises).toBeGreaterThan(0);
-    expect(l.reading).toContain('overshooting');
-    expect(l.reading).not.toContain('diverged');
+  it('three critical points: global minimum, ridge, higher local minimum', () => {
+    expect(LS.CRITICAL).toHaveLength(3);
+    for (const c of LS.CRITICAL) expect(Math.abs(LS.dLoss(c.w))).toBeLessThan(1e-12);
+    expect(LS.GLOBAL_MIN.kind).toBe('min');
+    expect(LS.LOCAL_MIN.kind).toBe('min');
+    expect(LS.RIDGE.kind).toBe('max');
+    expect(LS.GLOBAL_MIN.w).toBeCloseTo(-1.484, 3);
+    expect(LS.LOCAL_MIN.w).toBeCloseTo(1.3322, 3);
+    expect(LS.GLOBAL_MIN.L).toBeLessThan(LS.LOCAL_MIN.L);
+    // The global minimum is the lowest value on the plotted range (dense check).
+    for (let w = LS.W_RANGE[0]; w <= LS.W_RANGE[1]; w += 0.001)
+      expect(LS.loss(w)).toBeGreaterThanOrEqual(LS.GLOBAL_MIN.L - 1e-12);
+  });
+  it('every update is w − η L′(w), with the derivative recalculated at each new position', () => {
+    const us = LS.descend(-2.2, 0.1);
+    us.forEach((u, i) => {
+      expect(u.g).toBe(LS.dLoss(u.w));
+      expect(u.dw).toBe(-0.1 * u.g);
+      expect(u.wNew).toBe(u.w + u.dw);
+      expect(u.LNew).toBe(LS.loss(u.wNew));
+      if (i) expect(u.w).toBe(us[i - 1].wNew);
+    });
+  });
+  it('no trajectory leaves the plotted range for any slider η and any offered start (nothing diverges)', () => {
+    for (let pos = 0; pos <= 200; pos++)
+      for (const s of LS.STARTS)
+        for (const u of LS.descend(s, lrAt(pos, LS.LR_RANGE))) {
+          expect(Number.isFinite(u.wNew)).toBe(true);
+          expect(Math.abs(u.wNew)).toBeLessThan(LS.W_RANGE[1]);
+        }
+  });
+  it('the four behaviours, read from the trajectories', () => {
+    const small = LS.describe(LS.descend(-2.2, 0.01));
+    const ok = LS.describe(LS.descend(-2.2, 0.1));
+    const big = LS.describe(LS.descend(-0.6, 0.45));
+    const other = LS.describe(LS.descend(2.2, 0.1));
+    // 1 small: tiny moves, not settled after the maximum number of updates.
+    expect(small.state).toBe('moving');
+    expect(small.updates).toBe(LS.MAX_STEPS);
+    // 2 suitable: settles at the global minimum quickly, without crossing it.
+    expect(ok.state).toBe('settled');
+    expect(ok.updates).toBeLessThan(20);
+    expect(ok.near).toBe('global');
+    expect(ok.crossings).toBe(0);
+    expect(ok.end).toBeCloseTo(LS.GLOBAL_MIN.w, 3);
+    // 3 large: jumps back and forth across the minimum and does not settle.
+    expect(big.state).toBe('oscillating');
+    expect(big.crossings).toBeGreaterThan(50);
+    // 4 another start: the same η ends in the local minimum.
+    expect(other.state).toBe('settled');
+    expect(other.near).toBe('local');
+    expect(other.end).toBeCloseTo(LS.LOCAL_MIN.w, 3);
+  });
+  it('changing η changes the path, never the curve', () => {
+    const a = LS.descend(-2.2, 0.01);
+    const b = LS.descend(-2.2, 0.1);
+    expect(a[0].w).toBe(b[0].w);
+    expect(a[0].L).toBe(b[0].L);
+    expect(a[0].wNew).not.toBe(b[0].wNew);
   });
 });
 

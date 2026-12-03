@@ -1,138 +1,172 @@
 /**
- * Stage 3, Section 2 — Understanding learning rates (ADR-132).
+ * Stage 3, Section 2 — Understanding learning rates (ADR-133).
  *
- * 3. How does the learning rate affect a parameter update? One weight, one update from the starting network, with the
- *    learning rate on a slider. The gradient at the starting point is fixed; η scales the step. The loss curve along
- *    the weight (engine probes, the others held) shows where the step lands; the network, the predictions and the
- *    loss follow it, and the gradient at the new position is recalculated.
- * 4. Experimenting with learning rates: up to three runs, each with its own learning rate and its own training
- *    state, from identical starting parameters; their loss curves together, and a compact summary.
- *
- * Every number is the engine's (`s3-runs.ts`).
+ * 3. How does learning rate affect parameter updates? The network trained for 200 iterations at three learning rates,
+ *    chosen from engine sweeps (small, suitable, large); one loss-per-iteration chart, the selected run emphasised,
+ *    with its numbers and a reading computed from its own losses. Every value is the engine's (`s3-runs.ts`).
+ * 4. Exploring the learning-rate landscape. Gradient descent on an ILLUSTRATIVE one-dimensional loss landscape
+ *    (`s3-landscape.ts`: a formula, not the network): the learner picks η and a starting position, and runs, pauses,
+ *    steps and resets the updates, watching w move along the fixed curve L(w).
  */
-import { useMemo, useState } from 'react';
-import { RunsChart } from '../level3/common/RunsChart';
-import { HOUSES } from './experiment';
-import { HousePicker } from './netdraw';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ITERS,
-  NET,
-  S3_PARAM,
-  S3_RANGE,
-  S4_RANGE,
+  P3_RATES,
   behaviour,
-  evaluate,
   lossHistory,
-  pName,
-  param,
-  paramCurve,
-  singleUpdate,
+  reachedAt,
   trainRun,
+  updateSizes,
+  type P3Id,
 } from './s3-runs';
-import { fx, paramMarks } from './s3common';
-import { LrSlider, PredBars, StepCurve } from './s3-ui';
-import { Change, LiveNet, Tex, tn, tp, texName } from './s3viz';
-import type { Trainer } from './train';
+import {
+  CRITICAL,
+  GLOBAL_MIN,
+  LOCAL_MIN,
+  LR_RANGE,
+  MAX_STEPS,
+  PRESETS,
+  STARTS,
+  W_RANGE,
+  descend,
+  describe,
+  loss,
+  type Update,
+} from './s3-landscape';
+import { fx } from './s3common';
+import { LossChart, LrSlider } from './s3-ui';
+import { Tex } from './s3viz';
 
 /* ================================================================== slide 3 */
 
-export function S3Rate() {
-  const p = param(S3_PARAM);
-  const [lr, setLr] = useState(0.0001);
-  const [house, setHouse] = useState(0);
-  const base = useMemo(() => evaluate(NET), []);
-  const u = useMemo(() => singleUpdate(p, lr), [p, lr]);
-  // The loss along the weight, covering every step the slider allows.
-  const curve = useMemo(() => {
-    const far = u.w0 - S3_RANGE[1] * u.g;
-    const lo = Math.min(u.w0, far);
-    const hi = Math.max(u.w0, far);
-    const m = (hi - lo) * 0.12;
-    return paramCurve(p, lo - m, hi + m, 121);
-  }, [p, u.w0, u.g]);
-  const low = curve.reduce((b, x) => (x.L < b.L ? x : b));
-  const L0 = base.mse;
-  const L1 = u.ev.mse;
-  const past = Math.sign(u.w1 - low.x) !== Math.sign(u.w0 - low.x);
-  const reading =
-    L1 > L0
-      ? 'Too far: the step passed the low point, and the loss is now higher than before.'
-      : past
-        ? 'Past the lowest point, but the loss still fell.'
-        : L0 - L1 < 0.25 * (L0 - low.L)
-          ? 'A short step: the loss fell only a little.'
-          : 'A useful step towards lower loss.';
-  const n = texName(p);
-  const d = u.w1 - u.w0;
+const P3_COLOR: Record<P3Id, string> = {
+  small: 'var(--lv-input)',
+  suitable: 'var(--lv-weight)',
+  large: 'var(--lv-incorrect)',
+};
+const P3_DASH: Record<P3Id, string | undefined> = { small: '7 4', suitable: undefined, large: '2 3' };
+
+/** The three runs (engine, computed once). */
+let p3Cache: ReturnType<typeof computeP3> | null = null;
+function computeP3() {
+  return P3_RATES.map((r) => {
+    const t = trainRun(r.lr, ITERS);
+    const L = lossHistory(t);
+    const sizes = updateSizes(t);
+    return {
+      ...r,
+      L,
+      b: behaviour(t),
+      first: sizes[0],
+      mean: sizes.reduce((a, v) => a + v, 0) / sizes.length,
+    };
+  });
+}
+export const p3Runs = () => (p3Cache ??= computeP3());
+
+/** The reading of one run, from its own losses and, for a steady run, a comparison with the steadiest-furthest one. */
+export function p3Reading(id: P3Id) {
+  const runs = p3Runs();
+  const r = runs.find((x) => x.id === id)!;
+  const steady = runs.filter((x) => x.b.rises === 0 && !Number.isNaN(x.b.end));
+  const best = steady.reduce<(typeof runs)[number] | null>((a, x) => (!a || x.b.end < a.b.end ? x : a), null);
+  if (r.b.rises === 0 && best && r.id !== best.id) {
+    const k = reachedAt(best.L, r.b.end);
+    return {
+      kind: 'slow' as const,
+      text: `The loss fell at every iteration, but slowly: after ${ITERS} iterations it is ${fx(r.b.end)}. At η = ${best.lr} the network reached that loss after ${k} iterations.`,
+      message: 'Small updates make slow progress: training needs many more iterations.',
+    };
+  }
+  if (r.b.rises === 0)
+    return {
+      kind: 'effective' as const,
+      text: `The loss fell at every iteration, and furthest of the three runs: ${fx(r.b.start)} → ${fx(r.b.end)}.`,
+      message: 'A suitable learning rate makes each update count: the loss falls steadily and faster.',
+    };
+  if (r.b.end > r.b.start)
+    return {
+      kind: 'overshoot' as const,
+      text: `The loss rose on ${r.b.rises} of ${ITERS} iterations, reached ${fx(r.b.max, 1)} and ended above its start.`,
+      message:
+        'Updates that are too large overshoot: the loss jumps up and down and can end higher than it began.',
+    };
+  return {
+    kind: 'fluctuating' as const,
+    text: `The loss fell overall (${fx(r.b.start)} → ${fx(r.b.end)}) but rose on ${r.b.rises} iterations.`,
+    message: 'Large updates make the loss fluctuate instead of falling steadily.',
+  };
+}
+
+export function S3Rates() {
+  const [sel, setSel] = useState<P3Id>('small');
+  const runs = p3Runs();
+  const r = runs.find((x) => x.id === sel)!;
+  const read = p3Reading(sel);
   return (
     <div className="p21-body">
       <p className="p21-lede">
-        One update of {pName(p)}, from the starting network. The gradient sets the direction; the learning
-        rate sets how far to move.
+        The network trained for {ITERS} iterations at three learning rates, each run starting from the same
+        parameters on the same three houses. The rates were chosen by running the engine, not assumed.
       </p>
-      <div className="s3-lr-bar">
-        <LrSlider value={lr} set={setLr} range={S3_RANGE} name="s33" />
-        <span className="p21-hint">Try a very small value, a moderate one and a large one.</span>
+      <ul className="s3-points" data-value="s33-points">
+        <li>
+          The <strong>learning rate</strong> controls the size of each parameter update.
+        </li>
+        <li>
+          The <strong>gradient</strong> sets each update’s direction.
+        </li>
+        <li>
+          After every update the network runs again and the <strong>loss is recalculated</strong>.
+        </li>
+      </ul>
+      <div className="lv-row s3-choices" role="group" aria-label="Learning rate">
+        {runs.map((x) => (
+          <button
+            key={x.id}
+            type="button"
+            className="lv-btn p22-btn-sm"
+            aria-pressed={sel === x.id}
+            onClick={() => setSel(x.id)}
+            data-control={`s33-rate:${x.id}`}
+          >
+            <span className="s3-run-dot" style={{ background: P3_COLOR[x.id] }} /> {x.name}: η = {x.lr}
+          </button>
+        ))}
       </div>
-      <div className="s3-stage s3-stage-even">
-        <div>
-          <StepCurve
-            name="s33-curve"
-            pts={curve}
-            x0={u.w0}
-            L0={L0}
-            dec={3}
-            tangent={u.g}
-            xLabel={`${pName(p)} (other parameters held)`}
-            steps={[
-              {
-                id: 'step',
-                from: u.w0,
-                to: u.w1,
-                Lto: L1,
-                color: L1 > L0 ? 'var(--lv-incorrect)' : 'var(--lv-weight)',
-                on: true,
-                label: `the update at η ${String(lr)}`,
-              },
-            ]}
-          />
-          <Tex
-            block
-            name="s33-eq"
-            tex={`${n}^{\\text{new}} = ${tn(u.w0, 4)} - \\underbrace{${lr}}_{\\eta}\\times \\underbrace{${tp(u.g)}}_{\\partial L/\\partial w} = ${tn(u.w1, 4)}`}
-          />
-          <dl className="s3-kv s3-kv-wide" data-value="s33-facts">
-            <dt>gradient at w_old</dt>
-            <dd data-value="s33-g">
-              {fx(u.g)} <span className="s3-fixed">fixed: it belongs to the starting point, not to η</span>
-            </dd>
-            <dt>step Δw = −η ∂L/∂w</dt>
-            <dd data-value="s33-step">{fx(d, 4)}</dd>
-            <dt>gradient at w_new</dt>
-            <dd data-value="s33-gnew">
-              {fx(u.gNew)} <span className="s3-fixed">recalculated after the update</span>
-            </dd>
+      <div className="s3-stage s3-stage-chart">
+        <LossChart
+          name="s33-chart"
+          title="Loss during training at three learning rates"
+          emphasis={sel}
+          series={runs.map((x) => ({
+            key: x.id,
+            label: `${x.name} (η = ${x.lr})`,
+            values: x.L,
+            color: P3_COLOR[x.id],
+            dash: P3_DASH[x.id],
+          }))}
+        />
+        <div className="s3-aside" data-value="s33-facts" data-run={sel}>
+          <p className="s3-phase-title">
+            {r.name}: η = <span data-value="s33-eta">{r.lr}</span>
+          </p>
+          <dl className="s3-kv s3-kv-wide">
+            <dt>initial loss</dt>
+            <dd data-value="s33-start">{fx(r.b.start)}</dd>
+            <dt>loss after {ITERS}</dt>
+            <dd data-value="s33-end">{fx(r.b.end)}</dd>
+            <dt>iterations where L rose</dt>
+            <dd data-value="s33-rises">{r.b.rises}</dd>
+            <dt>first update size ‖Δθ‖</dt>
+            <dd data-value="s33-first">{fx(r.first, 4)}</dd>
           </dl>
-        </div>
-        <div className="s3-aside">
-          <p className="lr-math" data-value="s33-result">
-            L: <Change a={L0} b={L1} />
+          <p className="p21-hint" data-value="s33-read" data-kind={read.kind}>
+            {read.text}
           </p>
-          <p className="p21-hint" data-value="s33-read">
-            {reading}
+          <p className="s3-key-line" data-value="s33-message">
+            {read.message}
           </p>
-          <LiveNet
-            name="s33-net"
-            layers={u.layers}
-            trace={u.ev.traces[house]}
-            lossText={fx(L1)}
-            sel={p.id}
-            highlight={paramMarks(p)}
-            height={250}
-            label={`The network after updating ${pName(p)} to ${fx(u.w1, 4)} at η ${String(lr)}`}
-          />
-          <HousePicker value={house} set={setHouse} name="s33" />
-          <PredBars name="s33-bars" preds={u.ev.preds} ref={base.preds} refLabel="before" hi={house} />
         </div>
       </div>
     </div>
@@ -141,164 +175,418 @@ export function S3Rate() {
 
 /* ================================================================== slide 4 */
 
-const SLOTS = ['A', 'B', 'C'] as const;
-type SlotId = (typeof SLOTS)[number];
-const SLOT_COLOR: Record<SlotId, string> = {
-  A: 'var(--lv-input)',
-  B: 'var(--lv-weight)',
-  C: 'var(--lv-bias)',
-};
-interface Slot {
-  id: SlotId;
-  lr: number;
-  run: Trainer | null;
+/** The landscape drawn as a curve, with the trajectory so far. */
+function Landscape({
+  us,
+  k,
+  inspect,
+  start,
+}: {
+  us: Update[];
+  k: number;
+  inspect: number | null;
+  start: number;
+}) {
+  const W = 900;
+  const H = 400;
+  const m = { l: 64, r: 20, t: 18, b: 50 };
+  const [a, b] = W_RANGE;
+  const pts = useMemo(
+    () => Array.from({ length: 241 }, (_, i) => a + ((b - a) * i) / 240).map((w) => ({ w, L: loss(w) })),
+    [a, b],
+  );
+  const Lmax = Math.ceil(Math.max(...pts.map((p) => p.L)));
+  const x = (w: number) => m.l + ((w - a) / (b - a)) * (W - m.l - m.r);
+  const y = (L: number) => H - m.b - (L / Lmax) * (H - m.t - m.b);
+  const shown = us.slice(0, k);
+  const hi = inspect ?? k - 1;
+  const cur = k ? us[k - 1].wNew : start;
+  const xt = [-2.5, -2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2, 2.5];
+  const yt = Array.from({ length: Lmax + 1 }, (_, i) => i);
+  const last = hi >= 0 ? us[hi] : null;
+  return (
+    <figure className="s3-plot s3-land" data-value="s34-land">
+      <figcaption className="s3-plot-title">
+        Loss landscape L(w) <span className="s3-badge">Illustrative mathematical landscape</span>
+      </figcaption>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label={`Loss L against the weight w. Start at w = ${fx(start, 2)}; ${k} updates shown; now at w = ${fx(cur, 4)} with L = ${fx(loss(cur), 4)}. The global minimum is at w = ${fx(GLOBAL_MIN.w, 3)}, a local minimum at w = ${fx(LOCAL_MIN.w, 3)}.`}
+      >
+        <defs>
+          <marker
+            id="s34-arrow"
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="4"
+            markerHeight="4"
+            orient="auto"
+          >
+            <path d="M0 0 L10 5 L0 10 z" className="s3-land-head" />
+          </marker>
+          <marker
+            id="s34-arrow-dw"
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="4"
+            markerHeight="4"
+            orient="auto"
+          >
+            <path d="M0 0 L10 5 L0 10 z" className="s3-land-dw-head" />
+          </marker>
+        </defs>
+        {yt.map((t) => (
+          <g key={t}>
+            <line x1={m.l} x2={W - m.r} y1={y(t)} y2={y(t)} className="lv-svg-grid" />
+            <text x={m.l - 8} y={y(t) + 4} textAnchor="end" className="lv-svg-muted">
+              {t}
+            </text>
+          </g>
+        ))}
+        {xt.map((t) => (
+          <text key={t} x={x(t)} y={H - m.b + 18} textAnchor="middle" className="lv-svg-muted">
+            {String(t).replace('-', '−')}
+          </text>
+        ))}
+        <text x={(m.l + W - m.r) / 2} y={H - 8} textAnchor="middle" className="lv-svg-muted">
+          weight w
+        </text>
+        <text
+          transform={`translate(18 ${(H - m.b + m.t) / 2}) rotate(-90)`}
+          textAnchor="middle"
+          className="lv-svg-muted"
+        >
+          loss L(w)
+        </text>
+        <path
+          d={pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.w)},${y(p.L)}`).join(' ')}
+          fill="none"
+          className="s3-curve"
+        />
+        {CRITICAL.filter((c) => c.kind === 'min').map((c) => (
+          <g key={c.w} data-min={c === GLOBAL_MIN ? 'global' : 'local'}>
+            <line x1={x(c.w)} x2={x(c.w)} y1={y(c.L)} y2={y(0)} className="s3-land-min" />
+            <text x={x(c.w) + 6} y={y(0) - 6} className="s3-land-label">
+              {c === GLOBAL_MIN ? 'global minimum' : 'local minimum'}
+            </text>
+          </g>
+        ))}
+        {shown.map((u, i) => (
+          <line
+            key={u.k}
+            x1={x(u.w)}
+            y1={y(u.L)}
+            x2={x(u.wNew)}
+            y2={y(u.LNew)}
+            className="s3-land-step"
+            data-on={i === hi || undefined}
+            markerEnd={
+              Math.hypot(x(u.wNew) - x(u.w), y(u.LNew) - y(u.L)) > 10 ? 'url(#s34-arrow)' : undefined
+            }
+          />
+        ))}
+        {shown.map((u, i) => (
+          <circle key={u.k} cx={x(u.wNew)} cy={y(u.LNew)} r={i === hi ? 6 : 3.5} className="s3-land-dot" />
+        ))}
+        <circle cx={x(start)} cy={y(loss(start))} r={7} className="s3-dot-orig" />
+        <circle
+          cx={x(cur)}
+          cy={y(loss(cur))}
+          r={8}
+          className="s3-land-cur"
+          data-value="s34-cur"
+          data-w={cur}
+        />
+        {last && (
+          <g data-value="s34-dw">
+            {Math.abs(x(last.wNew) - x(last.w)) > 6 && (
+              <line
+                x1={x(last.w)}
+                x2={x(last.wNew)}
+                y1={m.t + 22}
+                y2={m.t + 22}
+                className="s3-land-dw"
+                markerEnd="url(#s34-arrow-dw)"
+              />
+            )}
+            <text
+              x={(x(last.w) + x(last.wNew)) / 2}
+              y={m.t + 12}
+              textAnchor="middle"
+              className="s3-land-label"
+            >
+              update {last.k}: Δw {last.dw >= 0 ? '+' : '−'}
+              {fx(Math.abs(last.dw), 4)}
+            </text>
+          </g>
+        )}
+      </svg>
+    </figure>
+  );
 }
 
-export function S4Experiment() {
-  const [slots, setSlots] = useState<Slot[]>([{ id: 'A', lr: 0.0001, run: null }]);
-  const set = (id: SlotId, f: (s: Slot) => Slot) => setSlots((xs) => xs.map((s) => (s.id === id ? f(s) : s)));
-  const add = () => {
-    const free = SLOTS.find((x) => !slots.some((s) => s.id === x));
-    if (free) setSlots((xs) => [...xs, { id: free, lr: 0.0001, run: null }]);
+/** The four suggested experiments; each sets η and the start, nothing else. */
+const TRY = [
+  { id: 'small', label: '1 · Small η', lr: 0.01, start: -2.2 },
+  { id: 'suitable', label: '2 · Suitable η', lr: 0.1, start: -2.2 },
+  { id: 'large', label: '3 · Large η', lr: 0.45, start: -0.6 },
+  { id: 'local', label: '4 · Another start', lr: 0.1, start: 2.2 },
+] as const;
+
+export function S4Landscape() {
+  const [lr, setLr] = useState(0.1);
+  const [start, setStart] = useState<number>(-2.2);
+  const [kRaw, setK] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [inspectRaw, setInspect] = useState<number | null>(null);
+  const us = useMemo(() => descend(start, lr), [start, lr]);
+  // A change of η or start resets the run (effect below); until then, never index past the new trajectory.
+  const k = Math.min(kRaw, us.length);
+  const inspect = inspectRaw !== null && inspectRaw < k ? inspectRaw : null;
+  const done = k >= us.length;
+  const reset = () => {
+    setK(0);
+    setPlaying(false);
+    setInspect(null);
   };
-  const remove = (id: SlotId) =>
-    setSlots((xs) => {
-      const rest = xs.filter((s) => s.id !== id);
-      return rest.length ? rest : [{ id: 'A', lr: 0.0001, run: null }];
-    });
-  const done = slots.filter((s) => s.run);
-  const facts = useMemo(
-    () => Object.fromEntries(done.map((s) => [s.id, behaviour(s.run!)])),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [done.map((s) => s.id + s.lr).join()],
-  ) as Record<SlotId, ReturnType<typeof behaviour>>;
+  useEffect(() => {
+    setK(0);
+    setPlaying(false);
+    setInspect(null);
+  }, [start, lr]);
+  useEffect(() => {
+    if (!playing) return;
+    if (k >= us.length) {
+      setPlaying(false);
+      return;
+    }
+    const id = window.setTimeout(() => setK((v) => v + 1), k === 0 ? 150 : 450);
+    return () => window.clearTimeout(id);
+  }, [playing, k, us.length]);
+  const d = describe(us);
+  const hi = inspect ?? k - 1;
+  const u = hi >= 0 ? us[hi] : null;
+  const reading = !done
+    ? null
+    : d.state === 'moving'
+      ? `After ${MAX_STEPS} updates w is still moving (now ${fx(d.end, 3)}): each update was small — the largest was ${fx(d.maxStep, 3)}. A very small learning rate can make progress slow because each update changes the parameter by only a small amount.`
+      : d.state === 'oscillating' || d.crossings >= 3
+        ? `w jumped across the minimum ${d.crossings} times${d.settled ? ` before settling after ${d.updates} updates` : ` and after ${d.updates} updates it is still jumping between both sides`}. If updates are too large, the parameter can repeatedly jump across a minimum instead of settling near it.`
+        : `w settled after ${d.updates} updates at ${fx(d.end, 3)} (L = ${fx(d.Lend, 3)}). An appropriately selected learning rate can make progress towards a minimum more efficient.`;
+  const minNote = !done
+    ? null
+    : d.near === 'local'
+      ? `It ended in the local minimum (L ≈ ${fx(LOCAL_MIN.L, 3)}), not the global one (L ≈ ${fx(GLOBAL_MIN.L, 3)}): gradient descent follows the local slope and does not know where the global minimum is.`
+      : `It ended near the global minimum (L ≈ ${fx(GLOBAL_MIN.L, 3)}). From another start it could end in the local one.`;
+  const play = () => {
+    if (done) return;
+    setInspect(null);
+    setPlaying((p) => !p);
+  };
   return (
     <div className="p21-body">
       <p className="p21-lede">
-        Set a learning rate and train: {ITERS} iterations from the same starting network, on the same houses.
-        Keep up to three runs and compare their loss curves.
+        The learning rate does not change the loss directly: it controls how far the weight moves in each
+        update. The moved weight changes what the network computes, which changes its predictions and so the
+        loss.
       </p>
-      <div className="s3-runs" data-value="s34-slots">
-        {slots.map((s) => (
-          <div
-            key={s.id}
-            className="s3-run"
-            data-value={`s34-slot-${s.id}`}
-            data-locked={!!s.run || undefined}
-          >
-            <p className="s3-run-head">
-              <span className="s3-run-dot" style={{ background: SLOT_COLOR[s.id] }} /> Run {s.id}
-              {s.run && <span className="s3-run-lock"> · η = {String(s.lr)} · kept</span>}
-            </p>
-            {s.run ? (
+      <ol className="s3-causal" aria-label="From learning rate to loss" data-value="s34-causal">
+        <li>Learning rate</li>
+        <li>controls update size</li>
+        <li>weight changes</li>
+        <li>network computation changes</li>
+        <li>predictions change</li>
+        <li>loss is recalculated</li>
+      </ol>
+      <div className="s3-land-intro">
+        <p className="p21-hint">
+          Each point on this graph is a possible value of one weight and the loss at that value. A network has
+          many parameters, L = L(w₁, w₂, …, wₙ); here only one weight varies and the others are held fixed — a
+          one-parameter slice through a many-dimensional landscape. Its lowest point is the minimum of this
+          slice, not necessarily of the whole network.
+        </p>
+        <p className="p21-hint">
+          <strong>Illustrative:</strong> this landscape is the formula{' '}
+          <Tex tex={`L(w) = \\tfrac14 w^4 - w^2 + 0.3\\,w + 2`} />, chosen to have two minima. It is not
+          computed by the house-price network; the formula stands in for the network’s computation.
+        </p>
+      </div>
+      <div className="s3-land-controls" role="group" aria-label="Experiment controls">
+        <div className="lv-row s3-choices" role="group" aria-label="Try">
+          <span className="lr-pick-label">Try</span>
+          {TRY.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className="lv-btn p22-btn-sm"
+              aria-pressed={lr === t.lr && start === t.start}
+              onClick={() => {
+                setLr(t.lr);
+                setStart(t.start);
+              }}
+              data-control={`s34-try:${t.id}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div className="lv-row s3-choices">
+          <LrSlider value={lr} set={setLr} range={LR_RANGE} name="s34" />
+          <span className="lv-row" role="group" aria-label="Learning-rate presets">
+            {PRESETS.map((p) => (
               <button
+                key={p.id}
                 type="button"
                 className="lv-btn p22-btn-sm"
-                onClick={() => remove(s.id)}
-                data-control={`s34-remove:${s.id}`}
+                aria-pressed={lr === p.lr}
+                onClick={() => setLr(p.lr)}
+                data-control={`s34-lr:${p.id}`}
               >
-                Remove
+                {p.name} {p.lr}
               </button>
-            ) : (
-              <>
-                <LrSlider
-                  value={s.lr}
-                  set={(v) => set(s.id, (x) => ({ ...x, lr: v }))}
-                  range={S4_RANGE}
-                  name={`s34-${s.id}`}
-                />
-                <div className="s3-row">
-                  <button
-                    type="button"
-                    className="lv-btn lv-btn-primary p22-btn-sm"
-                    onClick={() => set(s.id, (x) => ({ ...x, run: trainRun(x.lr) }))}
-                    data-control={`s34-run:${s.id}`}
-                  >
-                    ▶ Train {ITERS} iterations
-                  </button>
-                  {slots.length > 1 && (
-                    <button
-                      type="button"
-                      className="lv-btn p22-btn-sm"
-                      onClick={() => remove(s.id)}
-                      data-control={`s34-remove:${s.id}`}
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        ))}
-        {slots.length < 3 && (
+            ))}
+          </span>
+        </div>
+        <div className="lv-row s3-choices" role="group" aria-label="Starting position">
+          <span className="lr-pick-label">Start at w =</span>
+          {STARTS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              className="lv-btn p22-btn-sm"
+              aria-pressed={start === s}
+              onClick={() => setStart(s)}
+              data-control={`s34-start:${s}`}
+            >
+              {String(s).replace('-', '−')}
+            </button>
+          ))}
+        </div>
+        <div className="s3-cycle-bar" role="group" aria-label="Run controls">
           <button
             type="button"
-            className="lv-btn s3-run-add"
-            onClick={add}
-            disabled={!slots.every((s) => s.run)}
-            data-control="s34-add"
+            className="lv-btn lv-btn-primary p22-btn-sm"
+            onClick={play}
+            aria-pressed={playing}
+            disabled={done}
+            data-control="s34-play"
           >
-            + Add a run to compare
+            {playing ? '❚❚ Pause' : k === 0 ? '▶ Start' : '▶ Resume'}
           </button>
-        )}
+          <button
+            type="button"
+            className="lv-btn p22-btn-sm"
+            onClick={() => {
+              setPlaying(false);
+              setInspect(null);
+              setK((v) => Math.min(us.length, v + 1));
+            }}
+            disabled={done}
+            data-control="s34-step"
+          >
+            Step →
+          </button>
+          <button
+            type="button"
+            className="lv-btn p22-btn-sm"
+            onClick={reset}
+            disabled={k === 0}
+            data-control="s34-reset"
+          >
+            ↺ Reset
+          </button>
+          <span className="s3-cycle-status" data-value="s34-status" aria-live="polite">
+            Update {k} of {us.length}
+            {done
+              ? d.settled
+                ? ' · settled'
+                : ` · stopped after ${MAX_STEPS}`
+              : playing
+                ? ' · running'
+                : ''}
+          </span>
+        </div>
       </div>
-      <div data-value="s34-chart">
-        {done.length ? (
-          <RunsChart
-            title="Loss L during training"
-            xLabel="iteration"
-            log
-            start0
-            wide
-            height={190}
-            colors={done.map((s) => SLOT_COLOR[s.id])}
-            series={done.map((s) => ({
-              label: `Run ${s.id} (η ${String(s.lr)})`,
-              values: lossHistory(s.run!),
-            }))}
-          />
-        ) : (
-          <p className="lr-dv lr-dv-empty s3-chart-empty">The loss curves appear here.</p>
-        )}
+      <div className="s3-stage s3-stage-chart">
+        <div>
+          <Landscape us={us} k={k} inspect={inspect} start={start} />
+          <p className="p21-hint">
+            Changing η does not change this curve — only the path the weight takes along it.
+          </p>
+        </div>
+        <div className="s3-aside" data-value="s34-inspect">
+          <div className="s3-row">
+            <p className="s3-phase-title">{u ? `Update ${u.k}` : 'Before the first update'}</p>
+            <button
+              type="button"
+              className="lv-btn p22-btn-sm"
+              onClick={() => {
+                setPlaying(false);
+                setInspect(Math.max(0, hi - 1));
+              }}
+              disabled={hi <= 0}
+              aria-label="Inspect the previous update"
+              data-control="s34-prev"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              className="lv-btn p22-btn-sm"
+              onClick={() => setInspect(hi + 1 >= k - 1 ? null : hi + 1)}
+              disabled={hi >= k - 1}
+              aria-label="Inspect the next update"
+              data-control="s34-next"
+            >
+              ›
+            </button>
+          </div>
+          {u ? (
+            <dl className="s3-kv s3-kv-wide" data-value="s34-update">
+              <dt>current weight w</dt>
+              <dd data-value="s34-w">{fx(u.w, 4)}</dd>
+              <dt>current loss L(w)</dt>
+              <dd data-value="s34-L">{fx(u.L, 4)}</dd>
+              <dt>gradient dL/dw</dt>
+              <dd data-value="s34-g">{fx(u.g, 4)}</dd>
+              <dt>learning rate η</dt>
+              <dd>{u.lr}</dd>
+              <dt>update Δw = −η · dL/dw</dt>
+              <dd data-value="s34-d">{fx(u.dw, 4)}</dd>
+              <dt>new weight</dt>
+              <dd data-value="s34-wnew">{fx(u.wNew, 4)}</dd>
+              <dt>new loss</dt>
+              <dd data-value="s34-Lnew">{fx(u.LNew, 4)}</dd>
+            </dl>
+          ) : (
+            <p className="p21-hint">
+              w = {fx(start, 4)}, L(w) = {fx(loss(start), 4)}. Press Start or Step: each update computes the
+              gradient at the current w, moves w by −η · dL/dw, and recalculates the loss there.
+            </p>
+          )}
+          {u && (
+            <Tex
+              block
+              name="s34-eq"
+              tex={`w_{\\text{new}} = ${fx(u.w, 4).replace('−', '-')} - ${u.lr}\\times(${fx(u.g, 4).replace('−', '-')}) = ${fx(u.wNew, 4).replace('−', '-')}`}
+            />
+          )}
+          {reading && (
+            <div className="s3-phase" data-value="s34-reading" data-state={d.state} data-near={d.near}>
+              <p className="p21-hint">{reading}</p>
+              <p className="p21-hint" data-value="s34-minnote">
+                {minNote}
+              </p>
+            </div>
+          )}
+        </div>
       </div>
-      {done.length > 0 && (
-        <table className="lv-table lv-small s3-summary" data-value="s34-summary">
-          <thead>
-            <tr>
-              <th scope="col">Run</th>
-              <th scope="col" className="num">
-                η
-              </th>
-              <th scope="col" className="num">
-                initial L
-              </th>
-              <th scope="col" className="num">
-                L after {ITERS}
-              </th>
-              <th scope="col">what the curve did</th>
-            </tr>
-          </thead>
-          <tbody>
-            {done.map((s) => (
-              <tr key={s.id}>
-                <th scope="row">
-                  <span className="s3-run-dot" style={{ background: SLOT_COLOR[s.id] }} /> {s.id}
-                </th>
-                <td className="num">{String(s.lr)}</td>
-                <td className="num">{fx(facts[s.id].start)}</td>
-                <td className="num" data-value={`s34-end-${s.id}`}>
-                  {fx(facts[s.id].end)}
-                </td>
-                <td data-value={`s34-read-${s.id}`}>{facts[s.id].reading}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
       <p className="p21-hint">
-        Try a very small, a moderate and a large learning rate. Every run starts from the same parameters as
-        the {HOUSES.length} houses’ network on slide 1.
+        A small learning rate does not by itself trap the weight in a local minimum: where it ends depends on
+        the landscape, the starting position and the size of the steps.
       </p>
     </div>
   );

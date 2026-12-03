@@ -140,6 +140,7 @@ export function LiveNet({
   notes,
   showBias = true,
   height = 300,
+  big = false,
   name,
 }: {
   layers: Layer[];
@@ -174,6 +175,8 @@ export function LiveNet({
   notes?: Record<string, string | undefined>;
   showBias?: boolean;
   height?: number;
+  /** Drawn larger (full width, larger maximum height): slide 2 (ADR-133). */
+  big?: boolean;
   name?: string;
 }) {
   const p = sel ? PARAMS.find((x) => x.id === sel) : undefined;
@@ -199,7 +202,11 @@ export function LiveNet({
     return fx(valueOf(q, layers), 2);
   };
   return (
-    <div className="lr-net lr-net-n2221 s3-live" data-no-swipe data-value={name}>
+    <div
+      className={`lr-net lr-net-n2221 s3-live${big ? ' s3-live-big' : ''}`}
+      data-no-swipe
+      data-value={name}
+    >
       <LayeredNet
         label={label}
         layers={drawn('n2221')}

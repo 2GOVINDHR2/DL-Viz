@@ -2,14 +2,16 @@
  * Stage 3, Section 1 — Updating network parameters (ADR-132).
  *
  * 1. Why do parameters need updating? Select a connection on the network and set its weight to one of a few values:
- *    the network recomputes, the three predictions and the loss change, beside the original outcome.
- * 2. How does gradient descent update parameters? The update rule for a weight and for a bias, written as an
- *    equation whose every factor can be selected (the network highlights what it refers to, the panel below gives its
- *    meaning and numbers); then the update applied, and the network's predictions and loss after it.
+ *    the network recomputes; the houses' predicted and actual prices (grouped bars, inspectable by hover or focus)
+ *    and the loss change, beside the original outcome. The loss box is green when L fell, red when it rose.
+ * 2. How does gradient descent update parameters? Why the gradient is subtracted; the update rule for a weight and for
+ *    a bias, written as an equation whose every factor can be selected (the network highlights what it refers to, the
+ *    panel beside it gives its meaning and numbers); then the update applied and animated on a large network, with
+ *    the predictions before and after it and the loss, shown automatically (ADR-133).
  *
  * Every number is the engine's (`s3-runs.ts`).
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { HOUSES } from './experiment';
 import { HousePicker } from './netdraw';
 import {
@@ -25,7 +27,7 @@ import {
   withParam,
 } from './s3-runs';
 import { Choices, fx, paramMarks } from './s3common';
-import { PredBars, UpdateEquation, UpdateExplain, type UpdKey } from './s3-ui';
+import { HouseBars, LossBox, UpdateEquation, UpdateExplain, type UpdKey } from './s3-ui';
 import { Change, LiveNet, Tex, tn, tp, texName } from './s3viz';
 import type { ParamRef } from './train';
 
@@ -44,6 +46,9 @@ export function downstream(p: ParamRef): string[] {
   return [...new Set(out)];
 }
 
+/** The houses' actual prices (the targets). */
+const ACTUAL = HOUSES.map((h) => h.actual);
+
 /* ================================================================== slide 1 */
 
 export function S1Why() {
@@ -57,7 +62,6 @@ export function S1Why() {
   const layers = useMemo(() => (val === null ? NET : withParam(NET, p, val)), [p, val]);
   const now = useMemo(() => (val === null ? base : evaluate(layers)), [val, base, layers]);
   const changed = val !== null;
-  const better = changed && now.mse < base.mse;
   return (
     <div className="p21-body">
       <p className="p21-lede">
@@ -102,29 +106,42 @@ export function S1Why() {
           <HousePicker value={house} set={setHouse} name="s31" />
         </div>
         <div className="s3-aside">
-          <PredBars
+          <HouseBars
             name="s31-bars"
-            preds={now.preds}
-            ref={changed ? base.preds : undefined}
-            refLabel="original"
-            hi={house}
+            series={[
+              ...(changed
+                ? [
+                    {
+                      key: 'orig',
+                      label: 'Prediction with the original weight',
+                      kind: 'before' as const,
+                      values: base.preds,
+                    },
+                  ]
+                : []),
+              {
+                key: 'pred',
+                label: changed ? 'Prediction now' : 'Predicted price',
+                kind: 'pred',
+                values: now.preds,
+              },
+              { key: 'actual', label: 'Actual price', kind: 'actual', values: ACTUAL },
+            ]}
           />
+          <p className="p21-hint s3-bars-help">
+            Each group represents one house. Compare the network’s predicted price with the actual price: the
+            difference between them is the prediction error. The loss (MSE) combines all three houses, so one
+            prediction can improve while another gets worse.
+          </p>
           <div className="s3-phase" data-value="s31-loss">
             <Tex block tex={`L = \\tfrac13\\sum_{n=1}^{3}(\\hat y_n - y_n)^2`} />
-            <p className="lr-math">
-              L:{' '}
-              {changed ? (
-                <Change a={base.mse} b={now.mse} name="s31-L" />
-              ) : (
-                <strong data-value="s31-L">{fx(base.mse)}</strong>
-              )}
-            </p>
-            {changed && (
-              <p className="p21-hint" data-value="s31-read">
-                {pName(p)} = {fx(val, 2)}: the predictions move and the loss{' '}
-                {better ? 'falls — better predictions' : 'rises — worse predictions'}.
-              </p>
-            )}
+            <LossBox
+              a={base.mse}
+              b={now.mse}
+              changed={changed}
+              name="s31-box"
+              idle="The original weights. Change a weight to compare."
+            />
           </div>
           <ol className="s3-flow" data-value="s31-flow" data-on={changed || undefined}>
             <li>parameter changes</li>
@@ -144,58 +161,191 @@ export function S1Why() {
 /* ================================================================== slide 2 */
 
 const S2_PARAMS = ['w:A-H1', 'b:H1'] as const;
+/** How long the applied update takes to animate on the network (ms); instant with reduced motion. */
+const TWEEN_MS = 900;
+
+/** Slide 2's wording for each factor of the update equation (slide 5 keeps its own). */
+function s2Notes(p: ParamRef, grad: number): Partial<Record<UpdKey, { title: string; note: ReactNode }>> {
+  const what = p.kind === 'w' ? 'weight' : 'bias';
+  return {
+    old: { title: `θ_old: the starting ${what}`, note: `The value the network uses now, before the update.` },
+    eta: {
+      title: 'η: controls the update size',
+      note: 'A small positive number chosen before training. The same η scales every weight’s and bias’s update.',
+    },
+    grad: {
+      title: '∂L/∂θ: how the loss changes with this parameter',
+      note: (
+        <>
+          Backpropagation calculates it for each house; L averages the three houses, so the gradient averages
+          theirs. It is {grad > 0 ? 'positive' : 'negative'}: increasing this {what} would locally{' '}
+          {grad > 0 ? 'increase' : 'decrease'} the loss.
+        </>
+      ),
+    },
+    step: {
+      title: 'η · ∂L/∂θ: the amount of change',
+      note: (
+        <>
+          Subtracting it moves the {what} against the gradient:{' '}
+          {grad > 0
+            ? 'the gradient is positive, so the ' + what + ' decreases'
+            : 'the gradient is negative, so the ' + what + ' increases'}
+          .
+        </>
+      ),
+    },
+    new: {
+      title: `θ_new: the resulting ${what}`,
+      note: 'The value the network uses from now on; its predictions and loss are recalculated with it.',
+    },
+  };
+}
 
 export function S2Update() {
   const [pid, setPid] = useState<string>(S2_PARAMS[0]);
   const [sel, setSel] = useState<UpdKey | null>('grad');
   const [applied, setApplied] = useState(false);
-  const [house, setHouse] = useState(0);
+  /** The animation's progress, 0 … 1 (1 = the update fully applied). */
+  const [t, setT] = useState(0);
   const p = param(pid);
   const it = firstUpdate(ETA);
   const before = valueOf(p, it.before);
   const g = valueOf(p, it.grads);
   const after = valueOf(p, it.after);
   const base = useMemo(() => evaluate(NET), []);
-  const houses = base.traces.map((t) => houseGrad(t, p));
+  const houses = base.traces.map((tr) => houseGrad(tr, p));
   const upd = useMemo(() => withParam(NET, p, after), [p, after]);
   const ev1 = useMemo(() => evaluate(upd), [upd]);
   const all = useMemo(() => evaluate(it.after), [it]);
-  const shown = applied ? ev1 : base;
+  const done = applied && t >= 1;
+  // The network during the animation: the parameter on its way from its old value to the engine's new value.
+  const shown = useMemo(
+    () => (!applied ? NET : t >= 1 ? upd : withParam(NET, p, before + (after - before) * t)),
+    [applied, t, upd, p, before, after],
+  );
+  useEffect(() => {
+    if (!applied || t >= 1) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setT(1);
+      return;
+    }
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - t0) / TWEEN_MS);
+      setT(k);
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [applied]);
   const n = texName(p);
   const choose = (id: string) => {
     setPid(id);
     setApplied(false);
+    setT(0);
     setSel('grad');
   };
   const marks = [...paramMarks(p), ...(sel === 'grad' ? ['L', 'Out-L'] : [])];
+  const notes = useMemo(() => s2Notes(p, g), [p, g]);
   return (
     <div className="p21-body">
-      <p className="p21-lede">
-        Backpropagation (Stage 2) calculates every gradient ∂L/∂θ. Gradient descent then uses each one to
-        update its weight or bias:
-      </p>
-      <Tex
-        block
-        name="s32-rules"
-        tex={`w_{\\text{new}} = w_{\\text{old}} - \\eta\\,\\frac{\\partial L}{\\partial w} \\qquad\\qquad b_{\\text{new}} = b_{\\text{old}} - \\eta\\,\\frac{\\partial L}{\\partial b}`}
-      />
-      <div className="s3-stage s3-stage-eq">
+      <div className="s3-intro" data-value="s32-intro">
+        <ol className="s3-intro-steps">
+          <li>The network uses its weights and biases to calculate predictions.</li>
+          <li>The loss measures how far the predictions are from the actual prices.</li>
+          <li>A gradient ∂L/∂θ says how the loss changes when a parameter θ changes.</li>
+          <li>Gradient descent uses the gradients to adjust the parameters.</li>
+        </ol>
+        <p className="s3-key-line s3-roles" data-value="s32-roles">
+          Backpropagation calculates gradients. Gradient descent uses those gradients to update weights and
+          biases.
+        </p>
+      </div>
+      <div className="s3-why">
         <div>
-          <div className="lv-row s3-choices" role="group" aria-label="Parameter">
-            <span className="lr-pick-label">Update</span>
-            {S2_PARAMS.map((id) => (
-              <button
-                key={id}
-                type="button"
-                className="lv-btn p22-btn-sm"
-                aria-pressed={pid === id}
-                onClick={() => choose(id)}
-                data-control={`s32-p:${id}`}
-              >
-                {id.startsWith('w') ? 'a weight' : 'a bias'}: {pName(param(id))}
-              </button>
-            ))}
-          </div>
+          <Tex
+            block
+            name="s32-rules"
+            tex={`w_{\\text{new}} = w_{\\text{old}} - \\eta\\,\\frac{\\partial L}{\\partial w} \\qquad\\qquad b_{\\text{new}} = b_{\\text{old}} - \\eta\\,\\frac{\\partial L}{\\partial b}`}
+          />
+          <p className="p21-hint">
+            Biases also affect the network’s computation — every neuron adds its bias — so they are updated by
+            the same rule.
+          </p>
+        </div>
+        <div data-value="s32-why">
+          <p className="s3-why-title">Why subtract the gradient?</p>
+          <p className="p21-hint">
+            A positive gradient means increasing the parameter locally increases the loss; a negative gradient
+            means increasing it decreases the loss. Gradient descent moves in the opposite direction.
+          </p>
+          <table className="lv-table lv-small s3-why-table">
+            <thead>
+              <tr>
+                <th scope="col">Gradient</th>
+                <th scope="col">Parameter update direction</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-on={g > 0 || undefined}>
+                <td>Positive</td>
+                <td>Decrease the parameter</td>
+              </tr>
+              <tr data-on={g < 0 || undefined}>
+                <td>Negative</td>
+                <td>Increase the parameter</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div className="lv-row s3-choices" role="group" aria-label="Parameter">
+        <span className="lr-pick-label">Update</span>
+        {S2_PARAMS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            className="lv-btn p22-btn-sm"
+            aria-pressed={pid === id}
+            onClick={() => choose(id)}
+            data-control={`s32-p:${id}`}
+          >
+            {id.startsWith('w') ? 'a weight' : 'a bias'}: {pName(param(id))}
+          </button>
+        ))}
+        <span className="s3-sep" aria-hidden="true" />
+        <button
+          type="button"
+          className="lv-btn lv-btn-primary p22-btn-sm"
+          aria-pressed={applied}
+          disabled={applied}
+          onClick={() => {
+            setApplied(true);
+            setT(0);
+            setSel('new');
+          }}
+          data-control="s32-apply"
+        >
+          Apply the update
+        </button>
+        <button
+          type="button"
+          className="lv-btn p22-btn-sm"
+          disabled={!applied}
+          onClick={() => {
+            setApplied(false);
+            setT(0);
+          }}
+          data-control="s32-before"
+        >
+          ↺ Before the update
+        </button>
+      </div>
+      <div className="s3-stage s3-stage-even s3-eqrow">
+        <div>
           <UpdateEquation
             p={p}
             before={before}
@@ -207,110 +357,73 @@ export function S2Update() {
             name="s32"
             showNew={applied}
           />
-          <UpdateExplain
-            p={p}
-            sel={sel}
-            before={before}
-            grad={g}
-            lr={ETA}
-            after={after}
-            houses={houses}
-            name="s32"
-          />
           <Tex
             block
             name="s32-sub"
             tex={`${n}^{\\text{new}} = ${tn(before, 4)} - ${ETA}\\times ${tp(g)} = ${applied ? tn(after, 6) : '\\;?'}`}
           />
-          <p className="s3-roles" data-value="s32-roles">
-            <span>
-              <strong>Backpropagation</strong> calculates ∂L/∂θ
-            </span>
-            <span aria-hidden="true">→</span>
-            <span>
-              <strong>gradient descent</strong> uses it to change θ
-            </span>
-          </p>
         </div>
+        <UpdateExplain
+          p={p}
+          sel={sel}
+          before={before}
+          grad={g}
+          lr={ETA}
+          after={after}
+          houses={houses}
+          name="s32"
+          notes={notes}
+        />
+      </div>
+      <LiveNet
+        name="s32-net"
+        layers={shown}
+        prev={NET}
+        mode="weight"
+        lossText={fx(done ? ev1.mse : base.mse)}
+        sel={pid}
+        onSel={choose}
+        highlight={marks}
+        height={420}
+        big
+        label={`The network ${done ? `after updating ${pName(p)} to ${fx(after, 4)}` : 'before the update'}: weights on the connections, biases under the neurons`}
+      />
+      <div className="s3-stage s3-stage-even s3-after" data-value="s32-after" data-on={done || undefined}>
+        <HouseBars
+          name="s32-bars"
+          title="Predicted vs Actual House Prices, before and after the update"
+          series={[
+            {
+              key: 'before',
+              label: done ? 'Prediction before the update' : 'Predicted price',
+              kind: done ? 'before' : 'pred',
+              values: base.preds,
+            },
+            ...(done
+              ? [
+                  {
+                    key: 'after',
+                    label: 'Prediction after the update',
+                    kind: 'pred' as const,
+                    values: ev1.preds,
+                  },
+                ]
+              : []),
+            { key: 'actual', label: 'Actual price', kind: 'actual', values: ACTUAL },
+          ]}
+        />
         <div className="s3-aside">
-          <div className="s3-row">
-            <button
-              type="button"
-              className="lv-btn p22-btn-sm"
-              aria-pressed={!applied}
-              onClick={() => setApplied(false)}
-              data-control="s32-before"
-            >
-              Before
-            </button>
-            <button
-              type="button"
-              className="lv-btn lv-btn-primary p22-btn-sm"
-              aria-pressed={applied}
-              onClick={() => {
-                setApplied(true);
-                setSel('new');
-              }}
-              data-control="s32-apply"
-            >
-              Apply the update
-            </button>
-          </div>
-          <LiveNet
-            name="s32-net"
-            layers={applied ? upd : NET}
-            prev={NET}
-            mode="weight"
-            trace={shown.traces[house]}
-            lossText={fx(shown.mse)}
-            sel={pid}
-            onSel={choose}
-            highlight={marks}
-            height={280}
-            label={`The network ${applied ? `after updating ${pName(p)} to ${fx(after, 4)}` : 'before the update'}`}
+          <LossBox
+            a={base.mse}
+            b={ev1.mse}
+            changed={done}
+            name="s32-box"
+            idle="Apply the update: the network recalculates all three predictions and the loss."
           />
-          <HousePicker value={house} set={setHouse} name="s32" />
-          <table className="lv-table lv-small" data-value="s32-table">
-            <thead>
-              <tr>
-                <th scope="col" />
-                {HOUSES.map((h) => (
-                  <th key={h.id} scope="col" className="num">
-                    ŷ {h.area} m²
-                  </th>
-                ))}
-                <th scope="col" className="num">
-                  L
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr className={applied ? undefined : 's3-row-on'}>
-                <th scope="row">before</th>
-                {base.preds.map((v, i) => (
-                  <td key={i} className="num">
-                    {fx(v, 2)}
-                  </td>
-                ))}
-                <td className="num">{fx(base.mse)}</td>
-              </tr>
-              <tr className={applied ? 's3-row-on' : undefined}>
-                <th scope="row">after</th>
-                {ev1.preds.map((v, i) => (
-                  <td key={i} className="num" data-value={`s32-y1-${i}`}>
-                    {applied ? fx(v, 2) : '?'}
-                  </td>
-                ))}
-                <td className="num" data-value="s32-L1">
-                  {applied ? fx(ev1.mse) : '?'}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          {applied && (
+          {done && (
             <p className="p21-hint" data-value="s32-all">
-              The same rule updates all fifteen weights and biases at once — one gradient-descent step: L{' '}
-              <Change a={base.mse} b={all.mse} />
+              Only {pName(p)} changed here. One full gradient-descent step updates all fifteen weights and
+              biases at once with the same rule: L <Change a={base.mse} b={all.mse} />
             </p>
           )}
         </div>

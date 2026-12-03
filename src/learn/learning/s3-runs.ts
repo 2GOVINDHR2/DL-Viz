@@ -15,7 +15,7 @@ export const NET: Layer[] = START_NETS.n2221;
 export const DATA = housesData();
 /** The learning rate of slide 2's and slide 5's update (chosen before the update). */
 export const ETA = 0.0002;
-/** Iterations of each slide-4 run. */
+/** Iterations of each slide-3 run. */
 export const ITERS = 200;
 
 export const param = (id: string): ParamRef => paramRefs().find((p) => p.id === id)!;
@@ -49,14 +49,6 @@ export function firstUpdate(lr: number): Iter {
   return it;
 }
 
-/** The loss along one parameter with all the others at their starting values (engine probes). */
-export function paramCurve(p: ParamRef, lo: number, hi: number, n = 61): { x: number; L: number }[] {
-  return Array.from({ length: n }, (_, i) => {
-    const v = lo + ((hi - lo) * i) / (n - 1);
-    return { x: v, L: evaluate(withParam(NET, p, v)).mse };
-  });
-}
-
 /* ------------------------------------------------------------------ slide 1 */
 
 /** A "nice" step (1, 2 or 5 × a power of ten) at or below x. */
@@ -78,29 +70,37 @@ export function choicesFor(p: ParamRef): number[] {
   return [-2, -1, 1, 2].map((k) => Number(r(w0 + k * s).toFixed(6)));
 }
 
-/* ------------------------------------------------------------------ slide 3: one parameter, any learning rate */
+/* ------------------------------------------------------------------ slide 3: three learning rates */
 
-/** The parameter slide 3 updates. */
-export const S3_PARAM = 'w:R-H1';
-/** Slide 3's slider range (log scale). */
-export const S3_RANGE = [0.00001, 0.001] as const;
+/**
+ * Slide 3's three learning rates, chosen from engine sweeps of 200-iteration runs from the starting parameters
+ * (ADR-133). Their labels describe what the engine's runs do, which the tests check:
+ * - 0.00001: the loss falls at every iteration, but slowly (11.174 → 4.847);
+ * - 0.0002: the loss falls at every iteration and furthest (→ 1.927);
+ * - 0.0004: the loss rises on about half the iterations and ends above its start (overshooting).
+ */
+export const P3_RATES = [
+  { id: 'small', name: 'Small', lr: 0.00001 },
+  { id: 'suitable', name: 'Suitable', lr: 0.0002 },
+  { id: 'large', name: 'Large', lr: 0.0004 },
+] as const;
+export type P3Id = (typeof P3_RATES)[number]['id'];
 
-/** One update of a single parameter at a rate, the others held: the engine's gradient at the start, fixed. */
-export function singleUpdate(p: ParamRef, lr: number) {
-  const g = valueOf(p, firstUpdate(ETA).grads);
-  const w0 = valueOf(p, NET);
-  const w1 = w0 - lr * g;
-  const layers = withParam(NET, p, w1);
-  const ev = evaluate(layers);
-  // The gradient at the new position: a fresh backward pass on the updated network (the engine's).
-  const gNew = ev.traces.reduce((a, t) => a + houseGrad(t, p), 0) / ev.traces.length;
-  return { g, w0, w1, layers, ev, gNew };
+/** The size of each update, ‖Δθ‖ over all fifteen parameters (from the engine's before/after records). */
+export function updateSizes(t: Trainer): number[] {
+  const flat = (ls: Layer[]) => ls.flatMap((l) => [...l.w.flat(), ...l.b]);
+  return t.history.map((h) => {
+    const a = flat(h.before);
+    const b = flat(h.after);
+    return Math.sqrt(a.reduce((s, v, i) => s + (b[i] - v) ** 2, 0));
+  });
 }
 
-/* ------------------------------------------------------------------ slide 4: learning-rate runs */
-
-/** Slide 4's slider range (log scale). */
-export const S4_RANGE = [0.000001, 0.01] as const;
+/** The first iteration at which a run's loss is at or below `L` (null if never). */
+export function reachedAt(losses: number[], L: number): number | null {
+  const i = losses.findIndex((v) => v <= L);
+  return i < 0 ? null : i;
+}
 
 /** A training run of `ITERS` iterations at a rate, from the starting parameters. */
 export function trainRun(lr: number, iters = ITERS): Trainer {

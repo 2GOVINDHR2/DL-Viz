@@ -1834,3 +1834,50 @@ Also clarified:
 - **Tests.**
   - `learning-stage3-claims.test.ts` rewritten (14 tests; 27 with `learning-stage3-train.test.ts`).
   - `learning-stage3.spec.ts` rewritten (13 tests): navigation; slides 1–5 against independent engine computations in the test; the Training Lab; axe in both themes; layout at five widths.
+
+## ADR-133 — 2026-12-03 — Stage 3 refined: clearer comparisons, a legible update, engine-chosen rates and a loss landscape
+- **Decision (requested).** A focused refinement of ADR-132's five slides, not a redesign.
+  - Slides 1–4 change as specified. Slide 4 is renamed "Exploring the learning-rate landscape".
+  - Slide 5, the Training Lab, the engine, `train.ts`, `gradients.ts` and Stages 1–2 are unchanged: no diff in `s3-cycle.tsx`, `TrainingLab.tsx`, `train.ts`, `gradients.ts`, `Stage1.tsx` or `Stage2.tsx`.
+- **Shared pieces (`s3-ui.tsx`).**
+  - `HouseBars`: "Predicted vs Actual House Prices" as grouped bars, one group per house, with a y-axis in ₹ lakh and a legend. Hovering or focusing a bar shows its value; hovering or focusing a house shows the prediction, actual price and absolute error. The house groups and bars are focusable. Values are passed in from the engine, so the tooltips always show the latest computation. Replaces `PredBars`.
+  - `LossBox`: L before → after with the difference, coloured green, red or neutral from `b < a`, `b > a` or no change. The colour transition is turned off under reduced motion.
+  - `LossChart`: loss per iteration on a log axis, with axis labels and an emphasised run. Written for these slides because `RunsChart`'s fixed viewBox makes its text oversized at full width; `RunsChart` is unchanged.
+  - `UpdateExplain`: gained an optional `notes` override (slide 2's wording). Slide 5 passes none, so its text is unchanged.
+  - `LiveNet` gained an opt-in `big` (larger maximum size; dimmed elements stay readable at 62 % opacity). Default unchanged.
+- **Slide 1.** The bars (original prediction when changed, current prediction, actual price) with hover and focus inspection. A two-sentence reading guide. The loss box coloured by the engine's result.
+- **Slide 2.**
+  - A four-step introduction ending "Backpropagation calculates gradients. Gradient descent uses those gradients to update weights and biases."
+  - Why the gradient is subtracted: a sentence and a positive/negative table, with the selected parameter's row marked.
+  - Each factor's explanation answers its question (starting value, update size, how L changes, amount of change, resulting value). Biases are explained as part of the computation.
+  - The equation and explanation sit above a full-width network (420 high, about 1.2× the earlier labels). The house picker is removed: the network shows weights and biases, and the predictions cover all three houses.
+  - "Apply the update" animates the parameter from its old to the engine's new value (900 ms, instant under reduced motion). The before/after/actual bars and the coloured loss box then appear automatically. The table is removed.
+- **Slide 3.** No network. Three runs of 200 iterations from the starting parameters at rates chosen from an engine sweep of 0.000005–0.001:
+
+  | η | Loss after 200 | What the losses show |
+  |---|---|---|
+  | 0.00001 | 4.847 | falls at every iteration, slowly |
+  | 0.0002 | 1.927 | falls at every iteration, furthest |
+  | 0.0004 | 20.632 | rises on 103 iterations, peaks at 408 and ends above its start |
+
+  - One loss chart (selected run emphasised), with η, initial and final L, rises, the first update size ‖Δθ‖ from the engine's before/after records, and a reading computed from the runs.
+  - For the slow run, the reading adds the iteration at which the suitable run reached the same loss.
+  - Divergence is never claimed: none of the runs diverges.
+- **Slide 4.** An illustrative landscape, kept out of the engine (`s3-landscape.ts`): L(w) = ¼w⁴ − w² + 0.3w + 2, L′(w) = w³ − 2w + 0.3.
+  - **Critical points** (bisection, |L′| < 1e-12):
+    - global minimum w = −1.4840, L = 0.5650;
+    - ridge w = 0.1517;
+    - local minimum w = 1.3322, L = 1.4123.
+  - **Updates:** w ← w − η L′(w), recalculated at every position, at most 100 updates. A run counts as settled when |Δw| < 1e-4.
+  - **Validated** for every slider position (η 0.005–0.5, log, 201 positions) × the four starts (−2.2, −0.6, 0.6, 2.2): |w| ≤ 2.17 inside the plotted [−2.5, 2.5], so nothing diverges.
+  - **Behaviours:**
+    - η 0.01 from −2.2: still moving after 100 updates.
+    - η 0.1 from −2.2: settles at the global minimum in 12 updates.
+    - η 0.45 from −0.6: oscillates across the minimum, 99 crossings.
+    - η 0.1 from 2.2: settles in the local minimum.
+  - **Controls:** four "Try" presets, a slider, η presets, start buttons, Start/Pause/Resume, Step, Reset, and inspection of any update.
+  - **The relationship is explicit:** a causal chain (learning rate → update size → weight → computation → predictions → loss) and the statement that the curve does not change with η.
+- **Removed.** `PredBars`, `StepCurve`, `S3Rate`, `S4Experiment`; `S3_PARAM`, `S3_RANGE`, `S4_RANGE`, `singleUpdate`, `paramCurve`; 20 unused CSS rules.
+- **Tests.**
+  - `learning-stage3-claims.test.ts`: slide 3's runs, readings and update sizes; slide 4's derivative, critical points, update rule, the boundedness grid and the four behaviours (33 tests with `learning-stage3-train.test.ts`).
+  - `learning-stage3.spec.ts`: slides 1–4 rewritten. Bar values and tooltips against the engine, by hover and by keyboard focus; the box states. Slide 2's factors, apply, automatic bars and loss box, and no house picker. Slide 3's runs against independent `Trainer` runs. Slide 4's every update against the formula written out in the test, plus play/pause/resume/step/reset, the four behaviours and the curve unchanged by η. Slide 5, the Training Lab, axe in both themes and layout at five widths are kept.

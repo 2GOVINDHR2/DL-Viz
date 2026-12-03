@@ -1858,11 +1858,6 @@
   stroke: var(--lv-input);
   stroke-width: 2.5;
 }
-.s3-tangent {
-  stroke: var(--lv-bias);
-  stroke-width: 2;
-  stroke-dasharray: 6 4;
-}
 .s3-dot {
   fill: var(--lv-muted);
 }
@@ -1873,17 +1868,6 @@
 }
 .s3-dot-cur {
   fill: var(--lv-weight);
-}
-.s3-dot-tan {
-  fill: var(--lv-bias);
-}
-.s3-bar {
-  fill: var(--lv-input);
-  opacity: 0.85;
-}
-.s3-target {
-  stroke: var(--lv-text);
-  stroke-width: 3;
 }
 .s3-boxed {
   display: inline-block;
@@ -2051,13 +2035,6 @@
   stroke: var(--lv-incorrect);
   stroke-width: 3;
 }
-.s3-key-tan {
-  border-top: 3px dashed var(--lv-bias);
-}
-.s3-key-gap {
-  width: 14px;
-  border-top: 3px solid var(--lv-incorrect);
-}
 .s3-dotkey {
   display: inline-block;
   width: 11px;
@@ -2084,33 +2061,12 @@
   font-size: 1.04em;
 }
 /* ================================================================== Stage 3, five slides (ADR-132) */
-.s3-bar-ref {
-  fill: none;
-  stroke: var(--lv-muted);
-  stroke-width: 2;
-  stroke-dasharray: 4 3;
-}
-.s3-bar-err {
-  font-family: var(--lv-mono);
-  font-size: 12px;
-  fill: var(--lv-muted);
-}
 .s3-swatch {
   display: inline-block;
   width: 12px;
   height: 12px;
   margin: 0 3px 0 8px;
   vertical-align: middle;
-}
-.s3-swatch-bar {
-  background: var(--lv-input);
-}
-.s3-swatch-ref {
-  border: 2px dashed var(--lv-muted);
-}
-.s3-key-target {
-  width: 18px;
-  border-top: 3px solid var(--lv-text);
 }
 .s3-chain-line {
   margin: 0;
@@ -2204,13 +2160,6 @@
   margin: var(--lv-s3) 0 0;
   font-size: 0.9rem;
 }
-.s3-lr-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--lv-s2) var(--lv-s4);
-  margin-bottom: var(--lv-s3);
-}
 .s3-slider {
   display: flex;
   align-items: center;
@@ -2233,52 +2182,12 @@
   font-size: 0.8rem;
   color: var(--lv-muted);
 }
-.s3-runs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--lv-s3);
-  align-items: stretch;
-  margin-bottom: var(--lv-s3);
-}
-.s3-run {
-  display: grid;
-  gap: var(--lv-s2);
-  align-content: start;
-  padding: var(--lv-s3);
-  border: 1px solid var(--lv-border);
-  border-radius: var(--lv-radius);
-  background: var(--lv-surface);
-  min-width: 260px;
-}
-.s3-run[data-locked] {
-  background: var(--lv-surface-2);
-}
-.s3-run-head {
-  margin: 0;
-  font-weight: 700;
-}
-.s3-run-lock {
-  font-weight: 400;
-  font-family: var(--lv-mono);
-  font-size: 0.85rem;
-}
 .s3-run-dot {
   display: inline-block;
   width: 11px;
   height: 11px;
   border-radius: 50%;
   vertical-align: middle;
-}
-.s3-run-add {
-  align-self: center;
-}
-.s3-chart-empty {
-  min-height: 160px;
-  display: grid;
-  place-items: center;
-}
-.s3-summary {
-  margin-top: var(--lv-s3);
 }
 .s3-cycle-bar {
   display: flex;
@@ -2328,4 +2237,299 @@
   border-color: var(--lv-accent);
   color: var(--lv-text);
   font-weight: 700;
+}
+/* ================================================================== Stage 3 refinement (ADR-133) */
+.s3-plot-title {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+/* Grouped house-price bars, inspectable by hover or focus. */
+.s3-hbars svg {
+  max-width: 640px;
+}
+.s3-hbars-box {
+  position: relative;
+  max-width: 640px;
+}
+.s3-hb-bg {
+  fill: transparent;
+  rx: 6px;
+}
+.s3-hb-group {
+  outline: none;
+}
+.s3-hb-group[data-on] .s3-hb-bg {
+  fill: color-mix(in srgb, var(--lv-focus) 9%, transparent);
+}
+.s3-hb-group:focus-visible .s3-hb-bg {
+  stroke: var(--lv-focus);
+  stroke-width: 2.5;
+}
+.s3-hb {
+  outline: none;
+  transition:
+    y 0.45s ease,
+    height 0.45s ease;
+}
+.s3-hb-pred {
+  fill: var(--lv-input);
+}
+.s3-hb-before {
+  fill: color-mix(in srgb, var(--lv-input) 22%, var(--lv-surface));
+  stroke: var(--lv-input);
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+}
+.s3-hb-actual {
+  fill: color-mix(in srgb, var(--lv-text) 38%, var(--lv-surface));
+}
+.s3-hb[data-on],
+.s3-hb:focus-visible {
+  stroke: var(--lv-focus);
+  stroke-width: 3;
+  stroke-dasharray: none;
+}
+.s3-hb-name {
+  font-weight: 700;
+  fill: var(--lv-text);
+}
+.s3-hb-sw-pred {
+  background: var(--lv-input);
+}
+.s3-hb-sw-before {
+  background: color-mix(in srgb, var(--lv-input) 22%, var(--lv-surface));
+  border: 2px dashed var(--lv-input);
+}
+.s3-hb-sw-actual {
+  background: color-mix(in srgb, var(--lv-text) 38%, var(--lv-surface));
+}
+.s3-hb-legend {
+  font-size: 0.85rem;
+  color: var(--lv-text);
+}
+.s3-tip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 10px));
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 10px;
+  border: 1px solid var(--lv-border);
+  border-radius: 8px;
+  background: var(--lv-surface);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+  font-size: 0.82rem;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 3;
+}
+.s3-bars-help {
+  margin: 0;
+  max-width: 640px;
+}
+/* The loss box: green when L fell, red when it rose, neutral otherwise (state from the engine's numbers). */
+.s3-lossbox {
+  margin-top: var(--lv-s2);
+  padding: var(--lv-s2) var(--lv-s3);
+  border: 2px solid var(--lv-border);
+  border-radius: 8px;
+  background: var(--lv-surface);
+  transition:
+    background-color 0.4s ease,
+    border-color 0.4s ease;
+}
+.s3-lossbox[data-state='down'] {
+  border-color: var(--lv-correct);
+  background: color-mix(in srgb, var(--lv-correct) 14%, var(--lv-surface));
+}
+.s3-lossbox[data-state='up'] {
+  border-color: var(--lv-incorrect);
+  background: color-mix(in srgb, var(--lv-incorrect) 13%, var(--lv-surface));
+}
+.s3-lossbox p {
+  margin: 0;
+}
+.s3-lossbox-v {
+  font-weight: 600;
+}
+.s3-lossbox-read {
+  margin-top: 4px !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .s3-lossbox,
+  .s3-hb {
+    transition: none;
+  }
+}
+/* Slide 2: the introduction, why the gradient is subtracted, and a large network. */
+.s3-intro-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--lv-s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: s3i;
+  font-size: 0.9rem;
+}
+.s3-intro-steps li {
+  counter-increment: s3i;
+  padding: var(--lv-s2);
+  border: 1px solid var(--lv-border);
+  border-radius: 8px;
+  background: var(--lv-surface);
+}
+.s3-intro-steps li::before {
+  content: counter(s3i) ' ';
+  font-weight: 700;
+  color: var(--lv-accent);
+}
+.s3-why {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--lv-s3) var(--lv-s4);
+  align-items: start;
+  margin-top: var(--lv-s3);
+}
+.s3-why-title {
+  margin: 0;
+  font-weight: 700;
+}
+.s3-why-table tr[data-on] td {
+  font-weight: 700;
+  background: color-mix(in srgb, var(--lv-focus) 10%, transparent);
+}
+.s3-sep {
+  flex: 0 0 var(--lv-s3);
+}
+.s3-eqrow {
+  margin-top: 0;
+}
+.s3-live-big .p22-net {
+  max-height: 460px;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+.s3-after {
+  margin-top: var(--lv-s3);
+}
+/* Slides 3–4: a dominant chart with its numbers beside it. */
+.s3-stage-chart {
+  grid-template-columns: minmax(0, 2.3fr) minmax(260px, 1fr);
+}
+.s3-losschart svg,
+.s3-land svg {
+  max-width: none;
+}
+.s3-points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--lv-s4);
+  margin: 0;
+  padding-left: 1.1em;
+  font-size: 0.92rem;
+}
+.s3-causal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 0;
+  margin: var(--lv-s2) 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.s3-causal li {
+  padding: 3px 10px;
+  border: 1px solid var(--lv-border);
+  border-radius: 999px;
+  background: var(--lv-surface);
+}
+.s3-causal li:first-child {
+  border-color: var(--lv-weight);
+}
+.s3-causal li:last-child {
+  border-color: var(--lv-input);
+}
+.s3-causal li + li::before {
+  content: '→';
+  margin: 0 8px 0 -4px;
+  color: var(--lv-muted);
+}
+.s3-land-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--lv-s3);
+}
+.s3-land-intro p {
+  margin: 0;
+}
+.s3-land-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.s3-land-controls .s3-choices {
+  margin-block: 4px;
+}
+.s3-badge {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border: 1px solid var(--lv-border);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--lv-muted);
+}
+.s3-land-min {
+  stroke: var(--lv-muted);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 4;
+}
+.s3-land-label {
+  font-size: 13px;
+  fill: var(--lv-muted);
+}
+.s3-land-step {
+  stroke: var(--lv-weight);
+  stroke-width: 1.8;
+}
+.s3-land-step[data-on] {
+  stroke-width: 3.2;
+}
+.s3-land-head {
+  fill: var(--lv-weight);
+}
+.s3-land-dot {
+  fill: var(--lv-weight);
+}
+.s3-land-cur {
+  fill: var(--lv-focus);
+  stroke: var(--lv-surface);
+  stroke-width: 2.5;
+}
+.s3-land-dw {
+  stroke: var(--lv-bias);
+  stroke-width: 3;
+}
+@media (max-width: 1100px) {
+  .s3-intro-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .s3-why,
+  .s3-land-intro,
+  .s3-stage-chart {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* On the large network every weight and bias stays readable: what is not highlighted fades only a little. */
+.s3-live-big .p21-dim {
+  opacity: 0.62;
+}
+.s3-plot .s3-legend svg {
+  width: 28px;
+  max-width: 28px;
+}
+.s3-land-dw-head {
+  fill: var(--lv-bias);
 }
