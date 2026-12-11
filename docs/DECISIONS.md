@@ -1939,3 +1939,62 @@ Rates are unchanged (0.00001 / 0.0002 / 0.0004), confirmed by a new 14-rate swee
 | 0.0004 | 20.632 (peak 408.26 at iteration 4) | — | 191 of 199 | 0.1115 |
 
 "Alternating" is said only when the loss reverses direction on at least 75 % of iterations; no run diverges. `LossChart` (used only here) gained optional fixed axes.
+
+## ADR-136: The final experiment — build and train your own neural network
+
+**Route.** `#/learning/build-a-network` (page `buildNetwork`, nav "Build a Network", after the Training Lab). The code is in `src/learn/final/` (`net.ts` model, `BuildNetwork.tsx` page, `final.css`). No other experiment, stage, the Training Lab or shared component changed behaviour. The only engine change is an added generator, `moons()` in `core/engine/datasets.ts`; no existing generator or protocol was touched.
+
+**Flow.** Choose a pattern → build the network → train → watch the boundary → experiment again. The decision boundary is the large primary panel.
+
+**The model (`net.ts`), all on the engine's `TrainingSession`.**
+- **Network.** 2 inputs → the learner's hidden layers (tanh) → 1 sigmoid output. Binary cross-entropy, Adam, full batch, no shuffling.
+- **Update.** One update = one pass over every point with the engine's per-example forward and backward passes, then one parameter step.
+- **Boundary.** The regions and the boundary are `session.predict` over a grid covering the data's square (44² cells; 32² above 1200 parameters). The line is `contourSegments(grid, 0.5)`. The initial boundary is shown before training.
+- **Fresh networks.** Any change to the dataset or architecture, and "Start a new experiment", create a new session with a new seed: fresh random connections and a fresh boundary. No predictions carry over.
+
+**Datasets.** 120 points each, from the engine's seeded generators: two groups `gaussians(…, 3)`, XOR `xorClusters(…, 0.25)`, circles `circles`, two moons `moons(…, 0.1)` (new).
+
+**Limits (from profiling the engine at 120–160 points).**
+
+| Hidden layers | Params | ms per update |
+|---|---|---|
+| [8,8] | 105 | ~4 |
+| [16,16,16] | 609 | ~15 |
+| [32×4] | 3297 | ~25 |
+| [32×5] | 4353 | ~42 |
+
+So: at most 5 layers, 32 neurons per layer, and 3400 weights and biases in total. Four full layers fit; a fifth layer on top of them is refused. Each refusal shows a plain-language reason.
+
+**Training controls.** One Train button, plus Stop / Continue and Start a new experiment. Training runs in `requestAnimationFrame`:
+- 1 update per frame for the first 150 updates, so the boundary can be watched forming; then 3 per frame up to update 600; after that, as many as fit in 12 ms.
+- A costly grid redraw gets a frame of its own.
+- Measured with the largest allowed network: median frame about 20 ms, and Stop answers within one frame.
+
+**Stopping rule (`Stopper`), from real results.**
+- **Learned:** every point on the correct side for 30 consecutive updates.
+- **Stopped improving:** 250 updates in which neither the loss fell by 1 % nor the number of wrong points went down.
+- **Safety limit:** 4000 updates; the message says it was still improving and offers to continue.
+
+Engine runs at the balanced step size:
+
+| Network | Linear | XOR | Circles | Moons |
+|---|---|---|---|---|
+| none | learned 33 | stuck 300 (59 wrong) | stuck 327 (45) | stuck 617 (17) |
+| [2] | learned | learned 104 | stuck 391 (16) | stuck 333 (18) |
+| [4] | learned 38 | learned 65 | learned 250 | learned 246 |
+| [8,8] | learned 30 | learned 43 | learned 60 | learned 141 |
+| [32×4] | learned 31 | learned 37 | learned 48 | learned 61 |
+
+**More training options** (collapsed by default):
+- Adjustment size: Smaller / Balanced / Larger (Adam step 0.01 / 0.03 / 0.1). A change applies from the next update, resuming the same network from its checkpoint.
+- "Continue training" after the network stopped improving or hit the limit.
+- Nothing else is exposed: no epochs, optimisers, batches or initialisation.
+
+**Interpretation.**
+- Group A points are circles and group B squares, in two distinct colours; points on the wrong side get a red ring.
+- Region colour strength follows the network's certainty.
+- A compact legend, and one status sentence that reflects the actual outcome. For a stalled network without hidden layers it also says it can only draw a straight boundary.
+
+**Tests.**
+- Unit, `tests/unit/final-experiment.test.ts` (18 tests): datasets; limits; that the engine's parameter shapes match the built network; seeds; step sizes; the outcomes in the table above; and the stopping rule itself.
+- e2e, `tests/e2e/final-experiment.spec.ts` (9 tests): compares the page's misclassified points (exact) and boundary (within 2 segments) with an independent engine replay at the same seed and update count, after dataset changes, builder changes, training, stop/continue and reset. Also covers options, responsiveness with the largest network, axe in light and dark, and layout from 1024 to 1920 px.

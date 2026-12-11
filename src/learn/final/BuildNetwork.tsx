@@ -167,7 +167,14 @@ export function BuildNetwork() {
         <section className="fx-main" aria-label="Decision boundary">
           <Boundary dataset={dataset} grid={grid} wrong={wrong} />
           <Legend />
-          <p className="fx-say" role="status" aria-live="polite" data-value="fx-message" data-phase={phase}>
+          <p
+            className="fx-say"
+            role="status"
+            aria-live="polite"
+            data-value="fx-message"
+            data-phase={phase}
+            data-updates={updates}
+          >
             {message(phase, wrong.length, hidden, updates)}
           </p>
         </section>
