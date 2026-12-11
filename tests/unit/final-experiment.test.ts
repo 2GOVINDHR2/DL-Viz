@@ -286,7 +286,10 @@ describe('training stops for real reasons', () => {
     const s4 = new Stopper({ settles: false });
     n = 0;
     o = null;
-    while (!o) ((o = s4.next({ updates: n, loss: n < 100 ? Math.pow(0.97, n) : 0.05, wrong: [] })), n++);
+    while (!o) {
+      o = s4.next({ updates: n, loss: n < 100 ? Math.pow(0.97, n) : 0.05, wrong: [] });
+      n++;
+    }
     expect(o).toBe('stuck');
     expect(n).toBeGreaterThan(STOP.settle);
   });

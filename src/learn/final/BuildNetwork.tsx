@@ -489,8 +489,8 @@ export function BuildNetwork() {
                     data-value="fx-compare-summary"
                     data-verdict={comparison.verdict}
                   >
-                    {comparison.change}: {comparison.fixed.length}{' '}
-                    {comparison.fixed.length === 1 ? 'point' : 'points'} now correct
+                    {comparison.change.charAt(0).toUpperCase() + comparison.change.slice(1)}:{' '}
+                    {comparison.fixed.length} {comparison.fixed.length === 1 ? 'point' : 'points'} now correct
                     {comparison.broke.length > 0 && `, ${comparison.broke.length} newly on the wrong side`}.
                   </p>
                 )}

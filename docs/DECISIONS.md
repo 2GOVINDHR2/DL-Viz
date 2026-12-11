@@ -1998,3 +1998,74 @@ Engine runs at the balanced step size:
 **Tests.**
 - Unit, `tests/unit/final-experiment.test.ts` (18 tests): datasets; limits; that the engine's parameter shapes match the built network; seeds; step sizes; the outcomes in the table above; and the stopping rule itself.
 - e2e, `tests/e2e/final-experiment.spec.ts` (9 tests): compares the page's misclassified points (exact) and boundary (within 2 segments) with an independent engine replay at the same seed and update count, after dataset changes, builder changes, training, stop/continue and reset. Also covers options, responsiveness with the largest network, axe in light and dark, and layout from 1024 to 1920 px.
+
+## ADR-137: The final experiment redesigned — an open workspace on two slides
+
+**Context.** ADR-136 built the experiment as one long page. The redesign asks for an open-ended workspace: choose a pattern, build a network, see its untrained boundary, train it, understand the result, and try again. The decision boundary and the network diagram are the two main visuals. Scope stays the same: only this experiment and the engine support it needs.
+
+**Two slides.**
+- **Slide 1, "Choose a pattern":** five cards in one row at desktop widths (Two groups, XOR, Circles, Two moons, Spiral).
+  - Each card's preview is drawn from that dataset's actual training points.
+  - Cards have gentle depth and lift on hover (perspective plus `translateY`/`rotateX`). The preview's points are not distorted.
+  - Reduced motion turns the transforms and the slide transition off.
+- **Slide 2, the workspace:**
+  - The boundary chart (largest) and the "Your network" panel sit side by side, with no tabs.
+  - A compact pattern bar has "Change pattern". Choosing the same pattern again keeps the experiment; a different one starts afresh.
+
+**Spiral.** `twoSpirals(n, seed, turns = 1.5, noise = 0.03)` in `src/core/engine/datasets.ts`.
+- 160 points, seed 9, radius at most 1.2 plus noise. The existing `spiral()` generator is untouched.
+- Validated with the stopping rule below; "new" means wrong among 40 unseen points:
+
+| Network | Result |
+|---|---|
+| none | stopped improving, 46 wrong |
+| [4] | stopped improving, 10–23 wrong |
+| [8] | seed 1 learned (830 updates); seeds 2–3 stopped at 9 wrong |
+| [16] | learned, ~550 updates |
+| [8,8] | learned, ~300 updates |
+| [16,16] | learned, ~200 updates |
+| [16,16,16] | learned, ~130 updates; 0–1 new points wrong |
+
+**Architecture changes create a fresh network.**
+- Every change builds a new `TrainingSession` with the next seed and shows that network's real initial predictions, labelled "Before training".
+- Nothing trains automatically. The diagram and the chart always come from the same model.
+- Limits are unchanged (5 layers, 32 neurons, 3400 weights and biases), with plain-language reasons.
+
+**Training sessions and stopping.**
+- Train, Pause, and Resume training continue the same run.
+- After a run ends, "Continue training" runs another bounded session on the same network. "Start over" makes the same structure from new random connections.
+- `Stopper` (`STOP` in `net.ts`):
+  - **Learned:** every point correct for 30 updates.
+  - **Stopped improving:** no 1 % loss gain and no fewer wrong points for **400** updates. This was 250; 400 avoids stopping spiral networks that are still slowly improving.
+  - **Safety limit:** **3000** updates *per session*. This was 4000 overall. The message says the network was still improving.
+- A continued session on a network that already gets every point right uses `settles: false`, so it doesn't "learn" instantly. Its message says nothing about further improvement.
+
+**Feedback (`src/learn/final/feedback.ts`).** Each message describes the result, explains it, and gives at most one suggestion with its reason. The decision stays with the learner. Diagnoses are chosen only from evidence:
+- **learned;**
+- **safety limit, still improving:** "went from X to Y";
+- **mostly ambiguous points:** at least 4 of a point's 5 nearest neighbours are in the other group. The message says this is a property of the data;
+- **close:** at most max(3, 5 %) wrong;
+- **no hidden layer:** it can only draw a straight line;
+- **very few neurons:** suggest a few more, with the reason;
+- **otherwise stalled:** suggest another layer or Start over.
+
+**Comparison.**
+- When a network is replaced after training, the trained one is kept as the previous attempt (structure, boundary and wrong points).
+- After the new one trains, the side-by-side view opens automatically (a switch below 1200 px). It shows both attempts on the same points and scale, with the architecture change, points now correct (green ring), points newly wrong, and a verdict: better / similar / worse, using a margin of max(2, 3 %).
+- The message accepts that a bigger network may not help. Nothing is chosen automatically.
+
+**Using the trained network.**
+- "Test with your own points": click, or use the keyboard (arrows plus Enter), to place up to 12 diamonds showing the predicted group and how sure it is (`predictAt`).
+- "Try new points": 40 unseen points from the same generator (seed + 1000 + round), as hollow markers, with a count of how many are correct.
+- Neither ever becomes training data or triggers training.
+
+**Discoverability.**
+- Each control carries a short, permanent explanation (train row, builder, options).
+- A one-time hint appears next to the control at first use: neurons, layers, continue, start over, test points, new points.
+- There are no pop-ups or modal tours.
+
+**Unchanged.** tanh hidden layers, a sigmoid output, binary cross-entropy, full-batch Adam (0.01 / 0.03 / 0.1), and the real `TrainingSession`. No other experiment, stage, the Training Lab or shared component behaviour changed.
+
+**Tests.**
+- `tests/unit/final-experiment.test.ts` (32): datasets, Spiral shape and validation, unseen points, ambiguity, `predictAt`, the stopping rule including `settles: false`, every feedback branch, and comparison.
+- `tests/e2e/final-experiment.spec.ts` (12): every boundary, wrong count, comparison count, test-point probability and unseen count is checked against an independent engine replay with the same seed. Also covers responsiveness with the largest network, axe in light and dark on both slides, and layout from 1024 to 1920 px.
