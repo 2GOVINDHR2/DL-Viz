@@ -1942,7 +1942,7 @@ Rates are unchanged (0.00001 / 0.0002 / 0.0004), confirmed by a new 14-rate swee
 
 ## ADR-136: The final experiment — build and train your own neural network
 
-**Route.** `#/learning/build-a-network` (page `buildNetwork`, nav "Build a Network", after the Training Lab). The code is in `src/learn/final/` (`net.ts` model, `BuildNetwork.tsx` page, `final.css`). No other experiment, stage, the Training Lab or shared component changed behaviour. The only engine change is an added generator, `moons()` in `core/engine/datasets.ts`; no existing generator or protocol was touched.
+**Route.** `#/learning/build-a-network` (page `buildNetwork`, nav link "Build" (full title on hover), after the Training Lab; the nav links sit slightly closer below 1200 px so the nine links keep to one row at 1024 px). The code is in `src/learn/final/` (`net.ts` model, `BuildNetwork.tsx` page, `final.css`). No other experiment, stage, the Training Lab or shared component changed behaviour. The only engine change is an added generator, `moons()` in `core/engine/datasets.ts`; no existing generator or protocol was touched.
 
 **Flow.** Choose a pattern → build the network → train → watch the boundary → experiment again. The decision boundary is the large primary panel.
 

@@ -213,8 +213,9 @@ body:has(.lv-root) {
 /* Six pages in the navigation (ADR-119): on narrower desktop windows the links sit closer, so they keep to one row. */
 @media (max-width: 1199px) {
   .lv-nav a {
-    padding: var(--lv-s2) var(--lv-s2);
-    font-size: 0.92rem;
+    /* Nine pages since ADR-136: a little closer still. */
+    padding: var(--lv-s2) 5px;
+    font-size: 0.88rem;
   }
   .lv-header-inner {
     gap: var(--lv-s2);

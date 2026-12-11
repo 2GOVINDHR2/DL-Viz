@@ -153,9 +153,9 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
             <a
               href={href.buildNetwork}
               aria-current={section === 'buildNetwork' ? 'page' : undefined}
-              title="Build a Network · build and train your own neural network"
+              title="Build and Train Your Own Neural Network"
             >
-              Build a Network
+              Build
             </a>
             <label className="lv-small lv-row" style={{ gap: 6, marginLeft: 8 }}>
               <span className="lv-muted">Theme</span>

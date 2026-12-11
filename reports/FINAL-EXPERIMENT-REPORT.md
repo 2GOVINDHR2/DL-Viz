@@ -1,6 +1,6 @@
 # Final Curriculum Experiment — Build and Train Your Own Neural Network
 
-The experiment is at `#/learning/build-a-network`, linked as "Build a Network" in the main navigation. The decision record is ADR-136 in `docs/DECISIONS.md`. Screenshots are in `reports/final-experiment/{light,dark}/`.
+The experiment is at `#/learning/build-a-network`, linked as "Build" in the main navigation. The decision record is ADR-136 in `docs/DECISIONS.md`. Screenshots are in `reports/final-experiment/{light,dark}/`.
 
 ## What the learner does
 
@@ -113,7 +113,8 @@ The contrast the experiment is built around holds: the dataset sets the pattern,
 **Regression:**
 - eslint, tsc and prettier clean;
 - vitest 95 files, 1276 tests, all passed;
-- full Chromium Playwright: see the commit message.
+- full Chromium Playwright: 207 passed, 7 skipped, 1 failed. The failure was the Stage 1 check that the navigation fits on one row at 1024 px; the new nav link had wrapped it. Fixed by labelling the link "Build" (full title on hover) and spacing the links slightly closer below 1200 px.
+- After the fix, every spec that measures the navigation (Stage 1, Stage 3, page 2.3, orientation and Experiment 01 layout, Experiment 03 layout, stripped UI), plus a11y and this experiment's spec, was rerun: 75 passed, 2 skipped (stripped pages).
 
 ## Limitations
 

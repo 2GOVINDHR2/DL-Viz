@@ -34,7 +34,7 @@ test('the navigation offers Home, Orientation, Experiment 01 and Page 2.1, and n
     'Page 2.3',
     'Learning',
     'Training Lab',
-    'Build a Network',
+    'Build',
   ]);
   await expect(nav).not.toContainText(/Level|Learning levels/);
   await expect(page.locator('main')).not.toContainText(/Level [1-4]|learning levels/i);
