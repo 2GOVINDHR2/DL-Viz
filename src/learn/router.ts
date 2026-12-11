@@ -17,6 +17,7 @@ export type Route =
   | { page: 'page23'; passage: number }
   | { page: 'learning'; stage: 1 | 2 | 3; passage: number }
   | { page: 'trainingLab' }
+  | { page: 'buildNetwork' }
   | { page: 'notFound'; path: string };
 
 export function parseRoute(hash: string): Route {
@@ -67,6 +68,8 @@ export function parseRoute(hash: string): Route {
   }
   // The Training Lab (ADR-129): open-ended training, outside the stages.
   if (path === '/learning/training-lab') return { page: 'trainingLab' };
+  // The final experiment: build and train your own neural network (ADR-136).
+  if (path === '/learning/build-a-network') return { page: 'buildNetwork' };
   const m = /^\/level-([1234])\/experiment-(\d\d)$/.exec(path);
   if (m) return { page: 'experiment', level: Number(m[1]) as 1 | 2 | 3 | 4, id: m[2] };
   return { page: 'notFound', path };
@@ -107,6 +110,7 @@ export const href = {
   learning2: (n = 1) => `#/learning/how-networks-learn/stage-2/${n}`,
   learning3: (n = 1) => `#/learning/how-networks-learn/stage-3/${n}`,
   trainingLab: '#/learning/training-lab',
+  buildNetwork: '#/learning/build-a-network',
 };
 
 /**

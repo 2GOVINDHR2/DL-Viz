@@ -80,6 +80,31 @@ export function circles(n: number, seed: number, enc: LabelEncoding = 'binary'):
   };
 }
 
+/**
+ * Two interleaving half-circles ("two moons"), centred on the origin: class 0 is the upper moon, class 1 the lower
+ * one, shifted right and down so that each moon's tip reaches into the other's hollow. Classes alternate. Added for
+ * the final curriculum experiment (ADR-136); no other generator changed.
+ */
+export function moons(n: number, seed: number, noise = 0.1, enc: LabelEncoding = 'binary'): Dataset {
+  const rng = new Rng(seed);
+  const xs: number[] = [];
+  const labels: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const c = i % 2;
+    const t = rng.uniform(0, Math.PI);
+    const x = c === 0 ? Math.cos(t) : 1 - Math.cos(t);
+    const y = c === 0 ? Math.sin(t) : 0.5 - Math.sin(t);
+    xs.push(x - 0.5 + rng.normal(0, noise), y - 0.25 + rng.normal(0, noise));
+    labels.push(c);
+  }
+  return {
+    name: 'moons',
+    xs: Tensor.from([n, 2], xs),
+    ys: encode(labels, 2, enc),
+    classes: ['upper moon', 'lower moon'],
+  };
+}
+
 export function spiral(n: number, k: number, seed: number, enc: LabelEncoding = 'onehot'): Dataset {
   const rng = new Rng(seed);
   const xs: number[] = [];

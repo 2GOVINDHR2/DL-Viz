@@ -1,0 +1,219 @@
+/* The final experiment: build and train your own neural network (ADR-136). */
+
+.fx {
+  --fx-a: #2563c9;
+  --fx-b: #c2620c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .fx {
+    --fx-a: #6ea8f5;
+    --fx-b: #f0a04b;
+  }
+}
+:root[data-theme='dark'] .fx {
+  --fx-a: #6ea8f5;
+  --fx-b: #f0a04b;
+}
+
+.fx-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 600px) minmax(300px, 400px);
+  justify-content: space-between;
+  gap: var(--lv-s4, 24px);
+  align-items: start;
+  margin-top: var(--lv-s3, 16px);
+}
+@media (max-width: 900px) {
+  .fx-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.fx-main {
+  min-width: 0;
+}
+.fx-chart {
+  display: block;
+  width: 100%;
+  max-width: 600px;
+  height: auto;
+  aspect-ratio: 1;
+}
+.fx-chart-bg {
+  fill: var(--lv-surface);
+}
+.fx-chart-frame {
+  fill: none;
+  stroke: var(--lv-border);
+}
+.fx-line {
+  fill: none;
+  stroke: var(--lv-text);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.fx-pt {
+  stroke: var(--lv-surface);
+  stroke-width: 1.2;
+}
+.fx-pt-a {
+  fill: var(--fx-a);
+}
+.fx-pt-b {
+  fill: var(--fx-b);
+}
+.fx-miss {
+  fill: none;
+  stroke: var(--lv-incorrect);
+  stroke-width: 2.4;
+}
+
+.fx-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  font-size: 0.86rem;
+  color: var(--lv-muted);
+  max-width: 600px;
+}
+.fx-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fx-legend svg {
+  height: 16px;
+  width: auto;
+}
+.fx-swatch {
+  display: inline-flex;
+  border: 1px solid var(--lv-border);
+}
+.fx-swatch span {
+  width: 10px;
+  height: 14px;
+}
+.fx-swatch-a {
+  background: color-mix(in srgb, var(--fx-a) 40%, transparent);
+}
+.fx-swatch-b {
+  background: color-mix(in srgb, var(--fx-b) 40%, transparent);
+}
+
+.fx-say {
+  box-sizing: border-box;
+  max-width: 600px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--lv-border);
+  background: var(--lv-surface-2);
+  min-height: 3.2em;
+}
+.fx-say[data-phase='learned'] {
+  border-left-color: var(--lv-correct);
+}
+.fx-say[data-phase='stuck'],
+.fx-say[data-phase='limit'] {
+  border-left-color: var(--lv-incorrect);
+}
+
+.fx-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lv-s3, 16px);
+  min-width: 0;
+}
+.fx-panel h2 {
+  font-size: 1rem;
+  margin: 0 0 6px;
+}
+.fx-panel .p21-hint {
+  margin: 4px 0;
+}
+.fx-choices {
+  display: flex;
+}
+
+.fx-net {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  margin: 4px 0 8px;
+}
+.fx-net-edge {
+  fill: none;
+  stroke: var(--lv-weight);
+  stroke-width: 0.7;
+}
+.fx-net-in {
+  fill: var(--lv-input);
+}
+.fx-net-hid {
+  fill: var(--lv-surface);
+  stroke: var(--lv-text);
+  stroke-width: 1.2;
+}
+.fx-net-out {
+  fill: var(--lv-surface);
+  stroke: var(--lv-text);
+  stroke-width: 2;
+}
+
+.fx-layers {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.fx-layer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fx-layer-btns {
+  display: inline-flex;
+  gap: 4px;
+}
+.fx-layer-btns .lv-btn {
+  min-width: 2.2em;
+}
+.fx-build-row,
+.fx-train-row {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+.fx .lv-btn[aria-disabled='true'] {
+  opacity: 0.55;
+}
+.fx-limit {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  color: var(--lv-text);
+  min-height: 1.2em;
+}
+.fx-limit:empty {
+  min-height: 0;
+}
+
+.fx-more {
+  margin-top: 12px;
+}
+.fx-more summary {
+  cursor: pointer;
+  color: var(--lv-muted);
+}
+.fx-more[open] summary {
+  margin-bottom: 4px;
+}
+.fx-net-label {
+  fill: var(--lv-muted);
+  font-size: 11px;
+}

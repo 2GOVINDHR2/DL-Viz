@@ -38,6 +38,7 @@ import { LearningStage1 } from './learning/Stage1';
 import { LearningStage2 } from './learning/Stage2';
 import { LearningStage3 } from './learning/Stage3';
 import { TrainingLab } from './learning/TrainingLab';
+import { BuildNetwork } from './final/BuildNetwork';
 import { Home } from './pages/Home';
 import { Level1Landing } from './pages/Level1Landing';
 import { Levels } from './pages/Levels';
@@ -115,6 +116,8 @@ function Page({ route }: { route: Route }) {
       );
     case 'trainingLab':
       return <TrainingLab />;
+    case 'buildNetwork':
+      return <BuildNetwork />;
     case 'experiment': {
       if (route.level === 4) {
         const C4 = L4_EXPERIMENTS[route.id];
