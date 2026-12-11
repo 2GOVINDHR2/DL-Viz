@@ -125,6 +125,36 @@ export function spiral(n: number, k: number, seed: number, enc: LabelEncoding = 
   };
 }
 
+/**
+ * Two intertwined spiral arms, one per class (the final experiment, ADR-137). Each point's distance along its arm is
+ * drawn at random (denser towards the outside, so the arms are evenly filled), so another seed gives new points from
+ * the same pattern. Coordinates lie within about ±1.3, like the other two-group sets.
+ */
+export function twoSpirals(
+  n: number,
+  seed: number,
+  turns = 1.5,
+  noise = 0.03,
+  enc: LabelEncoding = 'binary',
+): Dataset {
+  const rng = new Rng(seed);
+  const xs: number[] = [];
+  const labels: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const c = i % 2;
+    const t = 0.12 + 0.88 * Math.sqrt(rng.uniform(0, 1));
+    const a = t * turns * 2 * Math.PI + c * Math.PI;
+    xs.push(1.2 * t * Math.cos(a) + rng.normal(0, noise), 1.2 * t * Math.sin(a) + rng.normal(0, noise));
+    labels.push(c);
+  }
+  return {
+    name: 'two spirals',
+    xs: Tensor.from([n, 2], xs),
+    ys: encode(labels, 2, enc),
+    classes: ['arm 1', 'arm 2'],
+  };
+}
+
 /** 1-D regression points on y = a·x + b with Gaussian noise, for the gradient-descent experiment. */
 export function line(n: number, seed: number, a = 2, b = -1, noise = 0.1): Dataset {
   const rng = new Rng(seed);

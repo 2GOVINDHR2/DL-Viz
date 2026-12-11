@@ -1,43 +1,245 @@
-/* The final experiment: build and train your own neural network (ADR-136). */
+/* The final experiment: build and train your own neural network (ADR-136, redesigned in ADR-137). */
 
 .fx {
   --fx-a: #2563c9;
   --fx-b: #c2620c;
+  --fx-card-shadow: 0 1px 2px rgb(16 24 40 / 6%), 0 6px 16px rgb(16 24 40 / 6%);
+  --fx-card-lift: 0 4px 8px rgb(16 24 40 / 8%), 0 18px 36px rgb(16 24 40 / 14%);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .fx {
     --fx-a: #6ea8f5;
     --fx-b: #f0a04b;
+    --fx-card-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 6px 16px rgb(0 0 0 / 30%);
+    --fx-card-lift: 0 4px 8px rgb(0 0 0 / 45%), 0 18px 36px rgb(0 0 0 / 50%);
   }
 }
 :root[data-theme='dark'] .fx {
   --fx-a: #6ea8f5;
   --fx-b: #f0a04b;
+  --fx-card-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 6px 16px rgb(0 0 0 / 30%);
+  --fx-card-lift: 0 4px 8px rgb(0 0 0 / 45%), 0 18px 36px rgb(0 0 0 / 50%);
+}
+
+.fx-muted {
+  color: var(--lv-muted);
+}
+
+/* ------------------------------------------------------------ slides */
+
+.fx-slide {
+  animation: fx-in 260ms ease-out;
+}
+@keyframes fx-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------------ slide 1: choose a pattern */
+
+.fx-cards {
+  list-style: none;
+  padding: 0;
+  margin: 28px 0 8px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 20px;
+  perspective: 1200px;
+}
+@media (max-width: 1100px) {
+  .fx-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  .fx-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.fx-cards li {
+  display: flex;
+}
+.fx-card {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--lv-border);
+  background: var(--lv-surface);
+  box-shadow: var(--fx-card-shadow);
+  transform-style: preserve-3d;
+  transition:
+    transform 220ms ease,
+    box-shadow 220ms ease,
+    border-color 220ms ease;
+}
+.fx-card:hover {
+  transform: translateY(-6px) rotateX(5deg);
+  box-shadow: var(--fx-card-lift);
+  border-color: var(--lv-focus);
+}
+.fx-card:focus-visible {
+  outline: 3px solid var(--lv-focus);
+  outline-offset: 3px;
+}
+.fx-card[aria-current='true'] {
+  border-color: var(--lv-focus);
+  box-shadow:
+    inset 0 0 0 1px var(--lv-focus),
+    var(--fx-card-shadow);
+}
+/* The preview sits on a slightly raised tile: gentle depth, the points themselves undistorted. */
+.fx-card-stage {
+  display: block;
+  border-radius: 10px;
+  background: radial-gradient(120% 90% at 50% 0%, var(--lv-surface) 0%, var(--lv-surface-2) 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 40%),
+    inset 0 -8px 16px rgb(16 24 40 / 6%);
+  padding: 8px;
+  transform: translateZ(18px);
+  transition: transform 220ms ease;
+}
+.fx-card:hover .fx-card-stage {
+  transform: translateZ(30px);
+}
+.fx-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.fx-pv-a {
+  fill: var(--fx-a);
+}
+.fx-pv-b {
+  fill: var(--fx-b);
+}
+.fx-card-name {
+  font-weight: 700;
+  font-size: 1.05rem;
+  margin-top: 6px;
+  color: var(--lv-text);
+}
+.fx-card-text {
+  font-size: 0.88rem;
+  color: var(--lv-muted);
+  line-height: 1.4;
+}
+.fx-card-now {
+  font-size: 0.8rem;
+  color: var(--lv-text);
+  font-weight: 600;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+/* ------------------------------------------------------------ slide 2: build and observe */
+
+.fx-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--lv-border);
+  border-radius: 12px;
+  background: var(--lv-surface);
+}
+.fx-id {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.fx-id > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.fx-id-preview {
+  width: 46px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--lv-surface-2);
+  padding: 3px;
+}
+.fx-id-kicker {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--lv-muted);
+}
+.fx-id-name {
+  font-size: 1.05rem;
+}
+.fx-id-text {
+  font-size: 0.86rem;
+  color: var(--lv-muted);
+}
+.fx-h1 {
+  font-size: 1.6rem;
+  margin: 0 0 12px;
 }
 
 .fx-layout {
   display: grid;
-  grid-template-columns: minmax(0, 600px) minmax(300px, 400px);
-  justify-content: space-between;
-  gap: var(--lv-s4, 24px);
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+  gap: 32px;
   align-items: start;
-  margin-top: var(--lv-s3, 16px);
+  margin-top: 14px;
 }
 @media (max-width: 900px) {
   .fx-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-
 .fx-main {
   min-width: 0;
+}
+.fx-chart-wrap {
+  position: relative;
+  max-width: 600px;
+}
+.fx-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--lv-surface);
+  color: var(--lv-text);
+  border: 1px solid var(--lv-border);
+  pointer-events: none;
 }
 .fx-chart {
   display: block;
   width: 100%;
-  max-width: 600px;
   height: auto;
   aspect-ratio: 1;
+}
+.fx-chart-wrap .fx-chart {
+  max-width: 600px;
+}
+.fx-chart-pick {
+  cursor: crosshair;
+}
+.fx-chart:focus-visible {
+  outline: 3px solid var(--lv-focus);
+  outline-offset: 2px;
 }
 .fx-chart-bg {
   fill: var(--lv-surface);
@@ -67,6 +269,46 @@
   stroke: var(--lv-incorrect);
   stroke-width: 2.4;
 }
+.fx-fixed {
+  fill: none;
+  stroke: var(--lv-correct);
+  stroke-width: 2.4;
+}
+/* New points: outlined in their group's colour, so they never look like training points. */
+.fx-new {
+  stroke-width: 2.2;
+  fill: var(--lv-surface);
+}
+.fx-new.fx-pt-a {
+  stroke: var(--fx-a);
+}
+.fx-new.fx-pt-b {
+  stroke: var(--fx-b);
+}
+.fx-test {
+  stroke: var(--lv-text);
+  stroke-width: 2;
+}
+.fx-test-a {
+  fill: var(--fx-a);
+}
+.fx-test-b {
+  fill: var(--fx-b);
+}
+.fx-test-label {
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--lv-text);
+  paint-order: stroke;
+  stroke: var(--lv-surface);
+  stroke-width: 3px;
+}
+.fx-cursor circle,
+.fx-cursor path {
+  fill: none;
+  stroke: var(--lv-focus);
+  stroke-width: 2;
+}
 
 .fx-legend {
   display: flex;
@@ -77,7 +319,7 @@
   margin: 10px 0 0;
   font-size: 0.86rem;
   color: var(--lv-muted);
-  max-width: 600px;
+  max-width: 760px;
 }
 .fx-legend li {
   display: inline-flex;
@@ -103,35 +345,122 @@
   background: color-mix(in srgb, var(--fx-b) 40%, transparent);
 }
 
+.fx-train-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 16px;
+}
+.fx-train-help {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
 .fx-say {
   box-sizing: border-box;
-  max-width: 600px;
+  max-width: 760px;
   margin: 12px 0 0;
-  padding: 10px 12px;
-  border-left: 3px solid var(--lv-border);
+  padding: 12px 14px;
+  border-left: 4px solid var(--lv-border);
+  border-radius: 0 10px 10px 0;
   background: var(--lv-surface-2);
-  min-height: 3.2em;
 }
-.fx-say[data-phase='learned'] {
+.fx-say p {
+  margin: 0;
+}
+.fx-say .fx-tip {
+  margin-top: 6px;
+}
+.fx-say[data-tone='learned'] {
   border-left-color: var(--lv-correct);
 }
-.fx-say[data-phase='stuck'],
-.fx-say[data-phase='limit'] {
-  border-left-color: var(--lv-incorrect);
+.fx-say[data-tone='close'],
+.fx-say[data-tone='progress'] {
+  border-left-color: var(--lv-focus);
+}
+.fx-say[data-tone='struggling'],
+.fx-say[data-tone='stalled'] {
+  border-left-color: var(--fx-b);
+}
+
+.fx-hint {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  background: color-mix(in srgb, var(--lv-focus) 10%, transparent);
+  color: var(--lv-text);
+}
+.fx-hint[hidden] {
+  display: none;
+}
+
+.fx-tools {
+  margin-top: 18px;
+}
+.fx-tools h2,
+.fx-side h2 {
+  font-size: 1rem;
+  margin: 0 0 6px;
+}
+.fx-tool-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fx-tools .p21-hint {
+  margin: 8px 0 0;
+}
+
+.fx-compare {
+  max-width: 980px;
+}
+.fx-compare-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 0.92rem;
+}
+.fx-compare-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.fx-compare-one {
+  grid-template-columns: minmax(0, 560px);
+}
+.fx-fig {
+  margin: 0;
+  min-width: 0;
+}
+.fx-fig figcaption {
+  font-size: 0.86rem;
+  color: var(--lv-muted);
+  margin-bottom: 4px;
+}
+.fx-fig figcaption b {
+  color: var(--lv-text);
+}
+.fx-compare-sum {
+  margin: 10px 0 0;
+  font-size: 0.92rem;
 }
 
 .fx-side {
   display: flex;
   flex-direction: column;
-  gap: var(--lv-s3, 16px);
+  gap: 6px;
   min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--lv-border);
+  border-radius: 12px;
+  background: var(--lv-surface);
 }
-.fx-panel h2 {
-  font-size: 1rem;
-  margin: 0 0 6px;
-}
-.fx-panel .p21-hint {
-  margin: 4px 0;
+.fx-side .p21-hint {
+  margin: 0;
 }
 .fx-choices {
   display: flex;
@@ -140,9 +469,8 @@
 .fx-net {
   display: block;
   width: 100%;
-  max-width: 320px;
   height: auto;
-  margin: 4px 0 8px;
+  margin: 6px 0 8px;
 }
 .fx-net-edge {
   fill: none;
@@ -161,6 +489,10 @@
   fill: var(--lv-surface);
   stroke: var(--lv-text);
   stroke-width: 2;
+}
+.fx-net-label {
+  fill: var(--lv-muted);
+  font-size: 12px;
 }
 
 .fx-layers {
@@ -184,8 +516,7 @@
 .fx-layer-btns .lv-btn {
   min-width: 2.2em;
 }
-.fx-build-row,
-.fx-train-row {
+.fx-build-row {
   flex-wrap: wrap;
   gap: 8px 12px;
   margin-top: 8px;
@@ -194,17 +525,17 @@
   opacity: 0.55;
 }
 .fx-limit {
-  margin: 6px 0 0;
+  margin: 0;
   font-size: 0.9rem;
   color: var(--lv-text);
-  min-height: 1.2em;
 }
 .fx-limit:empty {
-  min-height: 0;
+  display: none;
 }
 
 .fx-more {
-  margin-top: 12px;
+  margin-top: 18px;
+  max-width: 760px;
 }
 .fx-more summary {
   cursor: pointer;
@@ -213,7 +544,20 @@
 .fx-more[open] summary {
   margin-bottom: 4px;
 }
-.fx-net-label {
-  fill: var(--lv-muted);
-  font-size: 11px;
+.fx-more .p21-hint {
+  margin: 4px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-slide {
+    animation: none;
+  }
+  .fx-card,
+  .fx-card-stage {
+    transition: none;
+  }
+  .fx-card:hover,
+  .fx-card:hover .fx-card-stage {
+    transform: none;
+  }
 }
