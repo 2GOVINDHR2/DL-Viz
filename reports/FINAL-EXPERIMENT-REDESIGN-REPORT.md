@@ -61,7 +61,11 @@ The other patterns behave as in ADR-136: XOR needs a hidden layer; Circles and M
 
 ## Test results (all actually run)
 
-RESULTS
+- `npx vitest run`: 95 files, **1290 passed**, including 32 for this experiment.
+- `npx playwright test tests/e2e/final-experiment.spec.ts --project=chromium`: **12 passed**.
+- Full Chromium Playwright regression: **211 passed, 7 skipped** (the same skips as before), 0 failed, 10.4 min.
+- `npx eslint .`, `npx tsc --noEmit -p .` and `npx prettier --check src tests docs`: clean.
+- Screenshots were reviewed in light and dark: pattern cards, initial predictions, training, a stuck network, the comparison, and test and new points.
 
 ## Limitations
 
