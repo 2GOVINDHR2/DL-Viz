@@ -31,7 +31,7 @@ A refinement of the ADR-138 workspace. Slide 1, the datasets, the curriculum, ot
 | `npx vitest run` | 1345 / 1346 on the first run. The one failure was `study.test.ts`, because matplotlib was missing after a container restart. After reinstalling `analysis/requirements.txt`, that file passes 22 / 22. `final-experiment.test.ts`: 88 / 88, including 9 new tests. |
 | `npm run build` | passed |
 | `final-experiment.spec.ts` (Chromium) | 14 / 14 (12 in the full run, 2 fixed tests rerun separately) |
-| Full Chromium Playwright | FULL_E2E_RESULT |
+| Full Chromium Playwright | 213 passed, 7 skipped, 0 failed (10.4 min) |
 
 New browser tests:
 - layout at 1024 / 1280 / 1366 / 1440 / 1920;
