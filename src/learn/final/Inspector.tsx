@@ -161,7 +161,7 @@ export function Inspector({
         </p>
         <p className="fx-insp-note">
           Each term is an incoming connection’s weight × the activation it carries (click one to see it); the
-          last term is this neuron’s bias. {ACTS[act].describe}
+          last term is this neuron’s bias.
         </p>
         {u && (
           <p className="fx-insp-learn" data-value="fx-insp-learn">

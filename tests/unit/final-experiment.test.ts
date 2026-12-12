@@ -774,3 +774,13 @@ describe('feedback follows the evidence', () => {
     expect(describeNet([L(4)])).toBe('one layer of 4 neurons');
   });
 });
+
+describe('comparison wording when several settings change', () => {
+  it('names every change, and does not credit one of them alone', () => {
+    const a = { hidden: [L(4)], lr: 0.03, wrong: [], testWrong: [3] };
+    const c = compare(a, { ...a, hidden: [L(8, 'tanh')], testWrong: [] }, 'moons', POINTS);
+    expect(c.change).toBe('one layer of 4 neurons → one layer of 8 neurons; Sigmoid → Tanh');
+    expect(c.feedback.text).toMatch(/^Interesting! Changing several settings at once/);
+    expect(c.feedback.tip).toMatch(/Both models put every training point on the correct side/);
+  });
+});

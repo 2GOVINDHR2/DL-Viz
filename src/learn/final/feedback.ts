@@ -252,7 +252,10 @@ export function compare(prev: Attempt, cur: Attempt, dataset: DatasetId, total: 
 
   const structure =
     prev.hidden.length !== cur.hidden.length || prev.hidden.some((l, i) => l.units !== cur.hidden[i].units);
-  const acts = !structure && prev.hidden.some((l, i) => l.act !== cur.hidden[i].act);
+  const actsOf = (h: LayerSpec[]) => [...new Set(h.map((l) => l.act))].join(',');
+  const acts = structure
+    ? prev.hidden.length > 0 && cur.hidden.length > 0 && actsOf(prev.hidden) !== actsOf(cur.hidden)
+    : prev.hidden.some((l, i) => l.act !== cur.hidden[i].act);
   const rate = prev.lr !== cur.lr;
   const parts: string[] = [];
   if (structure) parts.push(`${describeNet(prev.hidden)} → ${describeNet(cur.hidden)}`);
@@ -262,19 +265,22 @@ export function compare(prev: Attempt, cur: Attempt, dataset: DatasetId, total: 
 
   const bigger =
     structure && (cur.hidden.length > prev.hidden.length || neuronsOf(cur.hidden) > neuronsOf(prev.hidden));
-  const what = structure
-    ? cur.hidden.length !== prev.hidden.length
-      ? cur.hidden.length > prev.hidden.length
-        ? 'Adding a layer'
-        : 'Removing a layer'
-      : bigger
-        ? 'Adding neurons'
-        : 'The smaller network'
-    : acts
-      ? `Switching to ${actWord(cur.hidden)}`
-      : rate
-        ? `A ${cur.lr > prev.lr ? 'larger' : 'smaller'} learning rate`
-        : 'Starting over';
+  const what =
+    parts.length > 1
+      ? 'Changing several settings at once'
+      : structure
+        ? cur.hidden.length !== prev.hidden.length
+          ? cur.hidden.length > prev.hidden.length
+            ? 'Adding a layer'
+            : 'Removing a layer'
+          : bigger
+            ? 'Adding neurons'
+            : 'The smaller network'
+        : acts
+          ? `Switching to ${actWord(cur.hidden)}`
+          : rate
+            ? `A ${cur.lr > prev.lr ? 'larger' : 'smaller'} learning rate`
+            : 'Starting over';
   const both = (w: number, t: number) => `${pts(w)} wrong in training, ${t} in testing`;
 
   let feedback: Feedback;
@@ -291,9 +297,11 @@ export function compare(prev: Attempt, cur: Attempt, dataset: DatasetId, total: 
       tip:
         prev.wrong.length + prev.testWrong.length === 0 && cur.wrong.length + cur.testWrong.length === 0
           ? 'Both models classify every point correctly. Their boundaries can still differ away from the data: test them with points of your own.'
-          : bigger
-            ? 'A larger network doesn’t always give a better result — the earlier one may already have had enough flexibility, or both got stuck in a similar place.'
-            : 'Both models ended up in a similar place. Let’s look at where their boundaries differ.',
+          : prev.wrong.length === 0 && cur.wrong.length === 0
+            ? 'Both models put every training point on the correct side; they differ only on the test points. Their boundaries can differ away from the data: compare where they curve.'
+            : bigger
+              ? 'A larger network doesn’t always give a better result — the earlier one may already have had enough flexibility, or both got stuck in a similar place.'
+              : 'Both models ended up in a similar place. Let’s look at where their boundaries differ.',
     };
   else
     feedback = {

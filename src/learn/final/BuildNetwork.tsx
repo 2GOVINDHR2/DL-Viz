@@ -174,7 +174,17 @@ export function BuildNetwork() {
     seen.current.add(h);
     setHint(h);
   };
-  const bump = useCallback(() => setTick((t) => t + 1), []);
+  /** When the last redraw was asked for, and how long redraws take (render, network canvas, effects). */
+  const bumpAt = useRef(0);
+  const viewCost = useRef(0);
+  const bump = useCallback(() => {
+    bumpAt.current = performance.now();
+    setTick((t) => t + 1);
+  }, []);
+  useEffect(() => {
+    if (bumpAt.current)
+      viewCost.current = 0.7 * viewCost.current + 0.3 * (performance.now() - bumpAt.current);
+  }, [tick]);
 
   const halt = useCallback(() => {
     if (frame.current !== null) cancelAnimationFrame(frame.current);
@@ -323,7 +333,9 @@ export function BuildNetwork() {
       while (!outcome && ++n < most && performance.now() - t0 < BUDGET);
       if (outcome) return end(outcome);
       if (gridCost <= BUDGET / 2 && performance.now() - lastGrid > gap) redraw();
-      if (now - lastView > (sp === 'fast' ? 120 : 50)) {
+      // Redraw the network and charts often, but a costly redraw (a large network) proportionally less often, so
+      // training and the page stay responsive.
+      if (now - lastView > Math.max(sp === 'fast' ? 120 : 50, viewCost.current * 6)) {
         lastView = now;
         bump();
       }
