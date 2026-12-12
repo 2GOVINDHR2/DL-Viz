@@ -1,69 +1,110 @@
 /**
- * The final experiment, "Build and train your own neural network" (ADR-136, redesigned in ADR-137): the datasets
- * (with Spiral), the builder's limits, the learner's network in the engine, test and new points, the stopping rule
- * in sessions, and the feedback — all checked against real engine runs.
+ * The final experiment, "Build and train your own neural network" (ADR-136, redesigned in ADR-137, the workspace in
+ * ADR-138): the data settings (split, noise, arrangements), per-layer activations, the learning rate, train and test
+ * loss, epochs and sessions, snapshots and comparison, new examples and point predictions, the calculation traces
+ * behind the inspector, and the feedback — all checked against real engine runs.
  */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { moons, twoSpirals } from '../../src/core/engine/datasets';
+import { Inspector, fmt } from '../../src/learn/final/Inspector';
+import { highlightCount, mostChanged } from '../../src/learn/final/LiveNet';
 import {
   afterTraining,
-  closeEnough,
   compare,
   describeNet,
+  jumpy,
+  overfitting,
   type Evidence,
 } from '../../src/learn/final/feedback';
 import {
+  ACTS,
+  ACT_IDS,
   DATASETS,
   DATASET_IDS,
+  DEFAULT_HIDDEN,
+  DEFAULT_LR,
   Experiment,
+  LEARNING_RATES,
   LIMITS,
+  MIN_TEST_PER_GROUP,
+  NEW_EXAMPLES,
+  NOISE,
+  NOISE_IDS,
   POINTS,
   SPIRAL_POINTS,
-  STEP_SIZES,
+  SPLIT,
   STOP,
+  Snapshots,
   Stopper,
-  UNSEEN_POINTS,
+  activate,
   ambiguous,
   canChange,
+  dataKey,
+  defaultData,
+  newExamples,
   paramCount,
   points,
-  unseen,
+  split,
+  type Act,
+  type DataConfig,
   type DatasetId,
+  type LayerSpec,
+  type LossPoint,
   type Outcome,
 } from '../../src/learn/final/net';
 
-function trainToStop(d: DatasetId, hidden: number[], seed = 1): { outcome: Outcome; e: Experiment } {
-  const e = new Experiment(d, hidden, seed);
+const L = (units: number, act: Act = 'sigmoid'): LayerSpec => ({ units, act });
+const cfg = (dataset: DatasetId, o: Partial<DataConfig> = {}): DataConfig => ({
+  ...defaultData(dataset),
+  ...o,
+});
+const key = (p: readonly number[]) => p.join(',');
+
+function trainToStop(
+  d: DatasetId | DataConfig,
+  hidden: LayerSpec[],
+  seed = 1,
+  lr = DEFAULT_LR,
+): { outcome: Outcome; e: Experiment } {
+  const e = new Experiment(typeof d === 'string' ? cfg(d) : d, hidden, seed, lr);
   const s = new Stopper();
   let outcome: Outcome | null = null;
   while (!outcome) outcome = s.next(e.update());
   return { outcome, e };
 }
 
+const flatHistory = (n: number, train = 0.4, test = 0.45): LossPoint[] =>
+  Array.from({ length: n }, (_, epoch) => ({ epoch, train, test }));
+
 const evidence = (o: Partial<Evidence>): Evidence => ({
   dataset: 'circles',
-  hidden: [2],
+  hidden: [L(6)],
+  lr: DEFAULT_LR,
   outcome: 'stuck',
-  wrong: 16,
+  wrong: 30,
   total: 120,
   ambiguous: 0,
   continued: false,
   startWrong: 60,
   startLoss: 0.7,
   loss: 0.3,
+  history: flatHistory(500),
+  inactive: 0,
   ...o,
 });
 
+/* ------------------------------------------------------------------ data */
+
 describe('datasets', () => {
-  it('five patterns, Spiral last', () => {
+  it('exactly five patterns, Spiral last', () => {
     expect(DATASET_IDS).toEqual(['linear', 'xor', 'circles', 'moons', 'spiral']);
   });
 
-  it.each(DATASET_IDS)('%s: two balanced groups of points, inside the drawn square', (id) => {
+  it.each(DATASET_IDS)('%s: two balanced groups, inside the drawn square', (id) => {
     const p = points(id);
     const n = id === 'spiral' ? SPIRAL_POINTS : POINTS;
     expect(p.xs).toHaveLength(n);
-    expect(new Set(p.ys)).toEqual(new Set([0, 1]));
     expect(p.ys.filter((y) => y === 1)).toHaveLength(n / 2);
     const [x0, x1, y0, y1] = p.bounds;
     expect(x1 - x0).toBeCloseTo(y1 - y0, 9);
@@ -75,17 +116,19 @@ describe('datasets', () => {
     }
   });
 
-  it('the training points are the generator’s own, with the fixed seed, the same every time', () => {
+  it('with no noise, the points are the generator’s own (seeded), the same every time', () => {
     for (const id of DATASET_IDS) {
-      const d = DATASETS[id].make(DATASETS[id].seed);
-      expect(Array.from(points(id).data.xs.data)).toEqual(Array.from(d.xs.data));
+      const d = DATASETS[id].make(DATASETS[id].seed, DATASETS[id].n);
+      const p = points(id);
+      expect(p.xs.flat()).toEqual(Array.from(d.xs.data));
+      expect(p.ys).toEqual(Array.from(d.ys.data));
     }
   });
 
   it('the patterns are what their names say', () => {
     const c = points('circles');
     const mean = (g: number) => {
-      const idx = c.ys.map((y, i) => (y === g ? i : -1)).filter((i) => i >= 0);
+      const idx = c.ys.flatMap((y, i) => (y === g ? [i] : []));
       return idx.reduce((s, i) => s + Math.hypot(...c.xs[i]), 0) / idx.length;
     };
     expect(Math.abs(mean(0) - mean(1))).toBeGreaterThan(0.3);
@@ -97,302 +140,637 @@ describe('datasets', () => {
       agree.filter((v, i) => x.ys[i] === g && v).length / x.ys.filter((y) => y === g).length;
     expect(Math.abs(byGroup(0) - byGroup(1))).toBeGreaterThan(0.8);
   });
+});
 
-  it('Spiral: two arms winding 1.5 turns, scaled like the other sets, seeded', () => {
-    const s = points('spiral');
-    for (const [x, y] of s.xs) expect(Math.hypot(x, y)).toBeLessThan(1.4);
-    // Along each arm the angle grows with the radius: unwrap the angles of one arm sorted by radius.
-    for (const g of [0, 1]) {
-      const arm = s.xs.filter((_, i) => s.ys[i] === g).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
-      let turn = 0;
-      for (let i = 1; i < arm.length; i++) {
-        let d = Math.atan2(arm[i][1], arm[i][0]) - Math.atan2(arm[i - 1][1], arm[i - 1][0]);
-        while (d > Math.PI) d -= 2 * Math.PI;
-        while (d < -Math.PI) d += 2 * Math.PI;
-        turn += d;
+describe('train/test split', () => {
+  it('defaults to 80 % training, on a slider from 50 to 90 % in steps of 5', () => {
+    expect(SPLIT).toEqual({ min: 50, max: 90, step: 5, default: 80 });
+    expect(defaultData('xor').trainPct).toBe(80);
+  });
+
+  it.each(DATASET_IDS)(
+    '%s: stratified — each group split in the chosen proportion; train and test disjoint',
+    (id) => {
+      for (let pct = SPLIT.min; pct <= SPLIT.max; pct += SPLIT.step) {
+        const p = points(cfg(id, { trainPct: pct }));
+        const all = new Set([...p.train, ...p.test]);
+        expect(all.size).toBe(p.xs.length); // every point in exactly one of them
+        expect(p.train.length + p.test.length).toBe(p.xs.length);
+        for (const g of [0, 1]) {
+          const n = p.ys.filter((y) => y === g).length;
+          const nTest = p.test.filter((i) => p.ys[i] === g).length;
+          expect(nTest).toBe(Math.max(MIN_TEST_PER_GROUP, Math.round((n * (100 - pct)) / 100)));
+        }
       }
-      expect(turn / (2 * Math.PI)).toBeGreaterThan(1.1);
-    }
-    expect(Array.from(twoSpirals(40, 3).xs.data)).toEqual(Array.from(twoSpirals(40, 3).xs.data));
-    expect(Array.from(twoSpirals(40, 3).xs.data)).not.toEqual(Array.from(twoSpirals(40, 4).xs.data));
-    expect(Array.from(moons(50, 3).xs.data)).toEqual(Array.from(moons(50, 3).xs.data));
+    },
+  );
+
+  it('the engine trains on the training points only; the test points are held out', () => {
+    const p = points(cfg('moons', { trainPct: 70 }));
+    expect(p.data.xs.shape).toEqual([p.train.length, 2]);
+    expect(Array.from(p.data.xs.data)).toEqual(p.train.flatMap((i) => p.xs[i]));
+    expect(Array.from(p.data.test!.xs.data)).toEqual(p.test.flatMap((i) => p.xs[i]));
+    const trainSet = new Set(p.train.map((i) => key(p.xs[i])));
+    for (const i of p.test) expect(trainSet.has(key(p.xs[i]))).toBe(false);
   });
 
-  it('new points: the same pattern, never the training points, different each round', () => {
-    for (const id of DATASET_IDS) {
-      const train = new Set(points(id).xs.map((p) => p.join(',')));
-      const a = unseen(id, 0);
-      expect(a.xs).toHaveLength(UNSEEN_POINTS);
-      expect(new Set(a.ys)).toEqual(new Set([0, 1]));
-      for (const p of a.xs) expect(train.has(p.join(','))).toBe(false);
-      expect(unseen(id, 1).xs).not.toEqual(a.xs);
-      expect(unseen(id, 0).xs).toEqual(a.xs);
-    }
+  it('a small split keeps at least five test points per group', () => {
+    const ys = [...Array(12).fill(0), ...Array(12).fill(1)];
+    const s = split(ys, 90, 1);
+    for (const g of [0, 1]) expect(s.test.filter((i) => ys[i] === g)).toHaveLength(MIN_TEST_PER_GROUP);
   });
 
-  it('overlapping points: a point surrounded by the other group counts; one among its own does not', () => {
-    const p = points('linear');
-    // A point in the middle of group B's cluster, labelled as group A.
-    const bi = p.ys.findIndex((y) => y === 1);
-    const fake = { ...p, xs: [...p.xs, p.xs[bi]], ys: [...p.ys, 0] };
-    expect(ambiguous(fake, [fake.xs.length - 1])).toEqual([fake.xs.length - 1]);
-    expect(ambiguous(p, [bi])).toEqual([]);
+  it('is seeded: the same configuration gives the same split; a different split is a different state', () => {
+    const a = points(cfg('circles', { trainPct: 60 }));
+    expect(points(cfg('circles', { trainPct: 60 })).test).toEqual(a.test);
+    expect(points(cfg('circles', { trainPct: 70 })).test).not.toEqual(a.test);
+    expect(dataKey(cfg('circles', { trainPct: 60 }))).not.toBe(dataKey(cfg('circles', { trainPct: 70 })));
   });
 });
+
+describe('noise', () => {
+  it('four levels, None to High, growing', () => {
+    expect(NOISE_IDS).toEqual(['none', 'low', 'moderate', 'high']);
+    const f = NOISE_IDS.map((n) => NOISE[n].factor);
+    expect(f[0]).toBe(0);
+    for (let i = 1; i < f.length; i++) expect(f[i]).toBeGreaterThan(f[i - 1]);
+  });
+
+  it.each(DATASET_IDS)(
+    '%s: moves the actual coordinates by seeded Gaussian noise; never changes a label',
+    (id) => {
+      const clean = points(id);
+      let prevSpread = 0;
+      for (const n of ['low', 'moderate', 'high'] as const) {
+        const noisy = points(cfg(id, { noise: n }));
+        expect(noisy.ys).toEqual(clean.ys); // no label flipping
+        const d = noisy.xs.flatMap((p, i) => [p[0] - clean.xs[i][0], p[1] - clean.xs[i][1]]);
+        const sd = Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length);
+        const want = NOISE[n].factor * DATASETS[id].gap;
+        expect(sd).toBeGreaterThan(want * 0.8);
+        expect(sd).toBeLessThan(want * 1.2);
+        expect(sd).toBeGreaterThan(prevSpread);
+        prevSpread = sd;
+        expect(points(cfg(id, { noise: n })).xs).toEqual(noisy.xs); // seeded
+      }
+    },
+  );
+
+  it('more noise makes the groups overlap more (overlap measured on the actual points)', () => {
+    const overlap = (n: 'none' | 'high') => {
+      const p = points(cfg('moons', { noise: n }));
+      return ambiguous(p, p.train).length;
+    };
+    expect(overlap('high')).toBeGreaterThan(overlap('none'));
+  });
+});
+
+describe('arrangements', () => {
+  it.each(DATASET_IDS)('%s: a new arrangement is genuinely new samples of the same pattern', (id) => {
+    const a = points(cfg(id, { noise: 'low' }));
+    const b = points(cfg(id, { noise: 'low', arrangement: 1 }));
+    expect(b.xs).toHaveLength(a.xs.length);
+    expect(b.ys.filter((y) => y === 1)).toHaveLength(a.ys.filter((y) => y === 1).length);
+    const seen = new Set(a.xs.map(key));
+    expect(b.xs.filter((p) => seen.has(key(p)))).toHaveLength(0);
+    expect(b.test).toHaveLength(a.test.length); // same split proportions, its own split
+    expect(dataKey(b.config)).not.toBe(dataKey(a.config));
+  });
+});
+
+describe('new examples', () => {
+  it.each(DATASET_IDS)('%s: from the pattern, balanced, never the training points, new each round', (id) => {
+    const c = cfg(id, { noise: 'moderate' });
+    const p = points(c);
+    const all = new Set(p.xs.map(key));
+    const a = newExamples(c, 0);
+    expect(a.xs).toHaveLength(NEW_EXAMPLES);
+    expect(a.ys.filter((y) => y === 1)).toHaveLength(NEW_EXAMPLES / 2);
+    for (const q of a.xs) expect(all.has(key(q))).toBe(false);
+    expect(newExamples(c, 1).xs).not.toEqual(a.xs);
+    expect(newExamples(c, 0).xs).toEqual(a.xs);
+    // The same noise as the data: a noisier setting spreads the examples further from the clean ones.
+    const clean = newExamples(cfg(id), 0);
+    const spread = (xs: [number, number][]) =>
+      xs.reduce((s, q, i) => s + Math.hypot(q[0] - clean.xs[i][0], q[1] - clean.xs[i][1]), 0);
+    expect(spread(a.xs)).toBeGreaterThan(0);
+    expect(spread(newExamples(cfg(id, { noise: 'high' }), 0).xs)).toBeGreaterThan(spread(a.xs));
+  });
+
+  it('do not depend on any model (not chosen by confidence)', () => {
+    const c = cfg('xor');
+    const before = newExamples(c, 3);
+    trainToStop(c, DEFAULT_HIDDEN);
+    expect(newExamples(c, 3)).toEqual(before);
+  });
+});
+
+/* ------------------------------------------------------------------ the network */
 
 describe('the builder', () => {
   it('counts weights and biases', () => {
     expect(paramCount([])).toBe(3);
-    expect(paramCount([4])).toBe(17);
+    expect(paramCount([L(4)])).toBe(17);
     expect(paramCount([8, 8])).toBe(105);
   });
 
-  it('enforces the layer, neuron and size limits, with a plain reason', () => {
-    const five = [4, 4, 4, 4, 4];
-    expect(canChange(five, 'addLayer').why).toMatch(/5 layers/);
-    expect(canChange([32], 'addNeuron', 0).why).toMatch(/32 neurons/);
+  it('keeps the layer, neuron and size limits, with a plain reason', () => {
+    expect(canChange([4, 4, 4, 4, 4], 'addLayer').why).toMatch(/5 layers/);
+    expect(canChange([L(32)], 'addNeuron', 0).why).toMatch(/32 neurons/);
     expect(canChange([1], 'removeNeuron', 0)).toMatchObject({ ok: false });
-    expect(canChange([1], 'removeLayer', 0)).toMatchObject({ ok: true });
     const four = [32, 32, 32, 32];
     expect(paramCount(four)).toBeLessThanOrEqual(LIMITS.params);
-    expect(paramCount([...four, 4])).toBeGreaterThan(LIMITS.params);
     expect(canChange(four, 'addLayer').why).toMatch(/as large as this experiment allows/);
   });
 });
 
-describe("the learner's network in the engine", () => {
-  it('has exactly the architecture that was built', () => {
-    const e = new Experiment('moons', [5, 3], 1);
-    const params = (
-      e as unknown as { session: { parameters(): ReadonlyMap<string, { shape: number[] }> } }
-    ).session.parameters();
-    expect(Array.from(params.values(), (p) => p.shape.join('x')).sort()).toEqual([
-      '1',
-      '2x5',
-      '3',
-      '3x1',
-      '5',
-      '5x3',
+describe('activations', () => {
+  it('Sigmoid (default), Tanh and ReLU, each with a short description', () => {
+    expect(ACT_IDS).toEqual(['sigmoid', 'tanh', 'relu']);
+    expect(DEFAULT_HIDDEN).toEqual([{ units: 4, act: 'sigmoid' }]);
+    for (const a of ACT_IDS) expect(ACTS[a].describe.length).toBeLessThan(90);
+    expect(activate('sigmoid', 0)).toBe(0.5);
+    expect(activate('tanh', -1)).toBeCloseTo(-0.7616, 4);
+    expect(activate('relu', -2)).toBe(0);
+    expect(activate('relu', 2)).toBe(2);
+  });
+
+  it('each hidden layer uses its own activation in the engine; the output is always sigmoid', () => {
+    const e = new Experiment(cfg('moons'), [L(5, 'tanh'), L(3, 'relu')], 1);
+    const t = e.trace(points('moons').xs[0]);
+    expect(t.layers.map((l) => l.a.length)).toEqual([5, 3, 1]);
+    t.layers[0].z.forEach((z, j) => expect(t.layers[0].a[j]).toBeCloseTo(Math.tanh(z), 12));
+    t.layers[1].z.forEach((z, j) => expect(t.layers[1].a[j]).toBeCloseTo(Math.max(0, z), 12));
+    expect(t.layers[2].a[0]).toBeCloseTo(1 / (1 + Math.exp(-t.layers[2].z[0])), 12);
+    // Parameter shapes: exactly the built architecture.
+    expect(e.params().map((p) => [p.W.length, p.W[0].length, p.b.length])).toEqual([
+      [2, 5, 5],
+      [5, 3, 3],
+      [3, 1, 1],
     ]);
   });
 
-  it('a new network is untrained: its initial predictions, no update made', () => {
-    const e = new Experiment('spiral', [8, 8], 4);
-    expect(e.status.updates).toBe(0);
-    const again = new Experiment('spiral', [8, 8], 4);
-    expect(e.predictions()).toEqual(again.predictions()); // nothing but the seeded initial parameters
-    expect(e.grid(20).values).toEqual(again.grid(20).values);
-    expect(new Experiment('spiral', [8, 8], 5).predictions()).not.toEqual(e.predictions());
+  it('a different activation is a different, untrained model', () => {
+    const a = new Experiment(cfg('circles'), [L(4, 'sigmoid')], 3);
+    const b = new Experiment(cfg('circles'), [L(4, 'tanh')], 3);
+    expect(a.status.updates).toBe(0);
+    expect(b.status.updates).toBe(0);
+    expect(b.predictions()).not.toEqual(a.predictions());
   });
 
-  it('predictions at any point agree with the grid and the training predictions, and change nothing', () => {
-    const e = new Experiment('circles', [6], 2);
-    for (let i = 0; i < 30; i++) e.update();
-    const p = points('circles');
-    expect(e.predictAt(p.xs)).toEqual(e.predictions());
-    const before = e.predictions();
-    const probe = e.predictAt([
-      [0, 0],
-      [1, 1],
-    ]);
-    expect(probe).toHaveLength(2);
-    expect(e.predictions()).toEqual(before);
-    expect(e.status.updates).toBe(30);
-    expect(points('circles').xs).toHaveLength(POINTS); // never added to the training points
-  });
-
-  it('an update changes the predictions and lowers the loss', () => {
-    const e = new Experiment('circles', [8], 3);
-    const before = e.predictions();
-    const l0 = e.status.loss;
-    for (let i = 0; i < 20; i++) e.update();
-    expect(e.predictions()).not.toEqual(before);
-    expect(e.status.loss).toBeLessThan(l0);
-  });
-
-  it('the adjustment size changes training, and continues the same network', () => {
-    const run = (step: 'smaller' | 'larger') => {
-      const e = new Experiment('moons', [4], 1, step);
-      for (let i = 0; i < 30; i++) e.update();
-      return e.status.loss;
-    };
-    expect(run('larger')).toBeLessThan(run('smaller'));
-    expect(STEP_SIZES.smaller.lr).toBeLessThan(STEP_SIZES.balanced.lr);
-    const e = new Experiment('moons', [4], 1);
-    for (let i = 0; i < 10; i++) e.update();
-    const before = e.predictions();
-    e.setStep('smaller');
-    expect(e.predictions()).toEqual(before);
+  it('inactive ReLU neurons are detected from the actual activations', () => {
+    const e = new Experiment(cfg('xor'), [L(6, 'relu')], 2);
+    const dead = e.inactive();
+    for (const { layer, neuron } of dead)
+      for (const i of e.pts.train) expect(e.trace(e.pts.xs[i]).layers[layer].a[neuron]).toBe(0);
+    expect(new Experiment(cfg('xor'), [L(6, 'tanh')], 2).inactive()).toEqual([]);
   });
 });
 
-describe('training stops for real reasons', () => {
-  it('a capable network learns every dataset, Spiral included', () => {
-    for (const d of DATASET_IDS) {
-      const { outcome, e } = trainToStop(d, d === 'spiral' ? [16, 16] : [8, 8]);
-      expect(outcome, d).toBe('learned');
-      expect(e.status.wrong, d).toHaveLength(0);
+describe('learning rate', () => {
+  it('a range chosen by experiment, default 0.03', () => {
+    expect([...LEARNING_RATES]).toEqual([0.003, 0.01, 0.03, 0.1, 0.3]);
+    expect(DEFAULT_LR).toBe(0.03);
+  });
+
+  it('the first update’s parameter change is scaled by the learning rate (Adam’s first step is ±lr)', () => {
+    for (const lr of [0.003, 0.3]) {
+      const e = new Experiment(cfg('xor'), DEFAULT_HIDDEN, 1, lr);
+      const before = e.params();
+      e.update();
+      const u = e.lastUpdate!;
+      const after = e.params();
+      u[0].dW.forEach((row, i) =>
+        row.forEach((d, j) => {
+          expect(after[0].W[i][j] - before[0].W[i][j]).toBeCloseTo(d, 12);
+          if (Math.abs(u[0].gradW[i][j]) > 1e-6) {
+            expect(Math.abs(d)).toBeCloseTo(lr, 4);
+            expect(Math.sign(d)).toBe(-Math.sign(u[0].gradW[i][j]));
+          }
+        }),
+      );
     }
   });
 
-  it('too little flexibility stops improving: no hidden layer on XOR; two neurons on circles and moons; four on Spiral', () => {
-    expect(trainToStop('xor', []).outcome).toBe('stuck');
-    expect(trainToStop('xor', [4]).outcome).toBe('learned');
-    for (const d of ['circles', 'moons'] as const) {
-      expect(trainToStop(d, [2]).outcome, d).toBe('stuck');
-      expect(trainToStop(d, [4]).outcome, d).toBe('learned');
+  it('a very small rate learns slowly; the default learns XOR', () => {
+    const slow = new Experiment(cfg('xor'), DEFAULT_HIDDEN, 1, 0.003);
+    const mid = new Experiment(cfg('xor'), DEFAULT_HIDDEN, 1, 0.03);
+    for (let i = 0; i < 100; i++) {
+      slow.update();
+      mid.update();
     }
-    const s = trainToStop('spiral', [4]);
-    expect(s.outcome).toBe('stuck');
-    expect(s.e.status.wrong.length).toBeGreaterThan(5);
-    expect(trainToStop('spiral', [16]).outcome).toBe('learned');
+    expect(mid.status.loss).toBeLessThan(slow.status.loss);
+    expect(trainToStop('xor', DEFAULT_HIDDEN).outcome).toBe('learned');
+  });
+});
+
+/* ------------------------------------------------------------------ training */
+
+describe('train and test loss, epochs', () => {
+  it('epoch 0 is the untrained network; each update is one epoch (one pass over every training point)', () => {
+    const e = new Experiment(cfg('circles'), DEFAULT_HIDDEN, 1);
+    expect(e.history).toEqual([{ epoch: 0, train: e.status.loss, test: e.status.testLoss }]);
+    for (let i = 0; i < 7; i++) e.update();
+    expect(e.status.updates).toBe(7);
+    expect(e.history.map((h) => h.epoch)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
   });
 
-  it('Spiral with 8 neurons depends on the starting connections: one start learns, another gets stuck', () => {
-    expect(trainToStop('spiral', [8], 1).outcome).toBe('learned');
-    expect(trainToStop('spiral', [8], 2).outcome).toBe('stuck');
+  it('training loss is measured on the training points, test loss on the test points', () => {
+    const e = new Experiment(cfg('moons', { noise: 'moderate', trainPct: 70 }), [L(6)], 2);
+    for (let i = 0; i < 40; i++) e.update();
+    const p = e.pts;
+    const bce = (idx: number[]) => {
+      const q = e.predictAt(idx.map((i) => p.xs[i]));
+      return (
+        -idx.reduce((s, i, k) => {
+          const y = p.ys[i];
+          const v = Math.min(1 - 1e-7, Math.max(1e-7, q[k]));
+          return s + y * Math.log(v) + (1 - y) * Math.log(1 - v);
+        }, 0) / idx.length
+      );
+    };
+    expect(e.status.loss).toBeCloseTo(bce(p.train), 5);
+    expect(e.status.testLoss).toBeCloseTo(bce(p.test), 5);
+    expect(e.status.loss).not.toBeCloseTo(e.status.testLoss, 3);
   });
 
-  it('a trained network generalises to new points from the pattern', () => {
-    const { e } = trainToStop('spiral', [16, 16]);
-    const u = unseen('spiral', 0);
-    const p = e.predictAt(u.xs);
-    const wrong = p.filter((q, i) => q >= 0.5 !== u.ys[i] >= 0.5).length;
-    expect(wrong).toBeLessThanOrEqual(2);
+  it('the test points never influence training: changing their labels changes nothing in training', () => {
+    const run = (flip: boolean) => {
+      const e = new Experiment(cfg('circles'), DEFAULT_HIDDEN, 4);
+      const t = e.pts.data.test!.ys.data as Float64Array;
+      const orig = Array.from(t);
+      if (flip) for (let i = 0; i < t.length; i++) t[i] = 1 - t[i];
+      try {
+        for (let i = 0; i < 20; i++) e.update();
+        return e.history.map((h) => h.train);
+      } finally {
+        orig.forEach((v, i) => (t[i] = v));
+      }
+    };
+    expect(run(true)).toEqual(run(false));
+  });
+
+  it('wrong points are counted separately for training and test points', () => {
+    const { e } = trainToStop(cfg('moons', { noise: 'high' }), [L(4)]);
+    const p = e.predictions();
+    const off = (i: number) => p[i] >= 0.5 !== e.pts.ys[i] >= 0.5;
+    expect(e.status.wrong).toEqual(e.pts.train.filter(off));
+    expect(e.status.testWrong).toEqual(e.pts.test.filter(off));
+  });
+});
+
+describe('stopping and sessions', () => {
+  it('the default network learns linear, XOR and circles; moons needs more', () => {
+    for (const d of ['linear', 'xor', 'circles'] as const)
+      expect(trainToStop(d, DEFAULT_HIDDEN).outcome, d).toBe('learned');
+    expect(trainToStop('moons', DEFAULT_HIDDEN).outcome).toBe('stuck');
+    expect(trainToStop('moons', [L(8)]).outcome).toBe('learned');
+    expect(trainToStop('moons', [L(4, 'tanh')]).outcome).toBe('learned');
+  });
+
+  it('Spiral: two layers of 16 learn it', () => {
+    expect(trainToStop('spiral', [L(16), L(16)]).outcome).toBe('learned');
   });
 
   it('the rule itself: settled, stalled, the session limit; continuing after learning does not stop at once', () => {
     let o: Outcome | null = null;
     const s1 = new Stopper();
-    for (let i = 0; i < STOP.settle && !o; i++) o = s1.next({ updates: i, loss: 0.01, wrong: [] });
+    for (let i = 0; i < STOP.settle && !o; i++) o = s1.next({ loss: 0.01, wrong: [] });
     expect(o).toBe('learned');
 
     const s2 = new Stopper();
     let n = 0;
     o = null;
-    while (!o) o = s2.next({ updates: n++, loss: 0.5, wrong: [1, 2] });
+    while (!o) {
+      o = s2.next({ loss: 0.5, wrong: [1, 2] });
+      n++;
+    }
     expect(o).toBe('stuck');
     expect(n).toBe(STOP.patience + 1);
 
-    // Steady progress is never "stalled": only the session limit stops it.
     const s3 = new Stopper();
     n = 0;
     o = null;
-    while (!o) o = s3.next({ updates: n, loss: Math.pow(0.98, n++), wrong: [1] });
+    while (!o) o = s3.next({ loss: Math.pow(0.98, n++), wrong: [1] });
     expect(o).toBe('limit');
     expect(n).toBe(STOP.maxUpdates);
 
-    // A session that starts with every point correct runs on until its loss stops improving.
     const s4 = new Stopper({ settles: false });
     n = 0;
     o = null;
     while (!o) {
-      o = s4.next({ updates: n, loss: n < 100 ? Math.pow(0.97, n) : 0.05, wrong: [] });
+      o = s4.next({ loss: n < 100 ? Math.pow(0.97, n) : 0.05, wrong: [] });
       n++;
     }
     expect(o).toBe('stuck');
     expect(n).toBeGreaterThan(STOP.settle);
   });
 
-  it('continuing keeps the same network: its updates and parameters carry on', () => {
-    const { e } = trainToStop('moons', [4]);
+  it('continuing keeps the same model: epochs, history and parameters carry on from where they were', () => {
+    const { e } = trainToStop('xor', DEFAULT_HIDDEN);
     const n = e.status.updates;
-    const before = e.predictions();
+    const params = JSON.stringify(e.params());
     const s = new Stopper({ settles: false });
     let o: Outcome | null = null;
     while (!o) o = s.next(e.update());
+    expect(e.history[n].epoch).toBe(n);
+    expect(e.history).toHaveLength(e.status.updates + 1);
     expect(e.status.updates).toBeGreaterThan(n);
-    expect(e.predictions()).not.toEqual(before);
+    expect(JSON.stringify(e.params())).not.toBe(params);
     expect(e.status.wrong).toHaveLength(0);
+  });
+
+  it('training is deterministic: the same seed and settings replay exactly (speed only changes presentation)', () => {
+    const run = () => {
+      const e = new Experiment(cfg('circles', { noise: 'low' }), [L(5, 'tanh')], 9, 0.1);
+      for (let i = 0; i < 25; i++) e.update();
+      return e.history;
+    };
+    expect(run()).toEqual(run());
   });
 });
 
-describe('feedback follows the evidence', () => {
-  it('learned', () => {
-    const f = afterTraining(evidence({ outcome: 'learned', wrong: 0, hidden: [4] }));
-    expect(f.tone).toBe('learned');
-    expect(f.text).toMatch(/learned the circular pattern/);
-    expect(
-      afterTraining(evidence({ outcome: 'learned', wrong: 0, hidden: [], dataset: 'linear' })).text,
-    ).toMatch(/straight boundary/);
-    const again = afterTraining(evidence({ outcome: 'stuck', wrong: 0, continued: true, startWrong: 0 }));
-    expect(again.text).toMatch(/already on the right side/);
+/* ------------------------------------------------------------------ predictions, traces and the inspector */
+
+describe('predictions and calculation traces', () => {
+  it('a point’s prediction agrees with the grid and with the trace; predicting changes nothing', () => {
+    const e = new Experiment(cfg('circles'), [L(6, 'tanh'), L(3)], 2);
+    for (let i = 0; i < 30; i++) e.update();
+    const before = e.predictions();
+    const xy: [number, number] = [0.31, -0.42];
+    const [p] = e.predictAt([xy]);
+    expect(e.trace(xy).layers.at(-1)!.a[0]).toBeCloseTo(p, 12);
+    expect(e.predictions()).toEqual(before);
+    expect(e.status.updates).toBe(30);
+    expect(e.pts.train.length + e.pts.test.length).toBe(POINTS); // never added to the data
+    const g = e.grid(4);
+    const [x0, x1, y0, y1] = g.bounds;
+    const cell: [number, number] = [x0 + (x1 - x0) * (1.5 / 4), y0 + (y1 - y0) * (2.5 / 4)];
+    expect(g.values[2 * 4 + 1]).toBeCloseTo(e.predictAt([cell])[0], 12);
   });
 
-  it('no hidden layer on a curved pattern: explains the straight line, suggests a layer', () => {
-    const f = afterTraining(evidence({ hidden: [], wrong: 45 }));
-    expect(f.tone).toBe('struggling');
+  it('every neuron’s z is Σ w·a + b of the previous layer’s activations, exactly as the inspector writes it', () => {
+    const e = new Experiment(cfg('moons'), [L(4, 'relu'), L(3, 'tanh')], 5);
+    for (let i = 0; i < 10; i++) e.update();
+    const xy = e.pts.xs[7];
+    const t = e.trace(xy);
+    const P = e.params();
+    let prev: number[] = [...xy];
+    t.layers.forEach((layer, c) => {
+      layer.z.forEach((z, j) => {
+        const sum = prev.reduce((s, a, i) => s + P[c].W[i][j] * a, 0) + P[c].b[j];
+        expect(z).toBeCloseTo(sum, 10);
+      });
+      prev = layer.a;
+    });
+  });
+
+  it('the last update’s gradients and changes are the engine’s record of that update', () => {
+    const e = new Experiment(cfg('xor'), [L(3)], 1);
+    expect(e.lastUpdate).toBeNull();
+    e.update();
+    const before = e.params();
+    e.update();
+    const after = e.params();
+    e.lastUpdate!.forEach((u, c) => {
+      u.dB.forEach((d, j) => expect(after[c].b[j] - before[c].b[j]).toBeCloseTo(d, 12));
+      u.dW.forEach((row, i) =>
+        row.forEach((d, j) => expect(after[c].W[i][j] - before[c].W[i][j]).toBeCloseTo(d, 12)),
+      );
+    });
+  });
+
+  it('the inspector shows the actual numbers, compactly: a few terms, z, a, and the last update', () => {
+    const hidden = [L(6)];
+    const e = new Experiment(cfg('circles'), hidden, 3);
+    for (let i = 0; i < 5; i++) e.update();
+    const xy = e.pts.xs[0];
+    const t = e.trace(xy);
+    const P = e.params();
+    const props = {
+      hidden,
+      params: P,
+      trace: t,
+      update: e.lastUpdate,
+      lr: e.lr,
+      onSelect: () => {},
+      onClose: () => {},
+      following: 'For the followed point',
+    };
+    const out = renderToStaticMarkup(
+      createElement(Inspector, { ...props, sel: { kind: 'neuron', col: 2, j: 0 } }),
+    );
+    expect(out).toContain(`data-value="fx-insp-z">${fmt(t.layers[1].z[0])}<`);
+    expect(out).toContain(`data-value="fx-insp-a">${fmt(t.layers[1].a[0])}<`);
+    expect(out).toContain('3 more terms'); // 6 inputs: three shown, the rest summed — never a table
+    expect(out).not.toMatch(/<table/);
+    expect(out).toContain(fmt(e.lastUpdate![1].gradB[0]));
+    const edge = renderToStaticMarkup(
+      createElement(Inspector, { ...props, sel: { kind: 'edge', col: 1, i: 1, j: 2 } }),
+    );
+    expect(edge).toContain(`data-value="fx-insp-w">${fmt(P[0].W[1][2])}<`);
+    expect(edge).toContain(fmt(P[0].W[1][2] * xy[1]));
+    expect(edge).toContain(fmt(e.lastUpdate![0].dW[1][2]));
+  });
+
+  it('numbers are written compactly: three decimals, tiny values in scientific notation', () => {
+    expect(fmt(0)).toBe('0');
+    expect(fmt(-1.23456)).toBe('−1.235');
+    expect(fmt(6.2e-10)).toBe('6.2×10⁻¹⁰');
+  });
+
+  it('only a few connections are highlighted as changed most, more for larger networks (never all)', () => {
+    expect(highlightCount(8)).toBe(3);
+    expect(highlightCount(1000)).toBe(24);
+    const e = new Experiment(cfg('xor'), [L(8), L(8)], 1);
+    e.update();
+    const m = mostChanged(e.lastUpdate);
+    expect(m).toHaveLength(highlightCount(2 * 8 + 8 * 8 + 8));
+    const all = e.lastUpdate!.flatMap((u) => u.dW.flat().map(Math.abs));
+    const least = Math.min(...m.map((x) => Math.abs(x.d)));
+    expect(all.filter((v) => v > least).length).toBeLessThan(m.length);
+  });
+});
+
+/* ------------------------------------------------------------------ snapshots and comparison */
+
+describe('snapshots and comparison', () => {
+  const res = 8;
+
+  it('an untrained model is never kept, so there is nothing to compare against', () => {
+    const s = new Snapshots();
+    const e = new Experiment(cfg('xor'), DEFAULT_HIDDEN, 1);
+    expect(s.keep(e, res)).toBe(false);
+    expect(s.keep(null, res)).toBe(false);
+    expect(s.previous(new Experiment(cfg('xor'), [L(5)], 2))).toBeUndefined();
+  });
+
+  it('a trained model is kept and offered for the next model on the same data — never for itself', () => {
+    const s = new Snapshots();
+    const { e } = trainToStop('xor', DEFAULT_HIDDEN);
+    expect(s.keep(e, res)).toBe(true);
+    expect(s.previous(e)).toBeUndefined();
+    const next = new Experiment(cfg('xor'), [L(5)], 2);
+    expect(s.previous(next)!.exp).toBe(e);
+    expect(s.previous(next)!.grid.values).toEqual(e.grid(res).values);
+  });
+
+  it('a model on different data (split, noise, arrangement) is never offered as an architecture comparison', () => {
+    const s = new Snapshots();
+    const { e } = trainToStop('xor', DEFAULT_HIDDEN);
+    s.keep(e, res);
+    for (const o of [{ trainPct: 70 }, { noise: 'low' as const }, { arrangement: 1 }])
+      expect(s.previous(new Experiment(cfg('xor', o), DEFAULT_HIDDEN, 2))).toBeUndefined();
+    expect(s.previous(new Experiment(cfg('circles'), DEFAULT_HIDDEN, 2))).toBeUndefined();
+  });
+
+  it('the kept model is a separate snapshot: training the new model does not change it', () => {
+    const s = new Snapshots();
+    const { e } = trainToStop('circles', DEFAULT_HIDDEN);
+    s.keep(e, res);
+    const p = e.predictions();
+    const next = new Experiment(cfg('circles'), [L(6)], 2);
+    for (let i = 0; i < 20; i++) next.update();
+    expect(s.previous(next)!.exp.predictions()).toEqual(p);
+  });
+
+  it('keeps at most four arrangements, dropping the oldest', () => {
+    const s = new Snapshots(4);
+    for (let a = 0; a < 6; a++) {
+      const e = new Experiment(cfg('linear', { arrangement: a }), DEFAULT_HIDDEN, 1);
+      e.update();
+      s.keep(e, res);
+    }
+    expect(s.size).toBe(4);
+    expect(s.previous(new Experiment(cfg('linear', { arrangement: 0 }), DEFAULT_HIDDEN, 1))).toBeUndefined();
+    expect(s.previous(new Experiment(cfg('linear', { arrangement: 5 }), DEFAULT_HIDDEN, 1))).toBeDefined();
+  });
+
+  it('the comparison reads the real results: points fixed and broken, and what changed', () => {
+    const before = trainToStop('moons', DEFAULT_HIDDEN).e;
+    const after = trainToStop('moons', [L(8)], 2).e;
+    const c = compare(
+      {
+        hidden: before.hidden,
+        lr: before.lr,
+        wrong: before.status.wrong,
+        testWrong: before.status.testWrong,
+      },
+      { hidden: after.hidden, lr: after.lr, wrong: after.status.wrong, testWrong: after.status.testWrong },
+      'moons',
+      POINTS,
+    );
+    expect(c.fixed).toEqual(before.status.wrong.filter((i) => !after.status.wrong.includes(i)));
+    expect(c.verdict).toBe('better');
+    expect(c.change).toBe('one layer of 4 neurons → one layer of 8 neurons');
+    expect(c.feedback.text).toMatch(/Look at how the boundary has changed/);
+  });
+
+  it('describes activation and learning-rate changes, and says when nothing much changed', () => {
+    const a = { hidden: [L(4)], lr: 0.03, wrong: [1, 2], testWrong: [] };
+    const tanh = compare(a, { ...a, hidden: [L(4, 'tanh')] }, 'xor', POINTS);
+    expect(tanh.change).toMatch(/Sigmoid → Tanh/);
+    expect(tanh.verdict).toBe('similar');
+    expect(tanh.feedback.text).toMatch(/didn't make much difference/);
+    expect(compare(a, { ...a, lr: 0.1 }, 'xor', POINTS).change).toBe('learning rate 0.03 → 0.1');
+    const perfect = { hidden: [L(4)], lr: 0.03, wrong: [], testWrong: [] };
+    expect(compare(perfect, { ...perfect, hidden: [L(5)] }, 'xor', POINTS).feedback.tip).toMatch(
+      /Both models classify every point correctly/,
+    );
+  });
+
+  it('a worse result is said plainly, and a bigger network is not assumed better', () => {
+    const c = compare(
+      { hidden: [L(4)], lr: 0.03, wrong: [1], testWrong: [] },
+      { hidden: [L(16), L(16)], lr: 0.03, wrong: [1, 2, 3, 4, 5, 6], testWrong: [7] },
+      'moons',
+      POINTS,
+    );
+    expect(c.verdict).toBe('worse');
+    expect(c.broke).toEqual([2, 3, 4, 5, 6]);
+    expect(c.feedback.tip).toMatch(/Bigger isn’t always better/);
+  });
+});
+
+/* ------------------------------------------------------------------ feedback */
+
+describe('feedback follows the evidence', () => {
+  it('stopped by the learner', () => {
+    const f = afterTraining(evidence({ outcome: 'stopped', wrong: 3 }));
+    expect(f.text).toMatch(/You stopped training/);
+    expect(f.tip).toMatch(/Continue training/);
+  });
+
+  it('learned', () => {
+    const f = afterTraining(evidence({ outcome: 'learned', wrong: 0, dataset: 'xor' }));
+    expect(f.tone).toBe('learned');
+    expect(f.text).toMatch(/four-corner pattern/);
+  });
+
+  it('still improving at the session limit: offers to continue', () => {
+    const f = afterTraining(evidence({ outcome: 'limit', wrong: 10, startWrong: 40 }));
+    expect(f.tone).toBe('progress');
+    expect(f.text).toMatch(/from 40 points to 10 points/);
+    expect(f.tip).toMatch(/Continue training/);
+  });
+
+  it('overlapping groups: blames the data, not the network, and suggests less noise', () => {
+    const f = afterTraining(evidence({ wrong: 10, ambiguous: 8 }));
+    expect(f.text).toMatch(/sit right among points of the other group/);
+    expect(f.tip).toMatch(/less noise/);
+    expect(f.tip).not.toMatch(/more neurons/);
+  });
+
+  it('overfitting: test loss rising while training loss falls', () => {
+    const h: LossPoint[] = Array.from({ length: 400 }, (_, epoch) => ({
+      epoch,
+      train: 0.6 * Math.exp(-epoch / 60),
+      test: epoch < 100 ? 0.6 - epoch * 0.002 : 0.4 + (epoch - 100) * 0.003,
+    }));
+    expect(overfitting(h)).toBe(true);
+    expect(overfitting(flatHistory(400))).toBe(false);
+    const f = afterTraining(evidence({ history: h, wrong: 12 }));
+    expect(f.text).toMatch(/test loss has been rising/);
+  });
+
+  it('a large learning rate with a jumpy loss: suggests a smaller one', () => {
+    const h: LossPoint[] = Array.from({ length: 300 }, (_, epoch) => ({
+      epoch,
+      train: 0.4 + (epoch % 2 ? 0.1 : 0),
+      test: 0.45,
+    }));
+    expect(jumpy(h)).toBe(true);
+    expect(jumpy(flatHistory(300))).toBe(false);
+    const f = afterTraining(evidence({ lr: 0.3, history: h }));
+    expect(f.tip).toMatch(/smaller learning rate/);
+  });
+
+  it('a very small learning rate on a plateau: suggests a larger one', () => {
+    const f = afterTraining(evidence({ lr: 0.003, loss: 0.6 }));
+    expect(f.tip).toMatch(/larger learning rate/);
+  });
+
+  it('inactive ReLU neurons: explains, and suggests a fresh start or another activation', () => {
+    const f = afterTraining(evidence({ hidden: [L(6, 'relu')], inactive: 3 }));
+    expect(f.text).toMatch(/3 of its ReLU neurons output 0/);
+    expect(f.tip).toMatch(/tanh or sigmoid/);
+  });
+
+  it('no hidden layer on a curved pattern: explains the straight line', () => {
+    const f = afterTraining(evidence({ hidden: [], dataset: 'xor' }));
     expect(f.text).toMatch(/straight line/);
     expect(f.tip).toMatch(/Add a layer/);
   });
 
-  it('few neurons: suggests more neurons, with why', () => {
-    const f = afterTraining(evidence({ hidden: [2], wrong: 16 }));
-    expect(f.text).toMatch(/challenging/);
-    expect(f.tip).toMatch(/more neurons/);
-    expect(f.tip).toMatch(/Each neuron/);
+  it('few neurons: suggests more; a large network that stalls is not told to grow', () => {
+    expect(afterTraining(evidence({ hidden: [L(2)] })).tip).toMatch(/more neurons/);
+    const big = afterTraining(evidence({ hidden: [L(16), L(16)] }));
+    expect(big.tip).not.toMatch(/more neurons/);
+    expect(big.tip).toMatch(/Start over/);
   });
 
-  it('close: a handful of points', () => {
-    const f = afterTraining(evidence({ hidden: [8], wrong: 2 }));
-    expect(f.tone).toBe('close');
-    expect(f.text).toMatch(/getting close/);
-    expect(closeEnough(120)).toBe(6);
-  });
-
-  it('overlapping points: says it is the data, and does not blame the architecture', () => {
-    const f = afterTraining(evidence({ hidden: [8], wrong: 3, ambiguous: 3 }));
-    expect(f.text).toMatch(/among points of the other group/);
-    expect(f.tip).toMatch(/property of the data/);
-    expect(`${f.text} ${f.tip}`).not.toMatch(/more neurons|another layer/);
-  });
-
-  it('a large network that stalls is not told to grow: another layer or a fresh start', () => {
-    const f = afterTraining(evidence({ hidden: [16, 16], wrong: 20, dataset: 'spiral' }));
-    expect(f.tone).toBe('stalled');
-    expect(f.tip).toMatch(/Start over/);
-  });
-
-  it('safety limit while still improving: says so, and offers to continue', () => {
-    const f = afterTraining(evidence({ outcome: 'limit', wrong: 5, startWrong: 30 }));
-    expect(f.tone).toBe('progress');
-    expect(f.text).toMatch(/still making progress/);
-    expect(f.text).toMatch(/30 points to 5 points/);
-    expect(f.tip).toMatch(/Continue training/);
-  });
-
-  it('comparing attempts: points fixed and broken, and the verdict', () => {
-    const better = compare(
-      { hidden: [2], wrong: [1, 2, 3, 4, 5, 6], trained: true },
-      { hidden: [8], wrong: [6], trained: true },
-      'circles',
-      120,
-    );
-    expect(better.fixed).toEqual([1, 2, 3, 4, 5]);
-    expect(better.broke).toEqual([]);
-    expect(better.verdict).toBe('better');
-    expect(better.feedback.text).toMatch(/Look at how the boundary has changed/);
-    expect(better.change).toBe('one layer of 2 neurons → one layer of 8 neurons');
-
-    const same = compare(
-      { hidden: [8], wrong: [1, 2, 3], trained: true },
-      { hidden: [16], wrong: [2, 3, 7], trained: true },
-      'spiral',
-      160,
-    );
-    expect(same.verdict).toBe('similar');
-    expect(same.fixed).toEqual([1]);
-    expect(same.broke).toEqual([7]);
-    expect(same.feedback.tip).toMatch(/doesn’t always give a better result/);
-
-    const worse = compare(
-      { hidden: [8], wrong: [], trained: true },
-      { hidden: [2], wrong: [1, 2, 3, 4], trained: true },
-      'moons',
-      120,
-    );
-    expect(worse.verdict).toBe('worse');
+  it('describes networks in words', () => {
     expect(describeNet([])).toBe('no hidden layer');
-    expect(describeNet([4, 6])).toBe('2 layers (4, 6 neurons)');
+    expect(describeNet([L(4)])).toBe('one layer of 4 neurons');
   });
 });

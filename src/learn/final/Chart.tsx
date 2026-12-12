@@ -1,11 +1,12 @@
 /**
- * The decision-boundary chart of the final experiment (ADR-136/137). Everything drawn comes from the actual network:
- * the regions are its predictions over a grid of the input square, the line is where they cross ½, and test points
- * and new points carry the network's own prediction for them. Training points are never added to or changed here.
+ * The decision-boundary chart of the final experiment (ADR-136/137/138). Everything drawn comes from the actual
+ * network: the regions are its predictions over a grid of the input square, the line is where they cross ½, and the
+ * learner's own points and generated examples carry the network's own prediction for them. Training points (filled)
+ * and test points (hollow) are the arrangement's real split; nothing is ever added to them here.
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { contourSegments } from '../viz/contour';
-import { points, type DatasetId, type Grid, type XY } from './net';
+import type { Grid, Points, XY } from './net';
 
 /** The chart is drawn in a square of this many units. */
 export const S = 480;
@@ -67,8 +68,10 @@ export interface Probe {
   xy: XY;
   /** The network's probability of group B at this point. */
   p: number;
-  /** For new points from the pattern: their true group (0 or 1). Test points have none. */
+  /** For generated examples from the pattern: their true group (0 or 1). The learner's own points have none. */
   y?: number;
+  /** In a comparison: the two models predict different groups here. */
+  disagree?: boolean;
 }
 
 /** How sure the network is, in words, from its probability of the predicted group. */
@@ -79,15 +82,22 @@ export function sureness(p: number): string {
 export const groupOf = (p: number): 'A' | 'B' => (p >= 0.5 ? 'B' : 'A');
 
 export interface ChartProps {
-  dataset: DatasetId;
+  pts: Points;
   grid: Grid;
+  /** Training points on the wrong side (indices into pts.xs). */
   wrong: number[];
-  /** Points this attempt classifies correctly that the previous one did not (comparison only). */
+  /** Test points on the wrong side. */
+  testWrong: number[];
+  /** Points this model classifies correctly that the previous one did not (comparison only). */
   fixed?: number[];
   tests?: Probe[];
-  unseen?: Probe[];
-  /** When set, clicking (or Enter with the keyboard cursor) places a test point here. */
+  examples?: Probe[];
+  /** When set, clicking (or Enter with the keyboard cursor) places a point of the learner's own here. */
   onPick?: (xy: XY) => void;
+  /** When set (and not placing points), clicking a data point makes the network follow it. */
+  onFollow?: (i: number) => void;
+  /** The point the network diagram is following, ringed. */
+  follow?: XY | null;
   label: string;
   /** Distinguishes the two charts of a comparison in tests. */
   which?: string;
@@ -120,17 +130,20 @@ function Marker({
 }
 
 export function Chart({
-  dataset,
+  pts,
   grid,
   wrong,
+  testWrong,
   fixed,
   tests,
-  unseen,
+  examples,
   onPick,
+  onFollow,
+  follow,
   label,
   which = 'main',
 }: ChartProps) {
-  const pts = points(dataset);
+  const isTest = useMemo(() => new Set(pts.test), [pts]);
   const [x0, x1, y0, y1] = grid.bounds;
   const X = (x: number) => ((x - x0) / (x1 - x0)) * S;
   const Y = (y: number) => S - ((y - y0) / (y1 - y0)) * S;
@@ -151,7 +164,7 @@ export function Chart({
   const path = segs
     .map((s) => `M${X(s[0]).toFixed(1)} ${Y(s[1]).toFixed(1)}L${X(s[2]).toFixed(1)} ${Y(s[3]).toFixed(1)}`)
     .join('');
-  const bad = new Set(wrong);
+  const bad = new Set([...wrong, ...testWrong]);
   const good = new Set(fixed ?? []);
   const [cursor, setCursor] = useState<XY | null>(null);
 
@@ -160,6 +173,22 @@ export function Chart({
     const sx = ((e.clientX - r.left) / r.width) * S;
     const sy = ((e.clientY - r.top) / r.height) * S;
     return [x0 + (sx / S) * (x1 - x0), y0 + ((S - sy) / S) * (y1 - y0)];
+  };
+  const onDown = (e: PointerEvent<SVGSVGElement>) => {
+    const xy = fromEvent(e);
+    if (onPick) return onPick(xy);
+    if (!onFollow) return;
+    // The nearest data point within a small radius on screen.
+    let best = -1;
+    let bd = 14;
+    pts.xs.forEach(([x, y], i) => {
+      const d = Math.hypot(X(x) - X(xy[0]), Y(y) - Y(xy[1]));
+      if (d < bd) {
+        bd = d;
+        best = i;
+      }
+    });
+    if (best >= 0) onFollow(best);
   };
   const onKey = (e: KeyboardEvent<SVGSVGElement>) => {
     if (!onPick) return;
@@ -194,8 +223,9 @@ export function Chart({
       data-value="fx-boundary"
       data-which={which}
       data-wrong={wrong.length}
+      data-test-wrong={testWrong.length}
       tabIndex={onPick ? 0 : undefined}
-      onPointerDown={onPick ? (e) => onPick(fromEvent(e)) : undefined}
+      onPointerDown={onPick || onFollow ? onDown : undefined}
       onKeyDown={onPick ? onKey : undefined}
       onBlur={() => setCursor(null)}
     >
@@ -219,29 +249,43 @@ export function Chart({
           const g = pts.ys[i] >= 0.5 ? 1 : 0;
           const off = bad.has(i);
           const now = good.has(i);
+          const test = isTest.has(i);
           return (
             <g
               key={i}
               data-group={g ? 'b' : 'a'}
+              data-split={test ? 'test' : 'train'}
               data-wrong={off ? 'true' : undefined}
               data-fixed={now ? 'true' : undefined}
             >
               {off && <circle className="fx-miss" cx={cx} cy={cy} r={9} />}
               {now && <circle className="fx-fixed" cx={cx} cy={cy} r={9} />}
-              <Marker cx={cx} cy={cy} group={g} r={4.6} className="fx-pt" />
+              <Marker
+                cx={cx}
+                cy={cy}
+                group={g}
+                r={test ? 4.2 : 4.6}
+                className={test ? 'fx-pt fx-pt-test' : 'fx-pt'}
+              />
             </g>
           );
         })}
       </g>
-      {unseen && (
-        <g data-value="fx-unseen-points">
-          {unseen.map((u, i) => {
+      {examples && (
+        <g data-value="fx-example-points">
+          {examples.map((u, i) => {
             const cx = X(u.xy[0]);
             const cy = Y(u.xy[1]);
             const off = (u.p >= 0.5 ? 1 : 0) !== u.y;
             return (
-              <g key={i} data-wrong={off ? 'true' : undefined}>
+              <g
+                key={i}
+                data-wrong={off ? 'true' : undefined}
+                data-disagree={u.disagree ? 'true' : undefined}
+                data-p={u.p.toFixed(6)}
+              >
                 {off && <circle className="fx-miss" cx={cx} cy={cy} r={9} />}
+                {u.disagree && <circle className="fx-disagree" cx={cx} cy={cy} r={12} />}
                 <Marker cx={cx} cy={cy} group={u.y ? 1 : 0} r={5} className="fx-new" />
               </g>
             );
@@ -256,7 +300,13 @@ export function Chart({
             const b = t.p >= 0.5;
             const pct = Math.round(Math.max(t.p, 1 - t.p) * 100);
             return (
-              <g key={i} data-group={b ? 'b' : 'a'} data-p={t.p.toFixed(6)}>
+              <g
+                key={i}
+                data-group={b ? 'b' : 'a'}
+                data-p={t.p.toFixed(6)}
+                data-disagree={t.disagree ? 'true' : undefined}
+              >
+                {t.disagree && <circle className="fx-disagree" cx={cx} cy={cy} r={14} />}
                 <path
                   className={`fx-test ${b ? 'fx-test-b' : 'fx-test-a'}`}
                   d={`M${cx} ${cy - 9}L${cx + 9} ${cy}L${cx} ${cy + 9}L${cx - 9} ${cy}Z`}
@@ -268,6 +318,16 @@ export function Chart({
             );
           })}
         </g>
+      )}
+      {follow && (
+        <circle
+          className="fx-follow"
+          cx={X(follow[0])}
+          cy={Y(follow[1])}
+          r={10}
+          data-value="fx-follow"
+          aria-hidden="true"
+        />
       )}
       {cursor && onPick && (
         <g className="fx-cursor" aria-hidden="true">
@@ -282,21 +342,24 @@ export function Chart({
   );
 }
 
-export function Legend({ extras }: { extras?: ('unseen' | 'tests' | 'fixed')[] }) {
-  const has = (k: 'unseen' | 'tests' | 'fixed') => extras?.includes(k);
+type Extra = 'examples' | 'tests' | 'fixed' | 'disagree' | 'follow';
+export function Legend({ extras }: { extras?: Extra[] }) {
+  const has = (k: Extra) => extras?.includes(k);
   return (
     <ul className="fx-legend" aria-label="Legend">
       <li>
-        <svg viewBox="0 0 14 14" aria-hidden="true">
+        <svg viewBox="0 0 30 14" aria-hidden="true">
           <circle className="fx-pt fx-pt-a" cx={7} cy={7} r={4.6} />
+          <rect className="fx-pt fx-pt-b" x={17.8} y={2.8} width={8.4} height={8.4} />
         </svg>
-        Group A
+        Training points (A, B)
       </li>
       <li>
-        <svg viewBox="0 0 14 14" aria-hidden="true">
-          <rect className="fx-pt fx-pt-b" x={2.8} y={2.8} width={8.4} height={8.4} />
+        <svg viewBox="0 0 30 14" aria-hidden="true">
+          <circle className="fx-pt fx-pt-test fx-pt-a" cx={7} cy={7} r={4.2} />
+          <rect className="fx-pt fx-pt-test fx-pt-b" x={18.2} y={3.2} width={7.6} height={7.6} />
         </svg>
-        Group B
+        Test points (never trained on)
       </li>
       <li>
         <span className="fx-swatch" aria-hidden="true">
@@ -318,6 +381,14 @@ export function Legend({ extras }: { extras?: ('unseen' | 'tests' | 'fixed')[] }
         </svg>
         Wrong side
       </li>
+      {has('follow') && (
+        <li>
+          <svg viewBox="0 0 22 22" aria-hidden="true">
+            <circle className="fx-follow" cx={11} cy={11} r={8} />
+          </svg>
+          Followed in the network
+        </li>
+      )}
       {has('fixed') && (
         <li>
           <svg viewBox="0 0 22 22" aria-hidden="true">
@@ -327,12 +398,12 @@ export function Legend({ extras }: { extras?: ('unseen' | 'tests' | 'fixed')[] }
           Now correct
         </li>
       )}
-      {has('unseen') && (
+      {has('examples') && (
         <li>
           <svg viewBox="0 0 14 14" aria-hidden="true">
             <circle className="fx-new fx-pt-a" cx={7} cy={7} r={4.6} />
           </svg>
-          New point (not trained on)
+          New example
         </li>
       )}
       {has('tests') && (
@@ -340,7 +411,15 @@ export function Legend({ extras }: { extras?: ('unseen' | 'tests' | 'fixed')[] }
           <svg viewBox="0 0 22 22" aria-hidden="true">
             <path className="fx-test fx-test-b" d="M11 2L20 11L11 20L2 11Z" />
           </svg>
-          Your test point
+          Your point
+        </li>
+      )}
+      {has('disagree') && (
+        <li>
+          <svg viewBox="0 0 22 22" aria-hidden="true">
+            <circle className="fx-disagree" cx={11} cy={11} r={9} />
+          </svg>
+          The two models disagree
         </li>
       )}
     </ul>

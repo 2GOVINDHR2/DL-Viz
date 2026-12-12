@@ -1,44 +1,57 @@
 /**
- * The final curriculum experiment, "Build and train your own neural network" (ADR-136): the model behind the page.
+ * The final curriculum experiment, "Build and train your own neural network" (ADR-136, ADR-137, ADR-138): the model
+ * behind the page.
  *
  * Everything here drives the engine's own training loop (`TrainingSession`): real per-example forward and backward
  * passes, and the engine's Adam update. Nothing is simulated.
- *   - The network: two inputs, the learner's hidden layers (tanh), one output neuron (sigmoid) giving the probability
- *     that a point belongs to the second group. Loss: binary cross-entropy.
- *   - One update = one pass over every point of the dataset (full batch), then every weight and bias is adjusted.
+ *   - The data: one of five seeded pattern generators (`core/engine/datasets.ts`). The learner chooses how much noise
+ *     is added to the points' coordinates, the share of points used for training, and can ask for a new arrangement
+ *     (new samples of the same pattern). The points are split, class by class, into training points and test points;
+ *     the engine trains on the first and only evaluates the second (`Dataset.test`).
+ *   - The network: two inputs, the learner's hidden layers (each with its own activation: sigmoid, tanh or ReLU), one
+ *     output neuron (sigmoid) giving the probability that a point belongs to the second group. Loss: binary
+ *     cross-entropy. Optimiser: Adam, with the learner's learning rate.
+ *   - One epoch = one pass over every training point (full batch: the batch is the whole training set), then every
+ *     weight and bias is adjusted once. So in this experiment one epoch is exactly one update.
  *   - The decision boundary is the engine's prediction for every cell of a grid over the input square
  *     (`session.predict`), where it crosses ½.
- *   - A new experiment is a new engine session with a new seed: fresh random starting connections.
- *
- * The datasets come from the engine's seeded generators (`core/engine/datasets.ts`; "two moons" was added there for
- * this experiment). The size limits and the stopping rule were chosen from profiling and training runs of this
- * engine (see ADR-136 and tests/unit/final-experiment.test.ts).
+ *   - A new attempt is a new engine session with a new seed: fresh random starting parameters.
  */
 import { circles, gaussians, moons, twoSpirals, xorClusters } from '../../core/engine/datasets';
 import type { Dataset } from '../../core/engine/data';
-import { TrainingSession, type TrainConfig } from '../../core/engine/session';
+import { TrainingSession, type BatchRecord, type TrainConfig } from '../../core/engine/session';
+import { forward } from '../../core/layers/model';
+import { Tape, type Var } from '../../core/autodiff';
+import { Rng } from '../../core/rng/rng';
 import { Tensor } from '../../core/tensor/tensor';
 
 /* ------------------------------------------------------------------ datasets */
 
 export type DatasetId = 'linear' | 'xor' | 'circles' | 'moons' | 'spiral';
 export const DATASET_IDS: DatasetId[] = ['linear', 'xor', 'circles', 'moons', 'spiral'];
-/** Points per dataset: enough to show each pattern clearly, few enough to train quickly. */
-export const POINTS = 120;
-/** The spiral needs more points for its arms to read clearly. */
-export const SPIRAL_POINTS = 160;
-/** New points the trained network has never seen ("Try new points"). */
-export const UNSEEN_POINTS = 40;
+/** Points generated per arrangement (training and test together). At the default 80 % split, 120 train. */
+export const POINTS = 150;
+/** The spiral needs more points for its arms to read clearly (160 training points at the default split). */
+export const SPIRAL_POINTS = 200;
+/** New examples generated at a time ("Generate new examples"). */
+export const NEW_EXAMPLES = 40;
 
 export interface DatasetInfo {
   id: DatasetId;
   name: string;
   /** One line: what the pattern is. */
   pattern: string;
-  /** The seed of the training points: fixed, so every attempt on a pattern uses the same points. */
+  /** The seed of the first arrangement; later arrangements derive their seeds from it. */
   seed: number;
-  /** Points from this pattern: the training points with `seed`, new points with any other seed. */
-  make: (seed: number, n?: number) => Dataset;
+  /** How many points an arrangement has. */
+  n: number;
+  /**
+   * The pattern's characteristic gap: roughly the distance between the two groups where they come closest. Noise is
+   * scaled by it, so "moderate" noise blurs every pattern by a similar amount relative to its own shape.
+   */
+  gap: number;
+  /** Points from this pattern with any seed (the generator's own built-in spread included). */
+  make: (seed: number, n: number) => Dataset;
 }
 
 export const DATASETS: Record<DatasetId, DatasetInfo> = {
@@ -47,46 +60,103 @@ export const DATASETS: Record<DatasetId, DatasetInfo> = {
     name: 'Two groups',
     pattern: 'Two separate clusters: a straight line can divide them.',
     seed: 7,
-    make: (seed, n = POINTS) => gaussians(n, seed, 3),
+    n: POINTS,
+    gap: 2.4,
+    make: (seed, n) => gaussians(n, seed, 3),
   },
   xor: {
     id: 'xor',
     name: 'XOR',
     pattern: 'Opposite corners belong together: no single straight line divides them.',
     seed: 5,
-    make: (seed, n = POINTS) => xorClusters(n, seed, 0.25),
+    n: POINTS,
+    gap: 1.1,
+    make: (seed, n) => xorClusters(n, seed, 0.25),
   },
   circles: {
     id: 'circles',
     name: 'Circles',
     pattern: 'One group surrounds the other: the boundary has to go all the way round.',
     seed: 4,
-    make: (seed, n = POINTS) => circles(n, seed),
+    n: POINTS,
+    gap: 0.7,
+    make: (seed, n) => circles(n, seed),
   },
   moons: {
     id: 'moons',
     name: 'Two moons',
     pattern: 'Two curved, interlocking shapes: the boundary has to bend between them.',
     seed: 2,
-    make: (seed, n = POINTS) => moons(n, seed, 0.1),
+    n: POINTS,
+    gap: 0.5,
+    make: (seed, n) => moons(n, seed, 0.1),
   },
   spiral: {
     id: 'spiral',
     name: 'Spiral',
     pattern: 'Two arms winding around each other: the boundary has to wind between them.',
     seed: 9,
-    make: (seed, n = SPIRAL_POINTS) => twoSpirals(n, seed, 1.5, 0.03),
+    n: SPIRAL_POINTS,
+    gap: 0.4,
+    make: (seed, n) => twoSpirals(n, seed, 1.5, 0.03),
   },
 };
+
+/** Extra noise added to the points' coordinates: the standard deviation, as a share of the pattern's gap. */
+export const NOISE = {
+  none: { name: 'None', factor: 0 },
+  low: { name: 'Low', factor: 0.15 },
+  moderate: { name: 'Moderate', factor: 0.3 },
+  high: { name: 'High', factor: 0.5 },
+} as const;
+export type Noise = keyof typeof NOISE;
+export const NOISE_IDS = Object.keys(NOISE) as Noise[];
+
+/** The training share of the points, in percent: a slider from 50 % to 90 % in steps of 5. */
+export const SPLIT = { min: 50, max: 90, step: 5, default: 80 };
+/** Each group keeps at least this many test points, so the test loss means something. */
+export const MIN_TEST_PER_GROUP = 5;
+
+export interface DataConfig {
+  dataset: DatasetId;
+  noise: Noise;
+  /** Percentage of each group used for training; the rest are test points. */
+  trainPct: number;
+  /** Which arrangement of the pattern: 0 is the first; "New arrangement" counts up. */
+  arrangement: number;
+}
+
+export const defaultData = (dataset: DatasetId): DataConfig => ({
+  dataset,
+  noise: 'none',
+  trainPct: SPLIT.default,
+  arrangement: 0,
+});
+
+/** Two configurations with the same key have exactly the same points, split the same way. */
+export const dataKey = (c: DataConfig): string => `${c.dataset}|${c.noise}|${c.trainPct}|${c.arrangement}`;
+
+/** Seeds: the pattern's samples, the added noise, and the split, each its own stream. New examples use another range
+ * entirely (see `newExamples`), so they can never repeat an arrangement's samples. */
+const sampleSeed = (c: DataConfig) => DATASETS[c.dataset].seed + 7919 * c.arrangement;
+const noiseSeed = (c: DataConfig) => 300_000_000 + sampleSeed(c);
+const splitSeed = (c: DataConfig) => 600_000_000 + sampleSeed(c);
+const exampleSeed = (c: DataConfig, round: number) => 200_000_000 + 10_000 * (c.arrangement % 10_000) + round;
 
 export type XY = [number, number];
 
 export interface Points {
+  config: DataConfig;
+  /** Every point of the arrangement, in generation order. */
   xs: XY[];
   /** 0 or 1: the group each point belongs to. */
   ys: number[];
+  /** Indices (into xs) of the training points and of the test points, ascending. */
+  train: number[];
+  test: number[];
   /** The square the boundary is drawn over: [x0, x1, y0, y1]. */
   bounds: [number, number, number, number];
+  /** What the engine receives: the training points, with the test points held out. */
   data: Dataset;
 }
 
@@ -98,46 +168,100 @@ function unpack(data: Dataset): { xs: XY[]; ys: number[] } {
   };
 }
 
-const cache = new Map<DatasetId, Points>();
-/** A dataset's training points (the same every time: the generators are seeded). */
-export function points(id: DatasetId): Points {
-  const hit = cache.get(id);
+/** The pattern's points with the configured noise added to their coordinates (labels unchanged). */
+function sample(c: DataConfig, seed: number, n: number): { xs: XY[]; ys: number[] } {
+  const d = DATASETS[c.dataset];
+  const { xs, ys } = unpack(d.make(seed, n));
+  const sd = NOISE[c.noise].factor * d.gap;
+  if (sd === 0) return { xs, ys };
+  const rng = new Rng(seed === sampleSeed(c) ? noiseSeed(c) : seed + 300_000_000);
+  return { xs: xs.map(([x, y]) => [x + rng.normal(0, sd), y + rng.normal(0, sd)] as XY), ys };
+}
+
+/** A stratified split: within each group, a seeded shuffle, then the first `trainPct` % train. */
+export function split(ys: number[], trainPct: number, seed: number): { train: number[]; test: number[] } {
+  const rng = new Rng(seed);
+  const train: number[] = [];
+  const test: number[] = [];
+  for (const g of [0, 1]) {
+    const idx = ys.flatMap((y, i) => (y === g ? [i] : []));
+    const order = rng.permutation(idx.length).map((k) => idx[k]);
+    const nTest = Math.max(MIN_TEST_PER_GROUP, Math.round((idx.length * (100 - trainPct)) / 100));
+    const nTrain = Math.max(1, idx.length - nTest);
+    train.push(...order.slice(0, nTrain));
+    test.push(...order.slice(nTrain));
+  }
+  return { train: train.sort((a, b) => a - b), test: test.sort((a, b) => a - b) };
+}
+
+const rows = (xs: XY[], ys: number[], idx: number[]) => ({
+  xs: Tensor.from(
+    [idx.length, 2],
+    idx.flatMap((i) => xs[i]),
+  ),
+  ys: Tensor.from(
+    [idx.length, 1],
+    idx.map((i) => ys[i]),
+  ),
+});
+
+const cache = new Map<string, Points>();
+/** An arrangement's points and their split (the same every time: everything is seeded). */
+export function points(cfg: DataConfig | DatasetId): Points {
+  const c = typeof cfg === 'string' ? defaultData(cfg) : cfg;
+  const key = dataKey(c);
+  const hit = cache.get(key);
   if (hit) return hit;
-  const data = DATASETS[id].make(DATASETS[id].seed);
-  const { xs, ys } = unpack(data);
+  const { xs, ys } = sample(c, sampleSeed(c), DATASETS[c.dataset].n);
+  const { train, test } = split(ys, c.trainPct, splitSeed(c));
   // A square around the points, centred on them, with a margin so that the regions around the data show too.
   const ext = (k: 0 | 1) => [Math.min(...xs.map((p) => p[k])), Math.max(...xs.map((p) => p[k]))];
   const [ax, bx] = ext(0);
   const [ay, by] = ext(1);
-  const half = (Math.max(bx - ax, by - ay) / 2) * 1.2;
+  const half = (Math.max(bx - ax, by - ay) / 2) * 1.15;
   const cx = (ax + bx) / 2;
   const cy = (ay + by) / 2;
-  const p: Points = { xs, ys, bounds: [cx - half, cx + half, cy - half, cy + half], data };
-  cache.set(id, p);
+  const tr = rows(xs, ys, train);
+  const data: Dataset = {
+    name: DATASETS[c.dataset].name,
+    xs: tr.xs,
+    ys: tr.ys,
+    test: rows(xs, ys, test),
+  };
+  const p: Points = {
+    config: c,
+    xs,
+    ys,
+    train,
+    test,
+    bounds: [cx - half, cx + half, cy - half, cy + half],
+    data,
+  };
+  if (cache.size > 24) cache.delete(cache.keys().next().value as string);
+  cache.set(key, p);
   return p;
 }
 
 /**
- * New points from the same pattern, never used for training: the same generator with another seed. `round` gives a
- * different set each time the learner asks.
+ * New examples from the same pattern and noise, never used for training: the same generator with a fresh seed, from
+ * a seed range no arrangement uses. Points are not chosen by what any network predicts. `round` gives a different set
+ * each time the learner asks. Groups alternate, so the two are equally represented.
  */
-export function unseen(id: DatasetId, round: number): { xs: XY[]; ys: number[] } {
-  const d = DATASETS[id];
-  const seed = d.seed + 1000 + round;
-  return unpack(d.make(seed, UNSEEN_POINTS));
+export function newExamples(c: DataConfig, round: number): { xs: XY[]; ys: number[] } {
+  return sample(c, exampleSeed(c, round), NEW_EXAMPLES);
 }
 
 /**
- * Which of the given points sit among points of the other group: at least 4 of their 5 nearest neighbours belong to
- * the other group. No boundary that keeps those neighbours correct could put such a point on its own side — the
- * evidence for "overlapping examples" in the feedback.
+ * Which of the given training points sit among points of the other group: at least 4 of their 5 nearest training
+ * neighbours belong to the other group. No boundary that keeps those neighbours correct could put such a point on its
+ * own side — the evidence for "overlapping examples" in the feedback.
  */
 export function ambiguous(p: Points, which: number[]): number[] {
   return which.filter((i) => {
     const [x, y] = p.xs[i];
-    const near = p.xs
-      .map(([a, b], j) => ({ j, d: (a - x) ** 2 + (b - y) ** 2 }))
-      .filter((o) => o.j !== i)
+    const near = p.train
+      .filter((j) => j !== i)
+      .map((j) => ({ j, d: (p.xs[j][0] - x) ** 2 + (p.xs[j][1] - y) ** 2 }))
       .sort((a, b) => a.d - b.d)
       .slice(0, 5);
     return near.filter((o) => p.ys[o.j] !== p.ys[i]).length >= 4;
@@ -146,7 +270,41 @@ export function ambiguous(p: Points, which: number[]): number[] {
 
 /* ------------------------------------------------------------------ the network the learner builds */
 
-/** Limits, chosen from profiling the engine (ADR-136): the largest network still trains at several updates per second. */
+export type Act = 'sigmoid' | 'tanh' | 'relu';
+export const ACT_IDS: Act[] = ['sigmoid', 'tanh', 'relu'];
+export const ACTS: Record<Act, { name: string; symbol: string; describe: string }> = {
+  sigmoid: {
+    name: 'Sigmoid',
+    symbol: 'σ',
+    describe: 'Squashes any input into a value between 0 and 1: a smooth on/off switch.',
+  },
+  tanh: {
+    name: 'Tanh',
+    symbol: 'tanh',
+    describe: 'Squashes any input into a value between −1 and 1, centred on 0.',
+  },
+  relu: {
+    name: 'ReLU',
+    symbol: 'ReLU',
+    describe: 'Passes positive inputs through unchanged and turns negative ones into 0.',
+  },
+};
+/** The activation a neuron applies to its input z. */
+export function activate(act: Act | 'out', z: number): number {
+  if (act === 'tanh') return Math.tanh(z);
+  if (act === 'relu') return Math.max(0, z);
+  return 1 / (1 + Math.exp(-z));
+}
+
+export interface LayerSpec {
+  units: number;
+  act: Act;
+}
+export const DEFAULT_ACT: Act = 'sigmoid';
+export const DEFAULT_HIDDEN: LayerSpec[] = [{ units: 4, act: DEFAULT_ACT }];
+export const units = (h: LayerSpec[]): number[] => h.map((l) => l.units);
+
+/** Limits, chosen from profiling the engine (ADR-136): the largest network still trains at several epochs per second. */
 export const LIMITS = {
   /** Hidden layers. */
   layers: 5,
@@ -156,9 +314,9 @@ export const LIMITS = {
   params: 3400,
 };
 
-/** Weights and biases of a network with these hidden layers (2 inputs, 1 output). */
-export function paramCount(hidden: number[]): number {
-  const sizes = [2, ...hidden, 1];
+/** Weights and biases of a network with these hidden layer sizes (2 inputs, 1 output). */
+export function paramCount(hidden: number[] | LayerSpec[]): number {
+  const sizes = [2, ...hidden.map((h) => (typeof h === 'number' ? h : h.units)), 1];
   let n = 0;
   for (let i = 1; i < sizes.length; i++) n += sizes[i - 1] * sizes[i] + sizes[i];
   return n;
@@ -166,21 +324,26 @@ export function paramCount(hidden: number[]): number {
 
 export type Change = 'addLayer' | 'removeLayer' | 'addNeuron' | 'removeNeuron';
 /** Whether a change is allowed, and if not, why — in plain words. */
-export function canChange(hidden: number[], change: Change, layer = 0): { ok: boolean; why?: string } {
+export function canChange(
+  hidden: number[] | LayerSpec[],
+  change: Change,
+  layer = 0,
+): { ok: boolean; why?: string } {
+  const h = hidden.map((l) => (typeof l === 'number' ? l : l.units));
   const next =
     change === 'addLayer'
-      ? [...hidden, Math.min(4, LIMITS.neurons)]
+      ? [...h, Math.min(4, LIMITS.neurons)]
       : change === 'removeLayer'
-        ? hidden.filter((_, i) => i !== layer)
-        : hidden.map((u, i) => (i === layer ? u + (change === 'addNeuron' ? 1 : -1) : u));
-  if (change === 'addLayer' && hidden.length >= LIMITS.layers)
+        ? h.filter((_, i) => i !== layer)
+        : h.map((u, i) => (i === layer ? u + (change === 'addNeuron' ? 1 : -1) : u));
+  if (change === 'addLayer' && h.length >= LIMITS.layers)
     return {
       ok: false,
       why: `${LIMITS.layers} layers is the most this experiment allows, so training stays quick.`,
     };
-  if (change === 'addNeuron' && hidden[layer] >= LIMITS.neurons)
+  if (change === 'addNeuron' && h[layer] >= LIMITS.neurons)
     return { ok: false, why: `${LIMITS.neurons} neurons is the most one layer can have here.` };
-  if (change === 'removeNeuron' && hidden[layer] <= 1)
+  if (change === 'removeNeuron' && h[layer] <= 1)
     return { ok: false, why: 'A layer needs at least one neuron. Remove the layer instead.' };
   if (paramCount(next) > LIMITS.params)
     return {
@@ -192,17 +355,9 @@ export function canChange(hidden: number[], change: Change, layer = 0): { ok: bo
 
 /* ------------------------------------------------------------------ training */
 
-/** How large each adjustment is (the engine's Adam step size). Chosen from training runs (ADR-136). */
-export const STEP_SIZES = {
-  smaller: { name: 'Smaller', lr: 0.01, note: 'Careful, small adjustments: steadier, but slower.' },
-  balanced: { name: 'Balanced', lr: 0.03, note: 'The default.' },
-  larger: {
-    name: 'Larger',
-    lr: 0.1,
-    note: 'Bigger adjustments: faster at first, but the boundary can jump around.',
-  },
-} as const;
-export type StepId = keyof typeof STEP_SIZES;
+/** The learning rates on the slider (Adam's step size), chosen from training runs on all five patterns (ADR-138). */
+export const LEARNING_RATES = [0.003, 0.01, 0.03, 0.1, 0.3] as const;
+export const DEFAULT_LR = 0.03;
 
 export interface Grid {
   resolution: number;
@@ -212,89 +367,171 @@ export interface Grid {
 }
 
 export interface Status {
-  /** Updates so far. */
+  /** Epochs so far (one epoch = one pass over all training points = one update here). */
   updates: number;
-  /** Mean binary cross-entropy over the points, after the last update. */
+  /** Mean binary cross-entropy over the training points, with the current parameters. */
   loss: number;
-  /** Indices of points on the wrong side of the boundary. */
+  /** The same over the test points: evaluated only, never trained on. */
+  testLoss: number;
+  /** Indices (into `Points.xs`) of training points on the wrong side of the boundary. */
   wrong: number[];
+  /** Indices (into `Points.xs`) of test points on the wrong side. */
+  testWrong: number[];
 }
 
-export class Experiment {
-  readonly dataset: DatasetId;
-  readonly hidden: number[];
-  readonly seed: number;
-  private session: TrainingSession;
-  private pts: Points;
-  private rate: StepId;
-  status: Status;
+/** One point of the loss graph. */
+export interface LossPoint {
+  epoch: number;
+  train: number;
+  test: number;
+}
 
-  constructor(dataset: DatasetId, hidden: number[], seed: number, step: StepId = 'balanced') {
-    this.dataset = dataset;
-    this.hidden = [...hidden];
+/** A layer's parameters as plain numbers: W[i][j] connects neuron i of the previous layer to neuron j of this one. */
+export interface LayerParams {
+  W: number[][];
+  b: number[];
+}
+
+/** The last update of one layer: the gradient of the training loss and the change Adam made, for every parameter. */
+export interface LayerUpdate {
+  gradW: number[][];
+  dW: number[][];
+  gradB: number[];
+  dB: number[];
+}
+
+/** A forward pass of one input through the network, read from the engine's own tape. */
+export interface Trace {
+  input: XY;
+  /** Per layer after the inputs (hidden layers, then the output): the neurons' inputs z and activations a. */
+  layers: { z: number[]; a: number[] }[];
+}
+
+const toMatrix = (t: Tensor): number[][] => {
+  const [r, c] = t.shape;
+  return Array.from({ length: r }, (_, i) => Array.from(t.data.subarray(i * c, (i + 1) * c)));
+};
+
+export class Experiment {
+  readonly data: DataConfig;
+  readonly hidden: LayerSpec[];
+  readonly seed: number;
+  readonly lr: number;
+  readonly pts: Points;
+  private session: TrainingSession;
+  status: Status;
+  /** Training and test loss at every epoch, starting with the untrained network at epoch 0. */
+  readonly history: LossPoint[] = [];
+  /** The gradients and parameter changes of the most recent update (null before the first). */
+  lastUpdate: LayerUpdate[] | null = null;
+
+  constructor(data: DataConfig, hidden: LayerSpec[], seed: number, lr: number = DEFAULT_LR) {
+    this.data = { ...data };
+    this.hidden = hidden.map((l) => ({ ...l }));
     this.seed = seed;
-    this.rate = step;
-    this.pts = points(dataset);
-    this.session = new TrainingSession(this.config(step), this.pts.data);
-    this.status = { updates: 0, ...this.judge() };
+    this.lr = lr;
+    this.pts = points(data);
+    this.session = new TrainingSession(this.config(), this.pts.data);
+    const ev = this.session.evaluate();
+    this.status = { updates: 0, loss: ev.loss, testLoss: ev.test!.loss, ...this.judge() };
+    this.history.push({ epoch: 0, train: ev.loss, test: ev.test!.loss });
   }
 
-  private config(step: StepId): TrainConfig {
+  get dataset(): DatasetId {
+    return this.data.dataset;
+  }
+
+  private config(): TrainConfig {
     return {
       model: {
         inputShape: [2],
         layers: [
-          ...this.hidden.map((units) => ({ type: 'dense' as const, units, activation: 'tanh' as const })),
+          ...this.hidden.map((l) => ({ type: 'dense' as const, units: l.units, activation: l.act })),
           { type: 'dense', units: 1, activation: 'sigmoid' },
         ],
       },
       loss: 'bce',
-      optimizer: { type: 'adam', lr: STEP_SIZES[step].lr, beta1: 0.9, beta2: 0.999, epsilon: 1e-8 },
-      batchSize: this.pts.xs.length,
+      optimizer: { type: 'adam', lr: this.lr, beta1: 0.9, beta2: 0.999, epsilon: 1e-8 },
+      batchSize: this.pts.train.length,
       epochs: Number.MAX_SAFE_INTEGER,
       seed: this.seed,
       shuffle: false,
     };
   }
 
-  get step(): StepId {
-    return this.rate;
-  }
-
-  /** Later updates use a different step size; the engine resumes from this run's own checkpoint. */
-  setStep(step: StepId): void {
-    if (step === this.rate) return;
-    this.rate = step;
-    this.session = new TrainingSession(this.config(step), this.pts.data, this.session.checkpoint());
-  }
-
-  /** The network's probability of the second group for every point, with the current parameters. */
+  /** The network's probability of the second group for every point (training and test), current parameters. */
   predictions(): number[] {
-    return Array.from(this.session.predict(this.pts.data.xs).data);
+    const all = this.predictAt(this.pts.xs);
+    return all;
   }
 
-  private judge(): Omit<Status, 'updates'> {
+  private judge(): Pick<Status, 'wrong' | 'testWrong'> {
     const p = this.predictions();
-    const ys = this.pts.ys;
-    let loss = 0;
-    const wrong: number[] = [];
-    p.forEach((q, i) => {
-      const c = Math.min(1 - 1e-12, Math.max(1e-12, q));
-      loss -= ys[i] * Math.log(c) + (1 - ys[i]) * Math.log(1 - c);
-      if (q >= 0.5 !== ys[i] >= 0.5) wrong.push(i);
-    });
-    return { loss: loss / p.length, wrong };
+    const side = (i: number) => p[i] >= 0.5 !== this.pts.ys[i] >= 0.5;
+    return { wrong: this.pts.train.filter(side), testWrong: this.pts.test.filter(side) };
   }
 
-  /** One update: forward and backward passes over every point, then every weight and bias adjusted. */
+  /** One epoch: forward and backward passes over every training point, then every weight and bias adjusted once. */
   update(): Status {
-    const rec = this.session.runEpoch();
-    const judged = this.judge();
-    this.status = { updates: this.status.updates + 1, loss: rec.eval.loss, wrong: judged.wrong };
+    let batch: BatchRecord | null = null;
+    const rec = this.session.runEpoch({ onBatchEnd: (b) => (batch = b) });
+    this.lastUpdate = batch ? this.readUpdate(batch) : null;
+    this.status = {
+      updates: this.status.updates + 1,
+      loss: rec.eval.loss,
+      testLoss: rec.eval.test!.loss,
+      ...this.judge(),
+    };
+    this.history.push({ epoch: this.status.updates, train: rec.eval.loss, test: rec.eval.test!.loss });
     return this.status;
   }
 
-  /** The network's probability of the second group at any points (test points, new points): a prediction only —
+  private readUpdate(b: BatchRecord): LayerUpdate[] {
+    const by = new Map(b.updates.map((u) => [u.name, u]));
+    return this.layerNames().map((name) => {
+      const w = by.get(`${name}.W`)!;
+      const bb = by.get(`${name}.b`)!;
+      return {
+        gradW: toMatrix(w.grad),
+        dW: toMatrix(w.delta),
+        gradB: Array.from(bb.grad.data),
+        dB: Array.from(bb.delta.data),
+      };
+    });
+  }
+
+  private layerNames(): string[] {
+    return this.session.model.layers.map((l) => l.name);
+  }
+
+  /** The current weights and biases, layer by layer (hidden layers, then the output). */
+  params(): LayerParams[] {
+    const p = this.session.parameters();
+    return this.layerNames().map((name) => ({
+      W: toMatrix(p.get(`${name}.W`)!),
+      b: Array.from(p.get(`${name}.b`)!.data),
+    }));
+  }
+
+  /**
+   * One input's forward pass through the current network, read from the engine's tape: for every layer, each
+   * neuron's input z (after the weighted sum and bias) and its activation a. Records nothing and changes nothing.
+   */
+  trace(xy: XY): Trace {
+    const tape = new Tape();
+    const pm = new Map<string, Var>();
+    for (const [k, v] of this.session.parameters()) pm.set(k, tape.leaf(v, false));
+    forward(this.session.model, tape, tape.leaf(Tensor.from([1, 2], xy), false), pm, false);
+    const layers = this.layerNames().map((name) => {
+      const mine = tape.entries.filter((e) => e.meta.layer === name);
+      const z = mine.find((e) => e.op === 'addBias')!.output.value;
+      const a = mine[mine.length - 1].output.value;
+      return { z: Array.from(z.data), a: Array.from(a.data) };
+    });
+    return { input: [xy[0], xy[1]], layers };
+  }
+
+  /** The network's probability of the second group at any points (test points, new examples): a prediction only —
    * nothing is added to the training points and no parameter changes. */
   predictAt(xy: XY[]): number[] {
     if (xy.length === 0) return [];
@@ -306,7 +543,7 @@ export class Experiment {
     return Array.from(this.session.predict(Tensor.adopt([xy.length, 2], flat)).data);
   }
 
-  /** The network's prediction over a res × res grid covering the dataset's square. */
+  /** The network's prediction over a res × res grid covering the arrangement's square. */
   grid(res: number): Grid {
     const b = this.pts.bounds;
     const pts = new Float64Array(res * res * 2);
@@ -319,27 +556,43 @@ export class Experiment {
     const out = this.session.predict(Tensor.adopt([res * res, 2], pts));
     return { resolution: res, bounds: b, values: Array.from(out.data) };
   }
+
+  /** Hidden ReLU neurons that output 0 for every training point ("inactive"): they cannot help the boundary. */
+  inactive(): { layer: number; neuron: number }[] {
+    const out: { layer: number; neuron: number }[] = [];
+    if (!this.hidden.some((l) => l.act === 'relu')) return out;
+    const traces = this.pts.train.map((i) => this.trace(this.pts.xs[i]));
+    this.hidden.forEach((l, li) => {
+      if (l.act !== 'relu') return;
+      for (let j = 0; j < l.units; j++)
+        if (traces.every((t) => t.layers[li].a[j] === 0)) out.push({ layer: li, neuron: j });
+    });
+    return out;
+  }
 }
 
 /* ------------------------------------------------------------------ when to stop */
 
-export type Outcome = 'learned' | 'stuck' | 'limit';
+/** How a training session ended: by itself (learned / stopped improving / safety limit), or by the learner. */
+export type Outcome = 'learned' | 'stuck' | 'limit' | 'stopped';
 
 /**
- * The stopping rule, read from actual training results (ADR-136, revised in ADR-137). Training runs in sessions: one
- * press of Train or Continue training is one session, which ends for one of three reasons.
+ * The stopping rule, read from actual training results (ADR-136, revised in ADR-137 and ADR-138). Training runs in
+ * sessions: one press of Train or Continue training is one session, which ends for one of three reasons. All three
+ * read the training points only; the test points never influence training.
  */
 export const STOP = {
-  /** Every point on the right side for this many updates in a row: learned (the boundary has settled). */
+  /** Every training point on the right side for this many epochs in a row: learned (the boundary has settled). */
   settle: 30,
   /**
-   * No meaningful progress (a lower loss by 1 %, or fewer wrong points) for this many updates: stopped improving.
-   * Long enough for the spiral, whose loss can sit on a plateau for a few hundred updates before falling again.
+   * No meaningful progress (a lower training loss by 1 %, or fewer wrong training points) for this many epochs:
+   * stopped improving. Long enough for the spiral and for sigmoid networks, whose loss can sit on a plateau for a few
+   * hundred epochs before falling again.
    */
   patience: 400,
   /** Relative loss improvement that counts as progress. */
   minGain: 0.01,
-  /** A safety limit on updates per session; the learner can always continue with another session. */
+  /** A safety limit on epochs per session; the learner can always continue with another session. */
   maxUpdates: 3000,
 };
 
@@ -359,8 +612,8 @@ export class Stopper {
     this.settles = opts.settles ?? true;
   }
 
-  /** Feed each update's status; returns why training should stop, or null to go on. */
-  next(s: Status): Outcome | null {
+  /** Feed each epoch's status; returns why training should stop, or null to go on. */
+  next(s: Pick<Status, 'loss' | 'wrong'>): Outcome | null {
     this.count++;
     this.allRight = s.wrong.length === 0 ? this.allRight + 1 : 0;
     if (this.settles && this.allRight >= STOP.settle) return 'learned';
@@ -372,5 +625,43 @@ export class Stopper {
     if (this.since >= STOP.patience) return 'stuck';
     if (this.count >= STOP.maxUpdates) return 'limit';
     return null;
+  }
+}
+
+/** A trained model kept for comparison: the model itself (never trained again) and its boundary. */
+export interface Snapshot {
+  key: string;
+  exp: Experiment;
+  grid: Grid;
+}
+
+/**
+ * Trained models kept for comparison, one per data arrangement (the same points, split and noise), the oldest
+ * dropped beyond `max`. An untrained model is never kept, and a model is never compared with itself or with a
+ * model trained on different data.
+ */
+export class Snapshots {
+  private readonly kept = new Map<string, Snapshot>();
+  constructor(private readonly max = 4) {}
+
+  /** Keep `e` if it has been trained; returns whether it was kept. */
+  keep(e: Experiment | null, res: number): boolean {
+    if (!e || e.status.updates === 0) return false;
+    const key = dataKey(e.data);
+    this.kept.delete(key);
+    this.kept.set(key, { key, exp: e, grid: e.grid(res) });
+    while (this.kept.size > this.max) this.kept.delete(this.kept.keys().next().value as string);
+    return true;
+  }
+
+  /** The kept model trained on exactly `e`'s data, other than `e` itself. */
+  previous(e: Experiment | null): Snapshot | undefined {
+    if (!e) return undefined;
+    const s = this.kept.get(dataKey(e.data));
+    return s && s.exp !== e ? s : undefined;
+  }
+
+  get size(): number {
+    return this.kept.size;
   }
 }
