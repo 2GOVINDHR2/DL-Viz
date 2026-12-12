@@ -7,6 +7,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { fmt } from '../../src/learn/final/Inspector';
+import { ESTIMATE_NOTE, GENERATE_HELP, PLACE_HELP } from '../../src/learn/final/copy';
 import {
   Experiment,
   LEARNING_RATES,
@@ -108,20 +109,22 @@ test('slide 1 is unchanged: five patterns, previews drawn from the actual points
       'data-points',
       String(points(id).xs.length),
     );
-  for (const c of ['fx-split', 'fx-noise:low', 'fx-new-data', 'fx-lr', 'fx-act:0'])
+  for (const c of ['fx-split', 'fx-noise:low', 'fx-new-data', 'fx-lr', 'fx-act:0:tanh'])
     await expect(ctl(page, c)).toHaveCount(0);
   await ctl(page, 'fx-card:circles').focus();
   await page.keyboard.press('Enter');
   await expect(val(page, 'fx-pattern-id')).toContainText('Circles');
 });
 
-test('workspace layout: the network is the largest area on the left; boundary and loss stacked on the right', async ({
+test('workspace layout: desktop-first at every width — the network on the left, boundary above loss on the right', async ({
   page,
 }) => {
   for (const [w, h] of [
     [1920, 1080],
     [1440, 900],
+    [1366, 768],
     [1280, 800],
+    [1024, 768],
   ]) {
     await page.setViewportSize({ width: w, height: h });
     await open(page, 'xor');
@@ -133,28 +136,17 @@ test('workspace layout: the network is the largest area on the left; boundary an
         res: box('.fx-results'),
         chart: box('[data-value="fx-boundary"]'),
         loss: box('[data-value="fx-loss"]'),
+        bar: box('.fx-trainbar'),
+        trace: box('[data-value="fx-trace"]'),
       };
     });
     expect(m.overflow, `${w}`).toBeLessThanOrEqual(0);
-    expect(m.net.width, `${w}`).toBeGreaterThan(m.res.width * 1.3); // not an equal split
-    expect(m.res.left, `${w}`).toBeGreaterThanOrEqual(m.net.right);
-    expect(m.loss.top, `${w}`).toBeGreaterThan(m.chart.bottom); // stacked on the right, not beneath the network
+    expect(m.net.width, `${w}`).toBeGreaterThan(m.res.width * 1.25); // the network dominates
+    expect(m.res.left, `${w}`).toBeGreaterThanOrEqual(m.net.right); // two columns, never stacked
+    expect(m.loss.top, `${w}`).toBeGreaterThan(m.chart.bottom); // boundary above the loss graph
     expect(m.loss.left, `${w}`).toBeGreaterThanOrEqual(m.net.right);
-  }
-  // Narrower: one column, still no sideways scrolling.
-  for (const w of [1100, 1024, 760]) {
-    await page.setViewportSize({ width: w, height: 900 });
-    await open(page, 'xor');
-    const m = await page.evaluate(() => {
-      const box = (s: string) => document.querySelector(s)!.getBoundingClientRect().toJSON() as DOMRect;
-      return {
-        overflow: document.documentElement.scrollWidth - innerWidth,
-        net: box('.fx-netpanel'),
-        res: box('.fx-results'),
-      };
-    });
-    expect(m.overflow, `${w}`).toBeLessThanOrEqual(0);
-    expect(m.res.top, `${w}`).toBeGreaterThanOrEqual(m.net.bottom);
+    expect(m.bar.bottom, `${w}`).toBeLessThanOrEqual(m.net.top); // the training controls above
+    expect(m.trace.top, `${w}`).toBeGreaterThanOrEqual(Math.max(m.net.bottom, m.res.bottom)); // trace beneath
   }
 });
 
@@ -174,7 +166,8 @@ test('data settings: stratified split, noise on the coordinates, new arrangement
   await ctl(page, 'fx-data-settings').click();
   await expect(val(page, 'fx-data-panel')).toBeVisible();
   await ctl(page, 'fx-split').fill('60');
-  await expect(val(page, 'fx-split-value')).toHaveText('60% training · 40% test');
+  await expect(val(page, 'fx-split-value')).toContainText('60% training');
+  await expect(val(page, 'fx-split-value')).toContainText('40% test');
   const c60 = cfg('circles', { trainPct: 60 });
   await expect(testPts()).toHaveCount(points(c60).test.length);
   await expect(msg(page)).toHaveAttribute('data-updates', '0');
@@ -194,7 +187,10 @@ test('data settings: stratified split, noise on the coordinates, new arrangement
   await expectEngine(page, noisy, [L(4)]);
 
   const before = await chart(page).locator('[data-value="fx-points"]').innerHTML();
+  await expect(ctl(page, 'fx-new-data')).toHaveText('Generate new data');
+  await expect(ctl(page, 'fx-new-data')).toHaveAttribute('title', GENERATE_HELP);
   await ctl(page, 'fx-new-data').click();
+  await expect(val(page, 'fx-data-summary')).toContainText('data set 2');
   const arr1 = { ...noisy, arrangement: 1 };
   expect(await chart(page).locator('[data-value="fx-points"]').innerHTML()).not.toBe(before);
   await expect(msg(page)).toHaveAttribute('data-updates', '0');
@@ -217,8 +213,10 @@ test('activations and learning rate: per layer, explained, and every change is a
     'Sigmoid: Squashes any input into a value between 0 and 1',
   );
   await ctl(page, 'fx-add-layer').click();
-  await ctl(page, 'fx-act:0').selectOption('tanh');
-  await ctl(page, 'fx-act:1').selectOption('relu');
+  await ctl(page, 'fx-act:0:tanh').click();
+  await ctl(page, 'fx-act:1:relu').click();
+  await expect(ctl(page, 'fx-act:0:tanh')).toHaveAttribute('aria-pressed', 'true');
+  await expect(ctl(page, 'fx-act:0:sigmoid')).toHaveAttribute('aria-pressed', 'false');
   await expect(val(page, 'fx-act-note')).toContainText('Tanh:');
   await expect(val(page, 'fx-act-note')).toContainText('ReLU: Passes positive inputs through unchanged');
   await expect(msg(page)).toHaveAttribute('data-updates', '0');
@@ -226,7 +224,7 @@ test('activations and learning rate: per layer, explained, and every change is a
   const e = await expectEngine(page, d, hidden);
   await expectActivations(page, e, first);
 
-  await expect(val(page, 'fx-train-help')).toHaveText(
+  await expect(val(page, 'fx-train-help')).toContainText(
     'The learning rate controls how large each parameter adjustment is during learning.',
   );
   await expect(val(page, 'fx-lr-value')).toHaveText('0.03');
@@ -235,6 +233,22 @@ test('activations and learning rate: per layer, explained, and every change is a
   await ctl(page, 'fx-train').click(); // pause
   await ctl(page, 'fx-lr').fill(String(LEARNING_RATES.indexOf(0.1)));
   await expect(val(page, 'fx-lr-value')).toHaveText('0.1');
+  await expect(msg(page)).toHaveAttribute('data-lr', '0.1');
+  // The slider is large enough to use and labelled with every rate.
+  const lrBox = await ctl(page, 'fx-lr').boundingBox();
+  expect(lrBox!.width).toBeGreaterThan(250);
+  expect(lrBox!.height).toBeGreaterThanOrEqual(28);
+  await expect(page.locator('.fx-lr .fx-ticks span')).toHaveText(LEARNING_RATES.map(String));
+  // Keyboard: one mark down, a fresh network with the displayed rate.
+  await ctl(page, 'fx-lr').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(val(page, 'fx-lr-value')).toHaveText('0.03');
+  await expect(msg(page)).toHaveAttribute('data-lr', '0.03');
+  await page.keyboard.press('ArrowRight');
+  await expect(msg(page)).toHaveAttribute('data-lr', '0.1');
+  // Speed never changes the learning rate.
+  await ctl(page, 'fx-speed:slow').click();
+  await ctl(page, 'fx-speed:normal').click();
   await expect(msg(page)).toHaveAttribute('data-lr', '0.1');
   await expect(msg(page)).toHaveAttribute('data-updates', '0');
   await ctl(page, 'fx-step').click();
@@ -299,22 +313,23 @@ test('speeds change only the presentation: Slow shows fewer epochs per second, t
 }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  const rate = async (speed: 'slow' | 'normal' | 'fast') => {
+  const rate = async (speed: 'slow' | 'normal' | 'fast', ms: number) => {
     await open(page, 'spiral');
     await ctl(page, `fx-speed:${speed}`).click();
     await ctl(page, 'fx-train').click();
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(ms);
     await expect(msg(page)).toHaveAttribute('data-phase', 'training'); // still training: Pause is what we press
     await ctl(page, 'fx-train').click();
     await expect(msg(page)).toHaveAttribute('data-phase', 'paused');
     await expectEngine(page, cfg('spiral'), [L(4)]);
     return Number(await msg(page).getAttribute('data-updates'));
   };
-  const slow = await rate('slow');
-  const fast = await rate('fast');
+  // Fast can finish a run within a second, so it is watched for a shorter time; compared per second.
+  const slow = await rate('slow', 1000);
+  const fast = await rate('fast', 300);
   expect(slow).toBeGreaterThan(0);
   expect(slow).toBeLessThan(4);
-  expect(fast).toBeGreaterThan(slow * 5);
+  expect(fast / 0.3).toBeGreaterThan(slow * 5);
 });
 
 test('the loss graph: real epochs on the x-axis, training and test loss both drawn and growing', async ({
@@ -365,7 +380,7 @@ test('inspection: a neuron’s z = Σ w·a + b and its activation, a connection�
   await expect(insp).toHaveCount(0);
 });
 
-test('testing tools: own points at exact coordinates and new examples are predictions, never training points', async ({
+test('testing tools: click placement and new examples are predictions, never training points', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -378,19 +393,34 @@ test('testing tools: own points at exact coordinates and new examples are predic
   const d = cfg('xor');
   const e = await replay(page, d, [L(4)]);
   const n = await chart(page).locator('[data-value="fx-points"] > g').count();
+  const trainMsg = await val(page, 'fx-feedback').textContent();
 
+  // No coordinate boxes: points are placed on the chart.
+  for (const c of ['fx-x', 'fx-y', 'fx-add-point']) await expect(ctl(page, c)).toHaveCount(0);
   await ctl(page, 'fx-test-toggle').click();
-  await ctl(page, 'fx-x').fill('0.4');
-  await ctl(page, 'fx-y').fill('-0.35');
-  await ctl(page, 'fx-add-point').click();
+  await expect(ctl(page, 'fx-test-toggle')).toHaveText('Stop placing');
+  await expect(val(page, 'fx-placing')).toContainText(PLACE_HELP);
+  // The keyboard cursor starts at the centre of the chart: Enter places a point exactly there.
+  const [x0, x1, y0, y1] = points(d).bounds;
+  const xy: [number, number] = [(x0 + x1) / 2, (y0 + y1) / 2];
+  await chart(page).focus();
+  await page.keyboard.press('Enter');
   const own = chart(page).locator('[data-value="fx-test-points"] > g');
   await expect(own).toHaveCount(1);
-  const p = e.predictAt([[0.4, -0.35]])[0];
+  const p = e.predictAt([xy])[0];
   await expect(own.first()).toHaveAttribute('data-p', p.toFixed(6));
-  await expect(val(page, 'fx-test-note')).toContainText(`group ${p >= 0.5 ? 'B' : 'A'}`);
-  await expect(val(page, 'fx-test-note')).toContainText('there is no right answer');
+  const pct = Math.round(Math.max(p, 1 - p) * 100);
+  await expect(val(page, 'fx-test-note')).toContainText(
+    `Predicted: Group ${p >= 0.5 ? 'B' : 'A'} — estimated probability ${pct}%`,
+  );
+  await expect(val(page, 'fx-test-note')).toContainText(ESTIMATE_NOTE);
+  await expect(val(page, 'fx-test-note')).not.toContainText(/correctly|accuracy/);
   // The followed point is now this one: the network shows its forward pass.
-  await expectActivations(page, e, [0.4, -0.35]);
+  await expectActivations(page, e, xy);
+  // A click places another point; several are allowed.
+  const box = await chart(page).boundingBox();
+  await chart(page).click({ position: { x: box!.width * 0.2, y: box!.height * 0.8 } });
+  await expect(own).toHaveCount(2);
 
   await ctl(page, 'fx-examples').click();
   const ex = newExamples(d, 0);
@@ -401,9 +431,128 @@ test('testing tools: own points at exact coordinates and new examples are predic
   expect(dp).toEqual(ps.map((q) => q.toFixed(6)));
   const wrong = ps.filter((q, i) => q >= 0.5 !== (ex.ys[i] === 1)).length;
   await expect(val(page, 'fx-examples-result')).toHaveAttribute('data-wrong', String(wrong));
+  await expect(val(page, 'fx-examples-result')).toContainText(
+    `The network classified ${ex.xs.length - wrong} of the ${ex.xs.length} new examples correctly`,
+  );
+  // Testing never rewrites what training said.
+  await expect(val(page, 'fx-feedback')).toHaveText(trainMsg!);
   // Nothing was added to the training data, and the model did not change.
   await expect(chart(page).locator('[data-value="fx-points"] > g')).toHaveCount(n);
   await expectEngine(page, d, [L(4)]);
+  await ctl(page, 'fx-test-toggle').click();
+  await expect(val(page, 'fx-placing')).toHaveCount(0);
+  await ctl(page, 'fx-clear-tests').click();
+  await expect(own).toHaveCount(0);
+  await expect(shown).toHaveCount(0);
+});
+
+test('history: any earlier epoch is restored exactly, never trains, and returns to the latest', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, 'moons');
+  const d = cfg('moons');
+  for (let i = 0; i < 6; i++) await ctl(page, 'fx-step').click();
+  await expect(msg(page)).toHaveAttribute('data-updates', '6');
+  await ctl(page, 'fx-epoch-prev').click();
+  await ctl(page, 'fx-epoch-prev').click();
+  await expect(val(page, 'fx-history-epoch')).toHaveAttribute('data-epoch', '4');
+  await expect(val(page, 'fx-banner')).toContainText('Viewing an earlier training state — Epoch 4');
+  await expect(msg(page)).toHaveAttribute('data-viewing', 'epoch');
+  await expect(msg(page)).toHaveAttribute('data-updates', '6'); // the model itself is unchanged
+  await expect(val(page, 'fx-loss-marker')).toHaveAttribute('data-epoch', '4');
+  await expect(ctl(page, 'fx-train')).toBeDisabled();
+  await expect(ctl(page, 'fx-step')).toBeDisabled();
+  // Exactly the network after 4 epochs: wrong points, activations of the followed point, the inspector.
+  const e4 = new Experiment(d, [L(4)], Number(await msg(page).getAttribute('data-seed')), 0.03);
+  for (let i = 0; i < 4; i++) e4.update();
+  expect(await wrongOnPage(page)).toEqual([...e4.status.wrong, ...e4.status.testWrong].sort((a, b) => a - b));
+  const first = points(d).xs[points(d).train[0]];
+  await expectActivations(page, e4, first);
+  await page.locator('[data-neuron="1-1"]').click();
+  await expect(val(page, 'fx-insp-z')).toHaveText(fmt(e4.trace(first).layers[0].z[1]));
+  await expect(val(page, 'fx-insp-learn')).toContainText(fmt(e4.lastUpdate![0].gradB[1]));
+  await page.keyboard.press('Escape');
+  // Epoch 0: the starting values.
+  for (let i = 0; i < 4; i++) await ctl(page, 'fx-epoch-prev').click();
+  await expect(ctl(page, 'fx-epoch-prev')).toBeDisabled();
+  await expect(val(page, 'fx-feedback')).toContainText('Before training');
+  await ctl(page, 'fx-epoch-next').click();
+  await expect(val(page, 'fx-history-epoch')).toHaveAttribute('data-epoch', '1');
+  await ctl(page, 'fx-latest').click();
+  await expect(val(page, 'fx-banner')).toHaveCount(0);
+  await expect(msg(page)).toHaveAttribute('data-viewing', 'latest');
+  await ctl(page, 'fx-step').click();
+  await expect(msg(page)).toHaveAttribute('data-updates', '7');
+  await expectEngine(page, d, [L(4)]);
+});
+
+test('execution trace: recorded, queried and opened at any instruction — the workspace shows that exact state', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, 'xor');
+  const d = cfg('xor');
+  await expect(val(page, 'fx-trace-empty')).toBeVisible();
+  for (let i = 0; i < 3; i++) await ctl(page, 'fx-step').click();
+  await ctl(page, 'fx-trace-record').click();
+  await expect(val(page, 'fx-trace')).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
+  // The complete trace, page by page.
+  await ctl(page, 'fx-trace-show').click();
+  await expect(val(page, 'fx-trace-count')).toContainText('Instructions 1–100 of');
+  await ctl(page, 'fx-trace-next-page').click();
+  await expect(val(page, 'fx-trace-count')).toContainText('Instructions 101–200 of');
+  // A query by epoch, layer and operation: every training example's activation of layer 1 in epoch 2.
+  await ctl(page, 'fx-trace-epoch').selectOption('1');
+  await ctl(page, 'fx-trace-layer').selectOption('L1');
+  await ctl(page, 'fx-trace-kind').selectOption('ACTIVATE');
+  await ctl(page, 'fx-trace-show').click();
+  const rows = ctl(page, 'fx-trace-ins');
+  await expect(rows).toHaveCount(points(d).train.length);
+  await rows.nth(4).click();
+  await expect(val(page, 'fx-trace-position')).toContainText(
+    'Epoch 2 · example 5 of 120 · forward pass · layer 1',
+  );
+  await expect(val(page, 'fx-banner')).toHaveAttribute('data-kind', 'trace');
+  await expect(val(page, 'fx-at-chip')).toHaveText('During epoch 2');
+  await expect(page.locator('[data-value="fx-net"] svg')).toHaveAttribute('data-mark', '1');
+  await expect(page.locator('[data-value="fx-net"] svg')).toHaveAttribute('data-reached', '1');
+  // The network shows the parameters used in epoch 2 (after epoch 1) and example 5's own values.
+  const e1 = new Experiment(d, [L(4)], Number(await msg(page).getAttribute('data-seed')), 0.03);
+  e1.update();
+  const xy = points(d).xs[points(d).train[4]];
+  const t = e1.trace(xy);
+  const shown = await page
+    .locator('[data-neuron]')
+    .evaluateAll((ns) =>
+      ns.map((n) => [n.getAttribute('data-neuron'), Number(n.getAttribute('data-a'))] as const),
+    );
+  for (const [id, a] of shown) {
+    const [c, j] = id!.split('-').map(Number);
+    if (c === 0) expect(a).toBeCloseTo(xy[j], 5);
+    if (c === 1) expect(a).toBeCloseTo(t.layers[0].a[j], 5);
+  }
+  expect(await wrongOnPage(page)).toEqual([...e1.status.wrong, ...e1.status.testWrong].sort((a, b) => a - b));
+  await expect(val(page, 'fx-loss-marker')).toHaveAttribute('data-epoch', '1');
+  // Step through instructions.
+  const id = Number(await val(page, 'fx-trace-step').getAttribute('data-id'));
+  await ctl(page, 'fx-trace-step-next').click();
+  await expect(val(page, 'fx-trace-step')).toHaveAttribute('data-id', String(id + 1));
+  await expect(ctl(page, 'fx-train')).toBeDisabled(); // no training from a trace state
+  // A predefined question and a free-form one, both answered from the trace.
+  await ctl(page, 'fx-trace-q:largest-loss').click();
+  await expect(val(page, 'fx-trace-answer')).toContainText('had the largest loss');
+  await ctl(page, 'fx-trace-question').fill('backward pass of layer 1 in epoch 3');
+  await ctl(page, 'fx-trace-ask').click();
+  await expect(val(page, 'fx-trace-understood')).toContainText('epoch 3, layer 1, the backward stage');
+  await expect(val(page, 'fx-trace-results')).toHaveAttribute('data-total', /^[1-9]\d*$/);
+  await ctl(page, 'fx-trace-latest').click();
+  await expect(val(page, 'fx-banner')).toHaveCount(0);
+  await expectEngine(page, d, [L(4)]);
+  // Training more makes the recording stale, and it says so.
+  await ctl(page, 'fx-step').click();
+  await expect(val(page, 'fx-trace')).toHaveAttribute('data-status', 'stale');
 });
 
 test('comparison: offered only after a second trained model, side by side on identical points', async ({
@@ -466,16 +615,56 @@ test('comparison: offered only after a second trained model, side by side on ide
   await expect(val(page, 'fx-compare-summary')).toContainText(
     /one layer of 4 neurons → one layer of 8 neurons/i,
   );
-  // Narrow: side by side down to 720 px, then one at a time with a switch.
-  await page.setViewportSize({ width: 760, height: 900 });
-  await expect(page.locator('[data-value="fx-boundary"]')).toHaveCount(2);
-  await page.setViewportSize({ width: 600, height: 900 });
-  await expect(page.locator('[data-value="fx-boundary"]')).toHaveCount(1);
-  await ctl(page, 'fx-show:previous').click();
-  await expect(chart(page, 'previous')).toBeVisible();
+  // Inline in the workspace: one page header, the trainbar still there, and the comparison not under the header.
+  await expect(page.locator('.lv-header')).toHaveCount(1);
+  await expect(page.locator('h1')).toHaveCount(1);
+  await expect(page.locator('.fx-trainbar')).toBeVisible();
+  await expect(ctl(page, 'fx-train')).toBeDisabled();
+  const headerBottom =
+    (await page.locator('.lv-header').boundingBox())!.y +
+    (await page.locator('.lv-header').boundingBox())!.height;
+  expect((await val(page, 'fx-compare-view').boundingBox())!.y).toBeGreaterThanOrEqual(headerBottom - 1);
+  await expect(val(page, 'fx-previous-id')).toContainText('one layer of 4 neurons');
+  await expect(val(page, 'fx-current-id')).toContainText('one layer of 8 neurons');
+  // Placing a point during the comparison: it appears on both, predicted by each model.
+  await ctl(page, 'fx-test-toggle').click();
+  await chart(page, 'previous').focus();
+  await page.keyboard.press('Enter');
+  const [x0, x1, y0, y1] = points(cfg('moons')).bounds;
+  const xy: [number, number] = [(x0 + x1) / 2, (y0 + y1) / 2];
+  for (const [w, m] of [
+    ['previous', prev],
+    ['current', cur],
+  ] as const)
+    await expect(chart(page, w).locator('[data-value="fx-test-points"] > g').first()).toHaveAttribute(
+      'data-p',
+      m.predictAt([xy])[0].toFixed(6),
+    );
+  await expect(val(page, 'fx-test-note')).toContainText('Current model: Group');
+  await expect(val(page, 'fx-test-note')).toContainText('Previous model: Group');
+  // Generating different examples during the comparison updates both charts.
+  await ctl(page, 'fx-examples').click();
+  const ex1 = newExamples(cfg('moons'), 1);
+  const dp1 = await chart(page, 'previous')
+    .locator('[data-value="fx-example-points"] > g')
+    .evaluateAll((gs) => gs.map((g) => g.getAttribute('data-p')));
+  expect(dp1).toEqual(prev.predictAt(ex1.xs).map((q) => q.toFixed(6)));
+  await expect(val(page, 'fx-examples-previous')).toBeVisible();
+  // Side by side at the narrowest desktop width too.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const [bp, bc] = [await chart(page, 'previous').boundingBox(), await chart(page, 'current').boundingBox()];
+  expect(bc!.x).toBeGreaterThan(bp!.x + bp!.width - 1);
+  expect(Math.abs(bc!.width - bp!.width)).toBeLessThan(2); // the same scale
   await page.setViewportSize({ width: 1440, height: 900 });
   await ctl(page, 'fx-compare-close').click();
   await expect(chart(page, 'previous')).toHaveCount(0);
+  // The workspace is as it was: the same model, the point and the examples kept.
+  await expect(chart(page).locator('[data-value="fx-test-points"] > g')).toHaveCount(1);
+  await expect(chart(page).locator('[data-value="fx-example-points"] > g')).toHaveCount(ex1.xs.length);
+  await expectEngine(page, cfg('moons'), [L(8)]);
+  // And it can be opened again.
+  await ctl(page, 'fx-compare').click();
+  await expect(chart(page, 'previous')).toBeVisible();
 });
 
 test('stays responsive while the largest allowed network trains', async ({ page }) => {
@@ -536,10 +725,20 @@ test('accessible in light and dark: workspace, data settings, inspector and comp
     await ctl(page, 'fx-train').click();
     await settle(page);
     await ctl(page, 'fx-test-toggle').click();
-    await ctl(page, 'fx-add-point').click();
+    await chart(page).focus();
+    await page.keyboard.press('Enter');
     await ctl(page, 'fx-examples').click();
     await scan(`${scheme} trained with tools`);
+    await ctl(page, 'fx-epoch-prev').click();
+    await scan(`${scheme} history`);
+    await ctl(page, 'fx-latest').click();
     await ctl(page, 'fx-compare').click();
     await scan(`${scheme} comparison`);
+    await ctl(page, 'fx-compare-close').click();
+    await ctl(page, 'fx-trace-record').click();
+    await expect(val(page, 'fx-trace')).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
+    await ctl(page, 'fx-trace-q:most-changed').click();
+    await ctl(page, 'fx-trace-ins').first().click();
+    await scan(`${scheme} trace`);
   }
 });

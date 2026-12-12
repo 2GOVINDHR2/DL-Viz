@@ -112,7 +112,7 @@ export function position(ins: Instruction, layers: number, batch: number): strin
 }
 
 /** A recorded result, briefly: its values when there are a few, otherwise its size and largest value. */
-function brief(t: { shape: number[]; data: ArrayLike<number> }): string {
+function brief(t: { readonly shape: readonly number[]; readonly data: ArrayLike<number> }): string {
   const n = t.data.length;
   if (n === 0) return '—';
   if (n <= 6) {

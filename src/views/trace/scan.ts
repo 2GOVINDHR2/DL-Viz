@@ -98,7 +98,8 @@ export function ask(src: TraceSource, question: QuestionId, epochArg?: number): 
       const update = ins.find(
         (i) => i.kind === 'APPLY_UPDATE' && i.path.epoch === epoch && i.meta.param === r.param,
       );
-      const ids = [...(update ? [update.id] : []), ...r.readers].sort((x, y) => x - y);
+      // The update first (it closes the epoch), then the readers in trace order.
+      const ids = [...(update ? [update.id] : []), ...[...r.readers].sort((x, y) => x - y)];
       return {
         text: `In epoch ${epoch + 1}, the weight that changed most was element ${r.element + 1} of ${layer}’s weights: from ${r.before.toFixed(4)} to ${r.after.toFixed(4)}. Below: its update, and the ${r.readers.length} instructions that read this weight during the epoch.`,
         ids,

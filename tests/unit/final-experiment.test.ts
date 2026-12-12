@@ -2,11 +2,13 @@
  * The final experiment, "Build and train your own neural network" (ADR-136, redesigned in ADR-137, the workspace in
  * ADR-138): the data settings (split, noise, arrangements), per-layer activations, the learning rate, train and test
  * loss, epochs and sessions, snapshots and comparison, new examples and point predictions, the calculation traces
- * behind the inspector, and the feedback — all checked against real engine runs.
+ * behind the inspector, and the feedback; exact earlier epochs and the execution-trace queries (ADR-139) — all checked
+ * against real engine runs.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { Tensor } from '../../src/core/tensor/tensor';
 import { Inspector, fmt } from '../../src/learn/final/Inspector';
 import { highlightCount, mostChanged } from '../../src/learn/final/LiveNet';
 import {
@@ -26,6 +28,7 @@ import {
   DEFAULT_LR,
   Experiment,
   LEARNING_RATES,
+  ModelState,
   LIMITS,
   MIN_TEST_PER_GROUP,
   NEW_EXAMPLES,
@@ -782,5 +785,162 @@ describe('comparison wording when several settings change', () => {
     expect(c.change).toBe('one layer of 4 neurons → one layer of 8 neurons; Sigmoid → Tanh');
     expect(c.feedback.text).toMatch(/^Interesting! Changing several settings at once/);
     expect(c.feedback.tip).toMatch(/Both models put every training point on the correct side/);
+  });
+});
+
+/* ------------------------------------------------------------------ ADR-139 */
+
+describe('earlier epochs are restored exactly (ADR-139)', () => {
+  const same = (a: ModelState, b: ModelState) =>
+    [...a.weights].every(([k, w]) => {
+      const v = b.weights.get(k)!;
+      return w.data.length === v.data.length && w.data.every((x, i) => x === v.data[i]);
+    });
+
+  it('every epoch’s parameters, predictions and wrong points equal a fresh run stopped there', () => {
+    const d = defaultData('moons');
+    const e = new Experiment(d, [{ units: 5, act: 'tanh' }], 3, 0.1);
+    for (let i = 0; i < 30; i++) e.update();
+    for (const n of [0, 1, 7, 18, 29, 30]) {
+      const ref = new Experiment(d, [{ units: 5, act: 'tanh' }], 3, 0.1);
+      for (let i = 0; i < n; i++) ref.update();
+      const at = e.at(n);
+      expect(at.epoch).toBe(n);
+      expect(same(at, ref.latest())).toBe(true);
+      expect(at.judge()).toEqual({ wrong: ref.status.wrong, testWrong: ref.status.testWrong });
+      expect(at.update).toEqual(ref.lastUpdate);
+    }
+  });
+
+  it('viewing an earlier epoch never changes the model', () => {
+    const e = new Experiment(defaultData('xor'), [{ units: 4, act: 'sigmoid' }], 1);
+    for (let i = 0; i < 12; i++) e.update();
+    const before = e.params();
+    e.at(3).grid(20);
+    e.at(9).predictions();
+    expect(e.status.updates).toBe(12);
+    expect(e.params()).toEqual(before);
+    e.update();
+    const ref = new Experiment(defaultData('xor'), [{ units: 4, act: 'sigmoid' }], 1);
+    for (let i = 0; i < 13; i++) ref.update();
+    expect(e.params()).toEqual(ref.params());
+  });
+
+  it('long runs keep a bounded number of checkpoints and still restore any epoch exactly', () => {
+    const d = defaultData('circles');
+    const h = [
+      { units: 32, act: 'relu' as const },
+      { units: 32, act: 'relu' as const },
+    ];
+    const e = new Experiment(d, h, 2);
+    for (let i = 0; i < 160; i++) e.update();
+    const info = e.historyInfo();
+    expect(info.kept).toBeLessThanOrEqual(161);
+    const ref = new Experiment(d, h, 2);
+    for (let i = 0; i < 101; i++) ref.update();
+    expect(same(e.at(101), ref.latest())).toBe(true);
+  });
+});
+
+describe('execution trace queries (ADR-139)', () => {
+  const record = async (epochs: number) => {
+    const { TraceStore } = await import('../../src/core/npm/store');
+    const { storeSource } = await import('../../src/core/npm/source');
+    const e = new Experiment(defaultData('xor'), [{ units: 3, act: 'relu' }], 4);
+    for (let i = 0; i < epochs; i++) e.update();
+    const rows = e.pts.train;
+    const { store } = TraceStore.generate(
+      { ...e.config(), epochs },
+      {
+        name: 'xor',
+        xs: Tensor.from(
+          [rows.length, 2],
+          rows.flatMap((i) => e.pts.xs[i]),
+        ),
+        ys: Tensor.from(
+          [rows.length, 1],
+          rows.map((i) => e.pts.ys[i]),
+        ),
+      },
+    );
+    return { e, src: storeSource(store) };
+  };
+
+  it('the recorded trace ends with exactly the page’s parameters, and every epoch start with that epoch’s', async () => {
+    const { reconstructState } = await import('../../src/core/npm/state');
+    const { e, src } = await record(6);
+    for (const n of [1, 3, 6]) {
+      const st = reconstructState(src, src.header.epochStarts[n] - 1);
+      for (const [k, v] of Object.entries(st.params))
+        expect(Array.from(v.value.data)).toEqual(Array.from(e.at(n).weights.get(k)!.data));
+    }
+  });
+
+  it('queries by epoch, layer, stage, operation and text return the matching recorded instructions', async () => {
+    const { runQuery } = await import('../../src/views/trace/scan');
+    const { e, src } = await record(3);
+    const n = e.pts.train.length;
+    const acts = runQuery(src, { epoch: 1, layer: 'L1', kind: 'ACTIVATE' }, 500);
+    expect(acts.total).toBe(n);
+    expect(acts.instructions.every((i) => i.path.epoch === 1 && i.path.layer === 'L1')).toBe(true);
+    const back = runQuery(src, { epoch: 2, phase: 'backward' }, 10);
+    expect(back.instructions).toHaveLength(10);
+    expect(back.total).toBeGreaterThan(n);
+    expect(
+      runQuery(src, { text: 'relu' }, 5).instructions.every((i) => /relu/i.test(i.symbolic + i.kind)),
+    ).toBe(true);
+    expect(runQuery(src, { text: 'no such formula' }).total).toBe(0);
+  });
+
+  it('questions are answered from the trace, each instruction listed once', async () => {
+    const { ask } = await import('../../src/views/trace/scan');
+    const { src } = await record(4);
+    const a = ask(src, 'largest-loss', 2);
+    expect(a.text).toMatch(/In epoch 3, training example \d+ had the largest loss/);
+    expect(new Set(a.ids).size).toBe(a.ids.length);
+    expect(a.instructions.every((i) => i.path.epoch === 2)).toBe(true);
+    const m = ask(src, 'most-changed', 3);
+    expect(m.text).toMatch(/changed most/);
+    expect(m.instructions[0].kind).toBe('APPLY_UPDATE');
+  });
+
+  it('free-form questions are understood as queries or questions, never invented answers', async () => {
+    const { interpret } = await import('../../src/views/trace/scan');
+    expect(interpret('Which example had the largest loss in epoch 4?', 2)).toMatchObject({
+      type: 'question',
+      question: 'largest-loss',
+      epoch: 3,
+    });
+    expect(interpret('backward pass of layer 1 in epoch 3', 2)).toMatchObject({
+      type: 'query',
+      query: { epoch: 2, layer: 'L1', phase: 'backward' },
+    });
+    expect(interpret('activations of the output layer', 2)).toMatchObject({
+      type: 'query',
+      query: { layer: 'L2', kind: 'ACTIVATE' },
+      label: expect.stringContaining('activations'),
+    });
+    expect(interpret('W²', 2)).toMatchObject({ type: 'query', query: { text: 'W²' } });
+  });
+
+  it('positions read as epoch, example, stage and layer', async () => {
+    const { position } = await import('../../src/learn/final/TracePanel');
+    const { src } = await record(2);
+    const ins = src
+      .range(src.header.epochStarts[1], src.header.epochStarts[1] + 40)
+      .find((i) => i.kind === 'ACTIVATE')!;
+    expect(position(ins, 2, 120)).toBe('Epoch 2 · example 1 of 120 · forward pass · layer 1');
+    expect(position(src.get(0), 2, 120)).toBe('Before training · starting values · layer 1');
+  });
+});
+
+describe('testing wording (ADR-139)', () => {
+  it('a point’s percentage is the predicted group’s estimated probability, never called accuracy', async () => {
+    const { estimate, ESTIMATE_NOTE, GENERATE_HELP } = await import('../../src/learn/final/copy');
+    expect(estimate(0.993)).toBe('Group B — estimated probability 99%');
+    expect(estimate(0.2)).toBe('Group A — estimated probability 80%');
+    expect(ESTIMATE_NOTE).toMatch(/not a guarantee/);
+    expect(`${estimate(0.7)} ${ESTIMATE_NOTE}`).not.toMatch(/accura/);
+    expect(GENERATE_HELP).toBe('Create a fresh set of points with the same pattern and data settings.');
   });
 });

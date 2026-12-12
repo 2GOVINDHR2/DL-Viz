@@ -1320,7 +1320,7 @@
   margin-top: 5px;
   border-radius: 50%;
   background: var(--lv-focus);
-  animation: fx-blink 1.4s ease-in-out infinite;
+  animation: fx-blink 1.4s ease-in-out 3;
 }
 @keyframes fx-blink {
   50% {

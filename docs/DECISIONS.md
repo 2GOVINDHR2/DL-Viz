@@ -2165,3 +2165,70 @@ Engine runs at the balanced step size:
 12. stalled (another layer or Start over).
 
 A bigger network is suggested only when the network is small.
+
+## ADR-139: Build and Train refined — controls, inline comparison, testing kept apart from training, exact history, the execution trace
+
+**Context.** A refinement of the ADR-138 workspace, not a redesign. Slide 1, the datasets, the curriculum, other experiments and the Training Lab are unchanged. Everything shown is still computed by the engine.
+
+**Shared components touched (dependencies checked).**
+- `core/engine/protocol.ts` gains two additive ops, `query` and `ask`. The core host throws for them, and the app worker answers them (`views/trace/scan.ts`). No existing op changed.
+- `learn/trace/engine.ts` (`inProcessEngine`, used by tests) answers the same two ops. The level experiments that use it never send them.
+- `views/trace/scan.ts` is new. It reuses `query.ts` and `diagnose.ts` unchanged.
+- Everything else is in `src/learn/final`, which only the Build page imports.
+
+**Layout.**
+- Desktop-first at every width: grid `minmax(0,1.45fr) minmax(330px,1fr)`. The network is on the left; the boundary sits above the loss graph on the right; the training controls are above both.
+- It no longer collapses to one column. This was validated at 1024, 1280, 1366, 1440 and 1920 with no horizontal scrolling.
+- The execution trace is a section directly beneath the workspace.
+
+**Controls.**
+- One style for every control:
+  - segmented buttons with `aria-pressed` (noise, speed, activation);
+  - large custom range sliders: 10 px track with a filled part, 26 px thumb, labelled marks, native keyboard support (split, learning rate);
+  - 34 px steppers.
+- All controls have hover, focus-visible, active and disabled states.
+- Learning rate:
+  - an index slider over the five rates, which are about ×3 apart, so the slider is logarithmic;
+  - the value shown is the engine's own (`exp.lr`);
+  - the ends are labelled, with a short explanation;
+  - changing it builds a new model and keeps the old one;
+  - speed never touches it.
+- Layer cards: layer number, remove, a neuron stepper, and a segmented activation choice (Sigmoid default, Tanh, ReLU). The output card says "Sigmoid (always)". "Add a layer" is the last card.
+- "New arrangement" is now **Generate new data**: "Create a fresh set of points with the same pattern and data settings."
+
+**Testing kept apart from training.**
+- The training message (`feedback`) is set only when a session ends. Testing never changes it.
+- Manual points and generated examples are derived from the shown state on every redraw, so stale predictions cannot survive a model change. Data changes clear them.
+- The x/y inputs and the "Add point" button are removed. Points are placed by click, or with the keyboard cursor and Enter. Placing mode shows "Click anywhere on the chart to see how your network classifies a new point.", with Stop placing and Clear.
+- A placed point shows "Predicted: Group B — estimated probability 99%" plus the note that this is an estimate, not a guarantee. It has no right or wrong mark.
+- Generated examples report "The network classified N of the 40 new examples correctly (P% accuracy)". In a comparison, both models' counts are given.
+
+**Comparison, inline.** It replaces the workspace grid in the same page:
+- the header and trainbar stay; training is disabled with a reason;
+- no second header;
+- `scroll-margin-top` keeps it clear of the sticky site header.
+
+It shows the identifiers of both models (structure, learning rate, epochs) and both boundaries side by side on the same scale, down to 1024 px. Points placed or generated appear on both, and disagreements are marked. "Back to workspace" returns with the points and examples kept. Availability is unchanged.
+
+**Exact history (`net.ts`).**
+- `Experiment` keeps checkpoints of the engine session (references to immutable tensors, optimiser state and RNG) under a 48 MB budget. When the budget is exceeded, the stride doubles and every other checkpoint is dropped.
+- `at(epoch)` resumes from the nearest checkpoint and replays to that epoch. Replay is deterministic, so parameters and the last update are bit-identical to a run stopped there. An LRU cache holds 12 states.
+- A read-only `ModelState` gives the network, calculations, grid, wrong points and predictions for any parameters.
+- History controls: Previous epoch / Next epoch / "Epoch N of M" / Return to latest.
+- The banner reads "Viewing an earlier training state — Epoch N". The loss graph shows a marker and the message is specific to the epoch.
+- Train and Step are disabled while viewing; the model is never mutated.
+
+**The execution trace (`TracePanel.tsx`).**
+- **Recording.** On request, the worker records the run (`generate`) by training the same configuration on the same training rows from the same seed. Before anything is shown, the recorded final parameters are compared bit for bit with `exp.at(updates)`; a mismatch is reported and nothing is shown. Runs estimated above 6 M instructions are refused with the reason. Measured: XOR [4], 234 epochs = 567 k instructions, recorded in about 1.4 s.
+- **Browsing.** The complete trace, 100 instructions per page. Queries by epoch, layer, stage, operation and text are scanned in the worker, segment by segment; the list shows up to 200 and the total is counted. There are predefined questions (largest loss, weight that changed most, plateau, tiny gradient, inactive ReLU) and free-form questions parsed by `interpret` into one of these, with "Understood as …" shown. Every answer lists the recorded instructions behind it.
+- **Selecting an instruction.**
+  - `jump` returns the engine's exact `ExecState`;
+  - the workspace shows those parameters, plus the followed example's recorded z and a up to the layer reached, with later layers dimmed;
+  - the instruction's layer and weights are highlighted;
+  - the boundary, wrong points and loss marker match that state;
+  - the position is given as epoch · example · stage · layer · step within the epoch · instruction of total;
+  - the formula, a plain explanation and its recorded results are shown;
+  - Previous/Next instruction and Return to latest are available.
+- The trace and the network are always one state. Training more marks the recording as stale.
+
+**Consequences.** History and trace views are exact, never interpolated. They cost a replay of at most one checkpoint stride (measured 20 ms for 4×32 at epoch 651). The trace is recorded only when asked for.

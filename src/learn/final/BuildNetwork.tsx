@@ -31,6 +31,7 @@ import { LiveNet, type Sel } from './LiveNet';
 import { LossChart } from './LossChart';
 import { Patterns, Preview } from './Patterns';
 import { TracePanel, position, type TraceView } from './TracePanel';
+import { ESTIMATE_NOTE, GENERATE_HELP, PLACE_HELP, estimate } from './copy';
 import { afterTraining, compare, describeModel, type Comparison, type Feedback } from './feedback';
 import {
   ACTS,
@@ -92,11 +93,6 @@ type Follow = { kind: 'data'; i: number } | { kind: 'own'; xy: XY };
 /** Which state of the network the workspace shows: the latest, an earlier epoch, or a position in the trace. */
 type Viewing = { kind: 'latest' } | { kind: 'epoch'; epoch: number } | { kind: 'trace'; view: TraceView };
 
-export const GENERATE_HELP = 'Create a fresh set of points with the same pattern and data settings.';
-export const PLACE_HELP = 'Click anywhere on the chart to see how your network classifies a new point.';
-export const ESTIMATE_NOTE =
-  'This is the network’s estimate for the selected group, not a guarantee that the prediction is correct.';
-
 /** Hints shown once, the first time a control is used ("explain at the point of use"). */
 const HINTS = {
   neurons:
@@ -136,9 +132,6 @@ function HintLine({ hint, where }: { hint: HintId | null; where: HintId[] }) {
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const pct = (p: number) => Math.round(Math.max(p, 1 - p) * 100);
-/** "Group B — estimated probability 99%": the predicted group and the network's probability for it. */
-export const estimate = (p: number) => `Group ${groupOf(p)} — estimated probability ${pct(p)}%`;
 
 /** A segmented control: one choice of a few, each a button that shows whether it is chosen. */
 function Segmented<T extends string>({
