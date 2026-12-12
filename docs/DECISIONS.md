@@ -2069,3 +2069,99 @@ Engine runs at the balanced step size:
 **Tests.**
 - `tests/unit/final-experiment.test.ts` (32): datasets, Spiral shape and validation, unseen points, ambiguity, `predictAt`, the stopping rule including `settles: false`, every feedback branch, and comparison.
 - `tests/e2e/final-experiment.spec.ts` (12): every boundary, wrong count, comparison count, test-point probability and unseen count is checked against an independent engine replay with the same seed. Also covers responsiveness with the largest network, axe in light and dark on both slides, and layout from 1024 to 1920 px.
+
+## ADR-138: The Build and Train workspace — data settings, activations, learning rate, live network, inspection, comparison
+
+**Context.** Slide 2 of the final experiment (ADR-137) becomes a full workspace. Slide 1, the five datasets, the builder limits, other experiments and the Training Lab are unchanged. Everything shown is computed by the engine.
+
+**Layout (desktop first).**
+- The network panel is on the left and is the largest area. The decision boundary and the loss graph are stacked on the right: grid `minmax(0,1fr) minmax(360px,450px)`.
+- The page widens to 1560 px for this slide only.
+- At 1100 px and below it becomes one column. The results panel then puts the chart on the left, with the tools and loss graph beside it. There is no horizontal scrolling down to 760 px.
+- No metric cards.
+
+**Data settings (`net.ts`).** A data configuration is `{dataset, noise, trainPct, arrangement}`, and `dataKey` identifies it. Samples, noise and split each use their own seeded stream.
+- **Split:**
+  - slider from 50 to 90 % training, default 80;
+  - stratified per group with a seeded shuffle;
+  - at least 5 test points per group, with a note when the test set is small;
+  - the engine's `Dataset` holds only the training rows, with the test rows in `test`, so test points never affect an update;
+  - test points are drawn hollow.
+- **Noise:**
+  - None / Low / Moderate / High = 0, 0.15, 0.3 and 0.5 × the pattern's gap (linear 2.4, XOR 1.1, circles 0.7, moons 0.5, spiral 0.4);
+  - Gaussian noise added to the coordinates; labels never change.
+- **New arrangement:** fresh samples of the same pattern (`seed + 7919·arrangement`), with the current noise and its own split.
+- Any data change keeps the trained model as a snapshot and starts a fresh untrained one.
+
+**Activations and learning rate.**
+- Each hidden layer has its own activation: Sigmoid (default), Tanh or ReLU. The output is fixed at sigmoid.
+- The engine's initialisation is heUniform for ReLU and glorotUniform otherwise.
+- A one-line description is shown for each activation in use.
+- Learning-rate slider: 0.003, 0.01, 0.03 (default), 0.1, 0.3. Below it: "The learning rate controls how large each parameter adjustment is during learning."
+- Any change keeps the trained model and creates a fresh one.
+- Range chosen from sweeps with the stopping rule. Defaults are sigmoid [4] at 0.03 unless stated.
+
+| Configuration | Result |
+|---|---|
+| sigmoid [4] | learns linear (~40 epochs), XOR (~230), circles (~210); stops improving on moons (15 wrong) and spiral |
+| sigmoid [8] or tanh [4] | learns moons |
+| relu [4] | can stop on XOR and moons, depending on the start (inactive neurons) |
+| lr 0.003 | slow; plateaus (circles [8] stuck at loss 0.65) |
+| lr 0.3 | fast; occasionally stuck with [8,8] |
+| spiral: sigmoid [16,16]; tanh [16] or relu [16] | learns |
+| moderate/high noise with [8,8] | test loss rises while training loss falls (overfitting) |
+
+**Training.**
+- Controls: Train / Pause / Resume / Continue training, Step (exactly one epoch), Stop and Start over.
+- With full-batch updates, one epoch is one update. `Experiment.history` records training and test loss from epoch 0 (the untrained network). Test loss is evaluated without updating.
+- The loss graph's x-axis is real epochs. It thins to at most 360 drawn points and adds no smoothing.
+- Speed changes only the presentation:
+  - **Slow:** one epoch every 700 ms, with a forward-then-update sweep through the network;
+  - **Normal:** 1–3 epochs per frame, then the frame budget;
+  - **Fast:** the frame budget from the start, with fewer redraws.
+- The stopping rule (`Stopper`) and bounded sessions are unchanged from ADR-137. Stop is a fourth outcome with its own message.
+
+**Live network (`LiveNet.tsx`).**
+- Connections are drawn on a canvas:
+  - colour shows the weight's sign and width its size;
+  - opacity is scaled down for dense networks;
+  - the connections the last update changed most (`highlightCount` = 3–24, about 1/7 of the connections) are dashed.
+- Neurons are SVG. Their fill is the actual activation of the followed point (`Experiment.trace`, read from the engine's tape).
+- Redraws are throttled during training and nothing is interpolated. Reduced motion skips the sweep.
+
+**Inspection (`Inspector.tsx`).**
+- Click or keyboard on a neuron (roving tabindex, arrows, Enter, Escape), or click near a connection.
+- A small card (at most 310 px) appears beside the element with substituted numbers:
+  - z: the three largest terms w·a (each opens its connection), the remaining terms as one sum, plus b;
+  - a = activation(z); for the output, the percentage for group B;
+  - the last update's ∂L/∂b and Δb.
+- A connection shows w, its term w·a, its contribution to z, and the last update's ∂L/∂w and Δw (from the engine's `BatchRecord`).
+- No tables.
+
+**Comparison (`Snapshots`).**
+- A trained model is kept per data configuration (at most 4). Untrained models are never kept.
+- "Compare with previous model" is offered only after the current model finishes training, and only when a different trained model exists for exactly the same data. It is never opened automatically.
+- A model on other data is never presented as an architecture comparison.
+- The view shows both boundaries on identical points, side by side from 720 px, with a switch below that. It also shows:
+  - training points now correct, or "no training point changed between correct and wrong";
+  - the learner's points and the generated examples on both charts, each predicted by its own model, with disagreements ringed.
+
+**Testing tools.**
+- **Own points:** click, keyboard, or exact x/y entry (clamped to the drawn square). The page shows the predicted group and confidence, says there is no right answer, and never adds the point to training.
+- **Generate new examples:** 40 points from the same generator and noise, from a seed range no arrangement uses. They are balanced, independent of any model, and marked correct or incorrect.
+
+**Feedback.** Evidence-based branches in this order:
+1. stopped;
+2. learned (with an overfitting note when test loss rose);
+3. safety limit;
+4. overlapping groups (try less noise);
+5. overfitting;
+6. jumpy loss at a large learning rate (try a smaller one);
+7. plateau at a tiny learning rate (try a larger one);
+8. inactive ReLU neurons;
+9. close;
+10. no hidden layer;
+11. few neurons;
+12. stalled (another layer or Start over).
+
+A bigger network is suggested only when the network is small.
