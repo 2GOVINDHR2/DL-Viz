@@ -19,7 +19,12 @@
  */
 import { circles, gaussians, moons, twoSpirals, xorClusters } from '../../core/engine/datasets';
 import type { Dataset } from '../../core/engine/data';
-import { TrainingSession, type BatchRecord, type TrainConfig } from '../../core/engine/session';
+import {
+  TrainingSession,
+  type BatchRecord,
+  type Checkpoint,
+  type TrainConfig,
+} from '../../core/engine/session';
 import { forward } from '../../core/layers/model';
 import { Tape, type Var } from '../../core/autodiff';
 import { Rng } from '../../core/rng/rng';
@@ -412,6 +417,115 @@ const toMatrix = (t: Tensor): number[][] => {
   return Array.from({ length: r }, (_, i) => Array.from(t.data.subarray(i * c, (i + 1) * c)));
 };
 
+/** Parameter tensors by name ('L1.W', 'L1.b', …), as the engine holds them. */
+export type ParamMap = ReadonlyMap<string, Tensor>;
+
+/**
+ * One state of the learner's network, read-only: its structure with one set of parameters — the latest, an earlier
+ * epoch's (restored exactly from a checkpoint), or the parameters at a position in the execution trace. Everything the
+ * page draws (network, calculations, boundary, wrong points) is computed from a ModelState by the engine's own forward
+ * pass, so an earlier state is shown exactly as it was, and showing it never changes the model.
+ */
+export class ModelState {
+  constructor(
+    readonly exp: Experiment,
+    readonly weights: ParamMap,
+    /** Epochs (updates) completed when these parameters were current. */
+    readonly epoch: number,
+    /** The gradients and changes of the update that produced these parameters (null at epoch 0). */
+    readonly update: LayerUpdate[] | null,
+  ) {}
+
+  private leaves(tape: Tape): Map<string, Var> {
+    const pm = new Map<string, Var>();
+    for (const [k, v] of this.weights) pm.set(k, tape.leaf(v, false));
+    return pm;
+  }
+
+  /** The weights and biases, layer by layer (hidden layers, then the output). */
+  params(): LayerParams[] {
+    return this.exp.layerNames().map((name) => ({
+      W: toMatrix(this.weights.get(`${name}.W`)!),
+      b: Array.from(this.weights.get(`${name}.b`)!.data),
+    }));
+  }
+
+  /**
+   * One input's forward pass, read from the engine's tape: each layer's neuron inputs z (after the weighted sum and
+   * bias) and activations a. Records nothing and changes nothing.
+   */
+  trace(xy: XY): Trace {
+    const tape = new Tape();
+    forward(this.exp.model, tape, tape.leaf(Tensor.from([1, 2], xy), false), this.leaves(tape), false);
+    const layers = this.exp.layerNames().map((name) => {
+      const mine = tape.entries.filter((e) => e.meta.layer === name);
+      const z = mine.find((e) => e.op === 'addBias')!.output.value;
+      const a = mine[mine.length - 1].output.value;
+      return { z: Array.from(z.data), a: Array.from(a.data) };
+    });
+    return { input: [xy[0], xy[1]], layers };
+  }
+
+  /** The network's probability of the second group at any points: a prediction only, nothing is trained. */
+  predictAt(xy: XY[]): number[] {
+    if (xy.length === 0) return [];
+    const flat = new Float64Array(xy.length * 2);
+    xy.forEach(([x, y], i) => {
+      flat[2 * i] = x;
+      flat[2 * i + 1] = y;
+    });
+    const tape = new Tape();
+    const out = forward(
+      this.exp.model,
+      tape,
+      tape.leaf(Tensor.adopt([xy.length, 2], flat), false),
+      this.leaves(tape),
+      false,
+    );
+    return Array.from(out.output.value.data);
+  }
+
+  /** Every point's (training and test) probability of the second group. */
+  predictions(): number[] {
+    return this.predictAt(this.exp.pts.xs);
+  }
+
+  /** Training and test points on the wrong side of this state's boundary. */
+  judge(): Pick<Status, 'wrong' | 'testWrong'> {
+    const p = this.predictions();
+    const ys = this.exp.pts.ys;
+    const side = (i: number) => p[i] >= 0.5 !== ys[i] >= 0.5;
+    return { wrong: this.exp.pts.train.filter(side), testWrong: this.exp.pts.test.filter(side) };
+  }
+
+  /** The prediction over a res × res grid covering the arrangement's square. */
+  grid(res: number): Grid {
+    const b = this.exp.pts.bounds;
+    const xy: XY[] = [];
+    for (let r = 0; r < res; r++)
+      for (let c = 0; c < res; c++)
+        xy.push([b[0] + ((b[1] - b[0]) * (c + 0.5)) / res, b[2] + ((b[3] - b[2]) * (r + 0.5)) / res]);
+    return { resolution: res, bounds: b, values: this.predictAt(xy) };
+  }
+
+  /** Hidden ReLU neurons that output 0 for every training point ("inactive"): they cannot help the boundary. */
+  inactive(): { layer: number; neuron: number }[] {
+    const out: { layer: number; neuron: number }[] = [];
+    const hidden = this.exp.hidden;
+    if (!hidden.some((l) => l.act === 'relu')) return out;
+    const traces = this.exp.pts.train.map((i) => this.trace(this.exp.pts.xs[i]));
+    hidden.forEach((l, li) => {
+      if (l.act !== 'relu') return;
+      for (let j = 0; j < l.units; j++)
+        if (traces.every((t) => t.layers[li].a[j] === 0)) out.push({ layer: li, neuron: j });
+    });
+    return out;
+  }
+}
+
+/** Memory kept for earlier epochs' checkpoints; beyond it, every other one is dropped and replay fills the gaps. */
+const HISTORY_BYTES = 48 * 1024 * 1024;
+
 export class Experiment {
   readonly data: DataConfig;
   readonly hidden: LayerSpec[];
@@ -424,6 +538,15 @@ export class Experiment {
   readonly history: LossPoint[] = [];
   /** The gradients and parameter changes of the most recent update (null before the first). */
   lastUpdate: LayerUpdate[] | null = null;
+  /**
+   * Checkpoints (parameters, optimiser state, random state — references to the engine's immutable tensors) by epoch.
+   * Every epoch is kept while they fit in HISTORY_BYTES; after that only every `stride`-th, and an earlier state is
+   * restored by resuming from the nearest one and replaying the epochs between, which reproduces it exactly.
+   */
+  private kept = new Map<number, Checkpoint>();
+  private stride = 1;
+  private readonly cache = new Map<number, ModelState>();
+  private latestState: ModelState | null = null;
 
   constructor(data: DataConfig, hidden: LayerSpec[], seed: number, lr: number = DEFAULT_LR) {
     this.data = { ...data };
@@ -432,8 +555,9 @@ export class Experiment {
     this.lr = lr;
     this.pts = points(data);
     this.session = new TrainingSession(this.config(), this.pts.data);
+    this.kept.set(0, this.session.checkpoint());
     const ev = this.session.evaluate();
-    this.status = { updates: 0, loss: ev.loss, testLoss: ev.test!.loss, ...this.judge() };
+    this.status = { updates: 0, loss: ev.loss, testLoss: ev.test!.loss, ...this.latest().judge() };
     this.history.push({ epoch: 0, train: ev.loss, test: ev.test!.loss });
   }
 
@@ -441,7 +565,12 @@ export class Experiment {
     return this.data.dataset;
   }
 
-  private config(): TrainConfig {
+  get model() {
+    return this.session.model;
+  }
+
+  /** The engine configuration of this network (the trace recorder uses the same one). */
+  config(): TrainConfig {
     return {
       model: {
         inputShape: [2],
@@ -459,16 +588,55 @@ export class Experiment {
     };
   }
 
-  /** The network's probability of the second group for every point (training and test), current parameters. */
-  predictions(): number[] {
-    const all = this.predictAt(this.pts.xs);
-    return all;
+  layerNames(): string[] {
+    return this.session.model.layers.map((l) => l.name);
   }
 
-  private judge(): Pick<Status, 'wrong' | 'testWrong'> {
-    const p = this.predictions();
-    const side = (i: number) => p[i] >= 0.5 !== this.pts.ys[i] >= 0.5;
-    return { wrong: this.pts.train.filter(side), testWrong: this.pts.test.filter(side) };
+  /** The current (latest) state of the network. */
+  latest(): ModelState {
+    if (!this.latestState || this.latestState.epoch !== this.status?.updates)
+      this.latestState = new ModelState(
+        this,
+        new Map(this.session.parameters()),
+        this.status?.updates ?? 0,
+        this.lastUpdate,
+      );
+    return this.latestState;
+  }
+
+  /** The network as it was after `epoch` updates, restored exactly (never changes the model). */
+  at(epoch: number): ModelState {
+    const n = this.status.updates;
+    if (!Number.isInteger(epoch) || epoch < 0 || epoch > n) throw new Error(`no epoch ${epoch}: 0 to ${n}`);
+    if (epoch === n) return this.latest();
+    const hit = this.cache.get(epoch);
+    if (hit) return hit;
+    let state: ModelState;
+    const direct = this.kept.get(epoch);
+    if (epoch === 0) state = new ModelState(this, direct!.params, 0, null);
+    else {
+      // Resume from the nearest checkpoint before the update that produced this epoch, and replay up to it, keeping
+      // that last update's record.
+      let from = epoch - 1;
+      while (!this.kept.has(from)) from--;
+      const s = new TrainingSession(this.config(), this.pts.data, this.kept.get(from)!);
+      let batch: BatchRecord | null = null;
+      for (let k = from; k < epoch; k++) s.runEpoch({ onBatchEnd: (b) => (batch = b) });
+      state = new ModelState(this, new Map(s.parameters()), epoch, batch ? this.readUpdate(batch) : null);
+    }
+    this.cache.set(epoch, state);
+    if (this.cache.size > 12) this.cache.delete(this.cache.keys().next().value as number);
+    return state;
+  }
+
+  /** How many earlier epochs are kept as checkpoints, and the spacing between them. */
+  historyInfo(): { kept: number; stride: number } {
+    return { kept: this.kept.size, stride: this.stride };
+  }
+
+  /** The network's probability of the second group for every point (training and test), current parameters. */
+  predictions(): number[] {
+    return this.latest().predictions();
   }
 
   /** One epoch: forward and backward passes over every training point, then every weight and bias adjusted once. */
@@ -476,14 +644,28 @@ export class Experiment {
     let batch: BatchRecord | null = null;
     const rec = this.session.runEpoch({ onBatchEnd: (b) => (batch = b) });
     this.lastUpdate = batch ? this.readUpdate(batch) : null;
+    const updates = this.status.updates + 1;
+    this.keep(updates);
+    this.status = { ...this.status, updates };
+    this.latestState = null;
     this.status = {
-      updates: this.status.updates + 1,
+      updates,
       loss: rec.eval.loss,
       testLoss: rec.eval.test!.loss,
-      ...this.judge(),
+      ...this.latest().judge(),
     };
-    this.history.push({ epoch: this.status.updates, train: rec.eval.loss, test: rec.eval.test!.loss });
+    this.history.push({ epoch: updates, train: rec.eval.loss, test: rec.eval.test!.loss });
     return this.status;
+  }
+
+  private keep(epoch: number): void {
+    const per = Array.from(this.session.parameters().values()).reduce((a, t) => a + t.size, 0) * 3 * 8 + 256;
+    const room = Math.max(64, Math.floor(HISTORY_BYTES / per));
+    if (epoch % this.stride === 0) this.kept.set(epoch, this.session.checkpoint());
+    if (this.kept.size > room) {
+      this.stride *= 2;
+      for (const e of [...this.kept.keys()]) if (e % this.stride !== 0) this.kept.delete(e);
+    }
   }
 
   private readUpdate(b: BatchRecord): LayerUpdate[] {
@@ -500,74 +682,29 @@ export class Experiment {
     });
   }
 
-  private layerNames(): string[] {
-    return this.session.model.layers.map((l) => l.name);
-  }
-
   /** The current weights and biases, layer by layer (hidden layers, then the output). */
   params(): LayerParams[] {
-    const p = this.session.parameters();
-    return this.layerNames().map((name) => ({
-      W: toMatrix(p.get(`${name}.W`)!),
-      b: Array.from(p.get(`${name}.b`)!.data),
-    }));
+    return this.latest().params();
   }
 
-  /**
-   * One input's forward pass through the current network, read from the engine's tape: for every layer, each
-   * neuron's input z (after the weighted sum and bias) and its activation a. Records nothing and changes nothing.
-   */
+  /** One input's forward pass through the current network (see ModelState.trace). */
   trace(xy: XY): Trace {
-    const tape = new Tape();
-    const pm = new Map<string, Var>();
-    for (const [k, v] of this.session.parameters()) pm.set(k, tape.leaf(v, false));
-    forward(this.session.model, tape, tape.leaf(Tensor.from([1, 2], xy), false), pm, false);
-    const layers = this.layerNames().map((name) => {
-      const mine = tape.entries.filter((e) => e.meta.layer === name);
-      const z = mine.find((e) => e.op === 'addBias')!.output.value;
-      const a = mine[mine.length - 1].output.value;
-      return { z: Array.from(z.data), a: Array.from(a.data) };
-    });
-    return { input: [xy[0], xy[1]], layers };
+    return this.latest().trace(xy);
   }
 
-  /** The network's probability of the second group at any points (test points, new examples): a prediction only —
-   * nothing is added to the training points and no parameter changes. */
+  /** The current network's probability of the second group at any points (a prediction only). */
   predictAt(xy: XY[]): number[] {
-    if (xy.length === 0) return [];
-    const flat = new Float64Array(xy.length * 2);
-    xy.forEach(([x, y], i) => {
-      flat[2 * i] = x;
-      flat[2 * i + 1] = y;
-    });
-    return Array.from(this.session.predict(Tensor.adopt([xy.length, 2], flat)).data);
+    return this.latest().predictAt(xy);
   }
 
-  /** The network's prediction over a res × res grid covering the arrangement's square. */
+  /** The current network's prediction over a res × res grid covering the arrangement's square. */
   grid(res: number): Grid {
-    const b = this.pts.bounds;
-    const pts = new Float64Array(res * res * 2);
-    for (let r = 0; r < res; r++)
-      for (let c = 0; c < res; c++) {
-        const k = (r * res + c) * 2;
-        pts[k] = b[0] + ((b[1] - b[0]) * (c + 0.5)) / res;
-        pts[k + 1] = b[2] + ((b[3] - b[2]) * (r + 0.5)) / res;
-      }
-    const out = this.session.predict(Tensor.adopt([res * res, 2], pts));
-    return { resolution: res, bounds: b, values: Array.from(out.data) };
+    return this.latest().grid(res);
   }
 
-  /** Hidden ReLU neurons that output 0 for every training point ("inactive"): they cannot help the boundary. */
+  /** Hidden ReLU neurons that output 0 for every training point. */
   inactive(): { layer: number; neuron: number }[] {
-    const out: { layer: number; neuron: number }[] = [];
-    if (!this.hidden.some((l) => l.act === 'relu')) return out;
-    const traces = this.pts.train.map((i) => this.trace(this.pts.xs[i]));
-    this.hidden.forEach((l, li) => {
-      if (l.act !== 'relu') return;
-      for (let j = 0; j < l.units; j++)
-        if (traces.every((t) => t.layers[li].a[j] === 0)) out.push({ layer: li, neuron: j });
-    });
-    return out;
+    return this.latest().inactive();
   }
 }
 

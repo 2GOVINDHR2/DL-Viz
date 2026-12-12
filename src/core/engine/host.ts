@@ -185,8 +185,10 @@ export class EngineHost {
         return { op: 'statistics', statistics: traceStatistics(all), generationMs: this.generationMs };
       }
       case 'figures':
-        // Rendering figures needs the view components, which the core does not depend on; the worker answers this.
-        throw new Error('figures are built by the worker, not the core host');
+      case 'query':
+      case 'ask':
+        // Figures and trace queries use code outside the core (views); the app's worker answers them.
+        throw new Error(`${req.op} is answered by the worker, not the core host`);
     }
   }
 }

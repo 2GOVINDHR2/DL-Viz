@@ -22,11 +22,26 @@ async function figures(req: Extract<Request, { op: 'figures' }>): Promise<Reply>
   return { op: 'figures', figures: figureSet(src, { mode: req.mode, captions: req.captions }, req.cursor) };
 }
 
+/** Trace queries and questions for traces too large to read into the page (ADR-139); loaded on first use. */
+async function traceQuery(req: Extract<Request, { op: 'query' | 'ask' }>): Promise<Reply> {
+  const src = host.source;
+  if (!src) throw new Error('no trace generated yet');
+  const scan = await import('../views/trace/scan');
+  return req.op === 'query'
+    ? { op: 'query', ...scan.runQuery(src, req.query, req.limit) }
+    : { op: 'ask', answer: scan.ask(src, req.question, req.epoch) };
+}
+
 self.onmessage = async (e: MessageEvent<Envelope<Request>>) => {
   const { id, body } = e.data;
   try {
     await ensureAssets(body);
-    const reply = body.op === 'figures' ? await figures(body) : host.handle(body);
+    const reply =
+      body.op === 'figures'
+        ? await figures(body)
+        : body.op === 'query' || body.op === 'ask'
+          ? await traceQuery(body)
+          : host.handle(body);
     (self as unknown as Worker).postMessage({ id, body: toWire(reply) });
   } catch (err) {
     (self as unknown as Worker).postMessage({ id, error: err instanceof Error ? err.message : String(err) });

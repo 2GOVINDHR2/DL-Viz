@@ -10,7 +10,7 @@ import { Tensor } from '../tensor/tensor';
 import type { Breakpoint, BreakHit } from '../npm/breakpoints';
 import type { Granularity, TraceStatistics } from '../npm/stats';
 import type { EpochSummary, ExecState } from '../npm/state';
-import type { Instruction, TraceHeader } from '../npm/ir';
+import type { Instruction, Phase, TraceHeader } from '../npm/ir';
 import type { TrainConfig } from './session';
 
 /**
@@ -60,7 +60,29 @@ export type Request =
       cursor: number;
       mode: 'colour' | 'greyscale' | 'highContrast';
       captions?: Record<string, string>;
-    };
+    }
+  /** The instructions matching a query, scanned next to the trace (built by the app's worker, src/views/trace/scan). */
+  | { op: 'query'; query: TraceQuery; limit?: number }
+  /** A diagnostic question answered from the trace (built by the app's worker, src/views/trace/scan). */
+  | { op: 'ask'; question: QuestionId; epoch?: number };
+
+/** A structural and text filter over a trace (src/views/trace/scan.ts). */
+export interface TraceQuery {
+  kind?: string;
+  layer?: string;
+  phase?: Phase;
+  epoch?: number;
+  /** Words to find in an instruction's kind or recorded formula (case-insensitive). */
+  text?: string;
+}
+export type QuestionId = 'largest-loss' | 'most-changed' | 'plateau' | 'vanishing' | 'dead-relu';
+export interface TraceAnswer {
+  text: string;
+  /** Recorded instructions that justify the answer, in trace order. */
+  ids: number[];
+  /** The first of them, for their descriptions. */
+  instructions: Instruction[];
+}
 
 export type { EpochSummary } from '../npm/state';
 
@@ -79,7 +101,9 @@ export type Reply =
   | { op: 'paramHistory'; points: { id: number; values: number[] }[] }
   | { op: 'compareRuns'; runs: ComparedRun[] }
   | { op: 'statistics'; statistics: TraceStatistics; generationMs: number }
-  | { op: 'figures'; figures: { id: string; title: string; caption: string; svg: string; csv: string }[] };
+  | { op: 'figures'; figures: { id: string; title: string; caption: string; svg: string; csv: string }[] }
+  | { op: 'query'; instructions: Instruction[]; total: number }
+  | { op: 'ask'; answer: TraceAnswer };
 
 export interface ComparedRun {
   lr: number;
