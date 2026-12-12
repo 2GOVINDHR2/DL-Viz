@@ -6,6 +6,7 @@
 import { EngineHost } from '../../core/engine/host';
 import { fromWire, toWire, type Reply, type Request } from '../../core/engine/protocol';
 import { createEngineClient, type EngineClient } from '../../ui/engineClient';
+import { ask, runQuery } from '../../views/trace/scan';
 
 let factory: () => EngineClient = createEngineClient;
 
@@ -18,14 +19,24 @@ export function setEngineFactory(f: () => EngineClient): () => EngineClient {
 
 export const createEngine = (): EngineClient => factory();
 
-/** The engine in this thread: the same EngineHost the worker runs, with the same wire encoding. */
+/**
+ * The engine in this thread: the same EngineHost the worker runs, with the same wire encoding. Trace queries and
+ * questions are answered by the same scanner the worker uses.
+ */
 export function inProcessEngine(): EngineClient {
   const host = new EngineHost();
   return {
     request: <R extends Reply['op']>(req: Request) =>
       new Promise<Extract<Reply, { op: R }>>((resolve, reject) => {
         try {
-          const reply = host.handle(fromWire<Request>(toWire(req)));
+          const r = fromWire<Request>(toWire(req));
+          const src = host.source;
+          const reply: Reply =
+            r.op === 'query' && src
+              ? { op: 'query', ...runQuery(src, r.query, r.limit) }
+              : r.op === 'ask' && src
+                ? { op: 'ask', answer: ask(src, r.question, r.epoch) }
+                : host.handle(r);
           resolve(fromWire<Reply>(toWire(reply)) as Extract<Reply, { op: R }>);
         } catch (e) {
           reject(e instanceof Error ? e : new Error(String(e)));

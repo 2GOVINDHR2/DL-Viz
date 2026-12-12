@@ -122,6 +122,13 @@ export interface LiveNetProps {
   /** Milliseconds a sweep takes. */
   sweepMs: number;
   label: string;
+  /**
+   * In the execution trace: the last column whose values the followed example has reached at this instruction. Later
+   * columns are drawn dimmed — their values for this example have not been computed yet.
+   */
+  reached?: number;
+  /** In the execution trace: the column the current instruction works on, and whether it reads that column's weights. */
+  mark?: { col: number; edges: boolean } | null;
 }
 
 export const LiveNet = memo(function LiveNet({
@@ -134,6 +141,8 @@ export const LiveNet = memo(function LiveNet({
   pulse,
   sweepMs,
   label,
+  reached,
+  mark,
 }: LiveNetProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -172,7 +181,7 @@ export const LiveNet = memo(function LiveNet({
 
   const cols = g.sizes.length;
   // During a sweep, the first 70 % reveals the forward pass column by column; the rest shows the update.
-  const fwdCol = sweep === null ? cols : Math.floor((sweep / 0.7) * cols);
+  const fwdCol = sweep !== null ? Math.floor((sweep / 0.7) * cols) : reached !== undefined ? reached : cols;
   const showUpdate = sweep === null || sweep >= 0.7;
 
   useLayoutEffect(() => {
@@ -231,6 +240,18 @@ export const LiveNet = memo(function LiveNet({
       ctx.lineTo(g.x(sel.col), g.y(sel.col, sel.j));
       ctx.stroke();
     }
+    if (mark && mark.edges && mark.col > 0) {
+      // The weights the current trace instruction reads or changes.
+      ctx.strokeStyle = css(colors.sel, 0.55);
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < g.sizes[mark.col - 1]; i++)
+        for (let j = 0; j < g.sizes[mark.col]; j++) {
+          ctx.beginPath();
+          ctx.moveTo(g.x(mark.col - 1), g.y(mark.col - 1, i));
+          ctx.lineTo(g.x(mark.col), g.y(mark.col, j));
+          ctx.stroke();
+        }
+    }
     if (sel?.kind === 'neuron' && sel.col > 0) {
       // The selected neuron's incoming connections, so its equation can be matched to them.
       ctx.strokeStyle = css(colors.sel, 0.75);
@@ -242,7 +263,7 @@ export const LiveNet = memo(function LiveNet({
         ctx.stroke();
       }
     }
-  }, [params, update, sel, size, colors, g, fwdCol, showUpdate, sweep]);
+  }, [params, update, sel, size, colors, g, fwdCol, showUpdate, sweep, mark]);
 
   // Activations for colouring: inputs are the point's coordinates, then each layer's a.
   const acts = [trace.input as number[], ...trace.layers.map((l) => l.a)];
@@ -329,6 +350,8 @@ export const LiveNet = memo(function LiveNet({
         aria-label={label}
         onPointerDown={onPointer}
         data-sweep={sweep === null ? undefined : 'on'}
+        data-mark={mark ? mark.col : undefined}
+        data-reached={reached}
       >
         {g.sizes.map((_, c) => (
           <text key={`h${c}`} className="fx-livenet-head" x={g.x(c)} y={16} textAnchor="middle">
@@ -341,7 +364,8 @@ export const LiveNet = memo(function LiveNet({
             const selected = sel?.kind === 'neuron' && sel.col === c && sel.j === j;
             const ends =
               sel?.kind === 'edge' && ((sel.col === c && sel.j === j) || (sel.col - 1 === c && sel.i === j));
-            const lit = sweep === null || c <= fwdCol;
+            const lit = c <= fwdCol;
+            const marked = mark?.col === c;
             return (
               <g
                 key={`${c}-${j}`}
@@ -357,7 +381,7 @@ export const LiveNet = memo(function LiveNet({
                   onSelect(selected ? null : { kind: 'neuron', col: c, j });
                 }}
                 onKeyDown={(e) => onKey(e, c, j)}
-                className={`fx-node${selected ? ' fx-node-sel' : ''}${ends ? ' fx-node-end' : ''}${lit ? '' : ' fx-node-dim'}`}
+                className={`fx-node${selected ? ' fx-node-sel' : ''}${ends ? ' fx-node-end' : ''}${lit ? '' : ' fx-node-dim'}${marked ? ' fx-node-mark' : ''}`}
               >
                 <circle className="fx-node-hit" cx={g.x(c)} cy={g.y(c, j)} r={Math.max(g.r + 4, 8)} />
                 <circle className="fx-node-bg" cx={g.x(c)} cy={g.y(c, j)} r={g.r} />

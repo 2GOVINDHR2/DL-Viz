@@ -78,13 +78,12 @@ export function ask(src: TraceSource, question: QuestionId, epochArg?: number): 
       const r = largestLossExample(src.range(a, b), epoch);
       if (!r)
         return { text: `No example’s loss was recorded in epoch ${epoch + 1}.`, ids: [], instructions: [] };
+      // The loss instruction may already be among the forward pass's: each id once, in trace order.
+      const ids = [...new Set([...r.forward, r.lossAt])].sort((x, y) => x - y);
       return {
         text: `In epoch ${epoch + 1}, training example ${r.datasetIndex + 1} had the largest loss: ${r.loss.toFixed(4)}. Its forward pass is below.`,
-        ids: [...r.forward, r.lossAt].sort((x, y) => x - y),
-        instructions: pick(
-          src,
-          [...r.forward, r.lossAt].sort((x, y) => x - y),
-        ),
+        ids,
+        instructions: pick(src, ids),
       };
     }
     case 'most-changed': {
@@ -219,12 +218,12 @@ const PHASE_WORDS: [RegExp, Phase][] = [
   [/\beval/, 'eval'],
 ];
 
-const KIND_WORDS: [RegExp, string][] = [
-  [/\bactivat/, 'ACTIVATE'],
-  [/\bbias/, 'ADD_BIAS'],
-  [/\bweighted sum|\bmatmul|\bmultipl/, 'MATMUL'],
-  [/\bapply update|\bparameter update/, 'APPLY_UPDATE'],
-  [/\binputs?\b|\bload/, 'LOAD_INPUT'],
+const KIND_WORDS: [RegExp, string, string][] = [
+  [/\bactivat/, 'ACTIVATE', 'activations'],
+  [/\bbias/, 'ADD_BIAS', 'adding the bias'],
+  [/\bweighted sum|\bmatmul|\bmultipl/, 'MATMUL', 'weighted sums'],
+  [/\bapply update|\bparameter update/, 'APPLY_UPDATE', 'applying the update'],
+  [/\binputs?\b|\bload/, 'LOAD_INPUT', 'loading an example'],
 ];
 
 /**
@@ -277,10 +276,10 @@ export function interpret(raw: string, layers: number): Interpreted {
       words.push(`the ${phase} stage`);
       break;
     }
-  for (const [re, kind] of KIND_WORDS)
+  for (const [re, kind, name] of KIND_WORDS)
     if (re.test(q)) {
       query.kind = kind;
-      words.push(kind);
+      words.push(name);
       break;
     }
   if (words.length === 0 && q) {
