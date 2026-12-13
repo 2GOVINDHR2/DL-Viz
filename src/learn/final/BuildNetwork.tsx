@@ -113,8 +113,8 @@ const HINTS = {
     'Neurons give the network flexibility: each one adds a simple piece the boundary can be built from. More neurons, more pieces.',
   layers: 'Layers stack: a new layer combines the shapes made by the layer before it into more complex ones.',
   activation:
-    'The activation is what a neuron does with its input z. Each one bends the boundary differently, so a new, untrained network starts with this choice.',
-  lr: 'A new network starts with this learning rate. Train it and watch how quickly — and how smoothly — the loss falls.',
+    'The activation is what a neuron does with its input z. Each one bends the boundary differently. Changing it starts a new, untrained network.',
+  lr: 'A new network starts with this learning rate. Train it and watch how quickly and how smoothly the loss falls.',
   data: 'New data means a new, untrained network. Your trained model is kept, so you can compare again on the same data.',
   continue: 'Continue training keeps this same network learning from where it stopped. Nothing is reset.',
   restart:
@@ -124,8 +124,7 @@ const HINTS = {
   step: 'One epoch: every training point goes forward through the network, then each weight and bias is adjusted once.',
   inspect:
     'These are your network’s actual numbers for the followed point. During training they update as the weights change.',
-  history:
-    'You are looking at your network exactly as it was after that epoch. Viewing it changes nothing; Return to latest to carry on training.',
+  history: 'This is your network exactly as it was after that epoch. To carry on training, Return to latest.',
 } as const;
 type HintId = keyof typeof HINTS;
 
@@ -667,12 +666,12 @@ export function BuildNetwork() {
     if (phase === 'training')
       return {
         tone: 'info',
-        text: `Training — epoch ${updates}. ${st.wrong.length === 0 ? 'Every training point is on the correct side.' : `${plural(st.wrong.length, 'training point')} still on the wrong side.`}`,
+        text: `Training — epoch ${updates}. ${st.wrong.length === 0 ? `All ${pts.train.length} training points are on the correct side.` : `${plural(st.wrong.length, 'training point')} still on the wrong side.`}`,
       };
     if (phase === 'paused')
       return {
         tone: 'info',
-        text: `Paused after epoch ${updates}. ${st.wrong.length === 0 ? 'Every training point is on the correct side so far.' : `${plural(st.wrong.length, 'training point')} on the wrong side.`} Resume carries on exactly from here, or Step one epoch at a time.`,
+        text: `Paused after epoch ${updates}. ${st.wrong.length === 0 ? `All ${pts.train.length} training points are on the correct side so far.` : `${plural(st.wrong.length, 'training point')} on the wrong side.`} Resume carries on exactly from here, or Step one epoch at a time.`,
       };
     return feedback ?? { tone: 'info', text: '' };
   };
@@ -1049,8 +1048,8 @@ export function BuildNetwork() {
               </p>
             </div>
             <p className="p21-hint fx-data-note">
-              {GENERATE_HELP} Any change to the data starts a new, untrained network; your trained model is
-              kept for comparison on the same data.
+              <b>Generate new data:</b> {GENERATE_HELP} Any change to the data starts a new, untrained
+              network; your trained model is kept for comparison on the same data.
             </p>
           </section>
         )}

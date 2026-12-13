@@ -55,8 +55,8 @@ export function LearningRate({ value, disabled, onCommit }: LearningRateProps) {
           {shown}
         </b>
         <form className="fx-lr-exact" onSubmit={submit}>
-          <label htmlFor="fx-lr-input" className="fx-sr">
-            Exact learning rate, {LR_RANGE.min} to {LR_RANGE.max}
+          <label htmlFor="fx-lr-input" className="fx-lr-exact-label">
+            Exact value
           </label>
           <input
             id="fx-lr-input"
@@ -65,7 +65,7 @@ export function LearningRate({ value, disabled, onCommit }: LearningRateProps) {
             value={text}
             disabled={disabled}
             spellCheck={false}
-            aria-describedby="fx-lr-input-note"
+            aria-describedby="fx-lr-input-note fx-lr-range"
             aria-invalid={note.startsWith('Enter') || undefined}
             data-control="fx-lr-input"
             onChange={(e) => setText(e.target.value)}
@@ -105,6 +105,9 @@ export function LearningRate({ value, disabled, onCommit }: LearningRateProps) {
           ))}
         </div>
       </div>
+      <span id="fx-lr-range" className="fx-sr">
+        From {LR_RANGE.min} to {LR_RANGE.max}.
+      </span>
       <div className="fx-lr-ends" aria-hidden="true">
         <span>Smaller, steadier steps</span>
         <span>Larger, faster steps</span>
@@ -113,9 +116,8 @@ export function LearningRate({ value, disabled, onCommit }: LearningRateProps) {
         {note}
       </p>
       <p className="fx-lr-note" id="fx-lr-help" data-value="fx-train-help">
-        How large each adjustment of the weights is. The scale is logarithmic: each labelled mark is about
-        three times the one before. Too small and learning is slow; too large and the loss can jump around
-        instead of falling. Changing it starts a new model; the old one is kept for comparison.
+        How large each adjustment of the weights is. Each mark is about three times the one before. Too small
+        and learning is slow; too large and the loss jumps around instead of falling.
       </p>
     </div>
   );

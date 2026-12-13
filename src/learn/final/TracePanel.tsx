@@ -350,7 +350,7 @@ export function TracePanel({ exp, updates, busy, view, onOpen, onLatest, onShow 
   };
 
   const qEpoch = epoch === '' ? undefined : Number(epoch);
-  const inEpoch = qEpoch === undefined ? ' (last epoch)' : ` in epoch ${qEpoch + 1}`;
+  const inEpoch = qEpoch === undefined ? ' (last epoch)' : ` (epoch ${qEpoch + 1})`;
   const questions = useMemo(() => {
     const qs: { id: QuestionId; label: string; epochal: boolean }[] = [
       { id: 'largest-loss', label: 'Which example had the largest loss?', epochal: true },

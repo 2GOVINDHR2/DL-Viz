@@ -2232,3 +2232,16 @@ It shows the identifiers of both models (structure, learning rate, epochs) and b
 - The trace and the network are always one state. Training more marks the recording as stale.
 
 **Consequences.** History and trace views are exact, never interpolated. They cost a replay of at most one checkpoint stride (measured 20 ms for 4×32 at epoch 651). The trace is recorded only when asked for.
+
+## ADR-140: Build section — exact feedback, a validated trace query system, continuous learning rate, compact architecture
+
+**Context.** A targeted correction of the Build section (ADR-139), not a redesign. The engine, checkpoints and visualisations are unchanged.
+
+**Decisions.**
+- **Feedback.** The training message is decided by the exact count of wrong training points, never by how the session ended. It always gives held-out test points separately ("Test points (never trained on): 26 of 30 correct; four are on the wrong side"). Wrong training points get a solid ring; wrong test points and wrong new examples get a dashed ring, with a legend entry for each. Each round of new examples is a new seeded set, evaluated by the shown network and reported as "N of 40 correct. Two were classified incorrectly." Points the learner places show a predicted group and probability only. Once training stops, the boundary is drawn on a finer grid (96, or 64 for large networks), so near-boundary points are drawn on the side the network puts them.
+- **Trace queries.** Every filter is optional, and filters combine by intersection. All filters set to "All" returns the whole trace. Results come 50 at a time (First / Previous / page number / Next / Last). The count separates visible rows, matching instructions and the run total. Changing a filter clears old results, and late replies are dropped. The free-form "Ask about the trace" input is removed. Questions state their rule and link every instruction they rest on, read in pages with the new additive `pick` op. Unit tests check every filter combination and each question against answers computed from `Experiment.at` (restored network states), not from the scanner.
+- **Learning rate.** A continuous logarithmic slider over 0.003–0.3 with 1000 steps. The five rates are reference marks placed by log, and the slider position nearest each mark gives the mark exactly. A number field validates, clamps and rounds to three significant figures. A value is applied when the slider is released, or with Enter in the field. The value shown is exactly the optimiser's rate.
+- **Architecture.** A layer strip (Input → Layer n → Output) with one editor for the selected layer: neuron count, activation, remove. The edited layer's column is highlighted in the network diagram.
+- **Legends.** Connection colour shows the weight's sign and thickness its size; dashed marks the connections changed most. Neuron colour is the activation for the selected example, on a scale given for each activation. The loss chart is labelled Epoch / Loss (binary cross-entropy), has five ticks on each axis, a solid training curve, a dashed test curve and a marked latest point.
+
+**Shared components touched.** `core/engine/protocol.ts` (additive `pick`, an `offset` on `query`), `core/engine/host.ts` (throws for trace ops, as before), `ui/engine.worker.ts`, `learn/trace/engine.ts`. Every unit test that imports these passes.

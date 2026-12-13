@@ -7,6 +7,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { fmt } from '../../src/learn/final/Inspector';
+import { testSentence } from '../../src/learn/final/feedback';
 import {
   ESTIMATE_NOTE,
   GENERATE_HELP,
@@ -437,6 +438,20 @@ test('testing tools: click placement and new examples are predictions, never tra
   const e = await replay(page, d, [L(4)]);
   const n = await chart(page).locator('[data-value="fx-points"] > g').count();
   const trainMsg = await val(page, 'fx-feedback').textContent();
+  // The training message and the rings agree exactly with the engine: training and test points counted separately.
+  const tw = e.status.wrong.length;
+  await expect(val(page, 'fx-feedback')).toContainText(
+    tw === 0 ? `all ${e.pts.train.length} training points are on the correct side` : `${tw} training point`,
+  );
+  await expect(val(page, 'fx-feedback')).toContainText(
+    testSentence(e.status.testWrong.length, e.pts.test.length),
+  );
+  await expect(chart(page).locator('[data-value="fx-points"] circle.fx-miss:not(.fx-miss-held)')).toHaveCount(
+    tw,
+  );
+  await expect(chart(page).locator('[data-value="fx-points"] circle.fx-miss-held')).toHaveCount(
+    e.status.testWrong.length,
+  );
 
   // No coordinate boxes: points are placed on the chart.
   for (const c of ['fx-x', 'fx-y', 'fx-add-point']) await expect(ctl(page, c)).toHaveCount(0);
