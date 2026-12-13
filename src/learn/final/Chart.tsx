@@ -164,7 +164,8 @@ export function Chart({
   const path = segs
     .map((s) => `M${X(s[0]).toFixed(1)} ${Y(s[1]).toFixed(1)}L${X(s[2]).toFixed(1)} ${Y(s[3]).toFixed(1)}`)
     .join('');
-  const bad = new Set([...wrong, ...testWrong]);
+  const badTrain = new Set(wrong);
+  const badTest = new Set(testWrong);
   const good = new Set(fixed ?? []);
   const [cursor, setCursor] = useState<XY | null>(null);
 
@@ -247,9 +248,10 @@ export function Chart({
           const cx = X(x);
           const cy = Y(y);
           const g = pts.ys[i] >= 0.5 ? 1 : 0;
-          const off = bad.has(i);
-          const now = good.has(i);
           const test = isTest.has(i);
+          // Wrong training points: a solid ring. Wrong held-out points (test, new examples): a dashed ring.
+          const off = test ? badTest.has(i) : badTrain.has(i);
+          const now = good.has(i);
           return (
             <g
               key={i}
@@ -258,7 +260,7 @@ export function Chart({
               data-wrong={off ? 'true' : undefined}
               data-fixed={now ? 'true' : undefined}
             >
-              {off && <circle className="fx-miss" cx={cx} cy={cy} r={9} />}
+              {off && <circle className={test ? 'fx-miss fx-miss-held' : 'fx-miss'} cx={cx} cy={cy} r={9} />}
               {now && <circle className="fx-fixed" cx={cx} cy={cy} r={9} />}
               <Marker
                 cx={cx}
@@ -284,7 +286,7 @@ export function Chart({
                 data-disagree={u.disagree ? 'true' : undefined}
                 data-p={u.p.toFixed(6)}
               >
-                {off && <circle className="fx-miss" cx={cx} cy={cy} r={9} />}
+                {off && <circle className="fx-miss fx-miss-held" cx={cx} cy={cy} r={9} />}
                 {u.disagree && <circle className="fx-disagree" cx={cx} cy={cy} r={12} />}
                 <Marker cx={cx} cy={cy} group={u.y ? 1 : 0} r={5} className="fx-new" />
               </g>
@@ -379,7 +381,14 @@ export function Legend({ extras }: { extras?: Extra[] }) {
           <circle className="fx-miss" cx={11} cy={11} r={8} />
           <circle className="fx-pt fx-pt-a" cx={11} cy={11} r={4.6} />
         </svg>
-        Wrong side
+        Wrong side: training point
+      </li>
+      <li>
+        <svg viewBox="0 0 22 22" aria-hidden="true">
+          <circle className="fx-miss fx-miss-held" cx={11} cy={11} r={8} />
+          <circle className="fx-pt fx-pt-test fx-pt-a" cx={11} cy={11} r={4.2} />
+        </svg>
+        Wrong side: test point or new example
       </li>
       {has('follow') && (
         <li>
@@ -403,7 +412,7 @@ export function Legend({ extras }: { extras?: Extra[] }) {
           <svg viewBox="0 0 14 14" aria-hidden="true">
             <circle className="fx-new fx-pt-a" cx={7} cy={7} r={4.6} />
           </svg>
-          New example
+          New example (not trained on)
         </li>
       )}
       {has('tests') && (
@@ -411,7 +420,7 @@ export function Legend({ extras }: { extras?: Extra[] }) {
           <svg viewBox="0 0 22 22" aria-hidden="true">
             <path className="fx-test fx-test-b" d="M11 2L20 11L11 20L2 11Z" />
           </svg>
-          Your point
+          Your point (prediction only)
         </li>
       )}
       {has('disagree') && (

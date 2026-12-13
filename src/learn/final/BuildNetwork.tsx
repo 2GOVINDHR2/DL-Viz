@@ -31,7 +31,15 @@ import { LiveNet, type Sel } from './LiveNet';
 import { LossChart } from './LossChart';
 import { Patterns, Preview } from './Patterns';
 import { TracePanel, position, type TraceView } from './TracePanel';
-import { ESTIMATE_NOTE, GENERATE_HELP, PLACE_HELP, estimate } from './copy';
+import {
+  ESTIMATE_NOTE,
+  EXAMPLES_HELP,
+  GENERATE_HELP,
+  MANUAL_NOTE,
+  PLACE_HELP,
+  estimate,
+  examplesSummary,
+} from './copy';
 import { afterTraining, compare, describeModel, type Comparison, type Feedback } from './feedback';
 import {
   ACTS,
@@ -71,7 +79,12 @@ import './final.css';
 
 /** Grid cells per side for the predicted regions and the boundary: a little coarser for large networks, whose
  * predictions over the grid cost more (the regions are drawn smoothed either way). */
-export const resFor = (hidden: LayerSpec[] | number[]): number => (paramCount(hidden) > 1200 ? 32 : 44);
+/**
+ * Grid resolution of the boundary and regions. While training, a coarse grid keeps frames fast; once training stops,
+ * a finer one, so a point close to the boundary is drawn on the side the network actually puts it.
+ */
+export const resFor = (hidden: LayerSpec[] | number[], training = false): number =>
+  paramCount(hidden) > 1200 ? (training ? 32 : 64) : training ? 44 : 96;
 /** Milliseconds of training per animation frame. */
 const BUDGET = 12;
 /** Points of their own the learner can place at once. */
@@ -323,6 +336,8 @@ export function BuildNetwork() {
         outcome,
         wrong: e.status.wrong.length,
         total: p.train.length,
+        testWrong: e.status.testWrong.length,
+        testTotal: p.test.length,
         ambiguous: ambiguous(p, e.status.wrong).length,
         continued: s.continued,
         startWrong: s.startWrong,
@@ -353,15 +368,15 @@ export function BuildNetwork() {
     let gridCost = 0;
     let lastView = 0;
     let lastEpoch = 0;
-    const redraw = () => {
+    const redraw = (settled = false) => {
       const g0 = performance.now();
-      setGrid(e.grid(resFor(e.hidden)));
+      setGrid(e.grid(resFor(e.hidden, !settled)));
       gridCost = performance.now() - g0;
       lastGrid = performance.now();
     };
     const end = (outcome: Outcome) => {
       frame.current = null;
-      redraw();
+      redraw(true);
       bump();
       setPhase(outcome);
       finish(e, outcome);
@@ -429,12 +444,15 @@ export function BuildNetwork() {
   };
   const pause = () => {
     halt();
+    const e = expRef.current;
+    if (e) setGrid(e.grid(resFor(e.hidden)));
     setPhase('paused');
   };
   const stop = () => {
     const e = expRef.current;
     if (!e) return;
     halt();
+    setGrid(e.grid(resFor(e.hidden)));
     setPhase('stopped');
     finish(e, 'stopped');
   };
@@ -710,7 +728,7 @@ export function BuildNetwork() {
         type="button"
         className="lv-btn"
         data-control="fx-examples"
-        title="Fresh examples from the same pattern and noise, never trained on"
+        title={EXAMPLES_HELP}
         onClick={() => setRound((r) => (r === null ? 0 : r + 1))}
       >
         {round === null ? 'Generate new examples' : 'Generate different examples'}
@@ -731,41 +749,38 @@ export function BuildNetwork() {
       )}
     </div>
   );
+  const oldExWrong = probes.old?.examples?.filter((u) => (u.p >= 0.5 ? 1 : 0) !== u.y).length ?? 0;
   const examplesLine = probes.cur.examples ? (
-    <p className="fx-test-result" data-value="fx-examples-result" data-wrong={exWrong}>
-      {viewing.kind === 'epoch'
-        ? `After epoch ${viewing.epoch}, the network`
-        : probes.old
-          ? 'The current model'
-          : 'The network'}{' '}
-      classified{' '}
-      <b>
-        {probes.cur.examples.length - exWrong} of the {probes.cur.examples.length}
-      </b>{' '}
-      new examples correctly (
-      {Math.round(((probes.cur.examples.length - exWrong) / probes.cur.examples.length) * 100)}% accuracy).
-      {exWrong === 0
-        ? ' It has learned the pattern, not just the training points.'
-        : exWrong <= 3
-          ? ' The few it got wrong lie close to the boundary.'
-          : ' Its boundary doesn’t follow the pattern everywhere.'}{' '}
-      {probes.old?.examples && (
-        <span data-value="fx-examples-previous">
-          {' '}
-          The previous model classified{' '}
-          <b>
-            {probes.old.examples.length -
-              probes.old.examples.filter((u) => (u.p >= 0.5 ? 1 : 0) !== u.y).length}{' '}
-            of the {probes.old.examples.length}
-          </b>{' '}
-          correctly.
-        </span>
-      )}{' '}
-      <span className="fx-muted">
-        These points come from the same pattern and noise;{' '}
-        {probes.old ? 'neither network has' : 'the network has never'} trained on them.
-      </span>
-    </p>
+    <div
+      className="fx-test-result"
+      data-value="fx-examples-result"
+      data-wrong={exWrong}
+      data-round={round ?? ''}
+    >
+      <p>
+        <b>
+          {examplesSummary(
+            viewing.kind === 'epoch'
+              ? `After epoch ${viewing.epoch}, the network`
+              : probes.old
+                ? 'The current model'
+                : 'The network',
+            exWrong,
+            probes.cur.examples.length,
+          )}
+        </b>
+        {probes.old?.examples && (
+          <span data-value="fx-examples-previous">
+            {' '}
+            {examplesSummary('The previous model', oldExWrong, probes.old.examples.length)}
+          </span>
+        )}
+      </p>
+      <p className="fx-muted">
+        Round {(round ?? 0) + 1}: new points from the same pattern and noise,{' '}
+        {probes.old ? 'which neither network has' : 'which the network has never'} trained on.
+      </p>
+    </div>
   ) : null;
   const testNotes = (
     <div className="fx-testing" data-value="fx-testing">
@@ -793,7 +808,7 @@ export function BuildNetwork() {
             </p>
           )}
           <p className="fx-muted">
-            {ESTIMATE_NOTE} A point you place has no correct answer, so it is never marked right or wrong.
+            {ESTIMATE_NOTE} {MANUAL_NOTE}
           </p>
         </div>
       )}

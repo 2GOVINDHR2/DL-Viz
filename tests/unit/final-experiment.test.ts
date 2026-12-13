@@ -87,6 +87,8 @@ const evidence = (o: Partial<Evidence>): Evidence => ({
   outcome: 'stuck',
   wrong: 30,
   total: 120,
+  testWrong: 0,
+  testTotal: 30,
   ambiguous: 0,
   continued: false,
   startWrong: 60,
@@ -713,7 +715,7 @@ describe('feedback follows the evidence', () => {
   it('still improving at the session limit: offers to continue', () => {
     const f = afterTraining(evidence({ outcome: 'limit', wrong: 10, startWrong: 40 }));
     expect(f.tone).toBe('progress');
-    expect(f.text).toMatch(/from 40 points to 10 points/);
+    expect(f.text).toMatch(/from 40 to 10 training points/);
     expect(f.tip).toMatch(/Continue training/);
   });
 
@@ -921,7 +923,7 @@ describe('testing wording (ADR-139)', () => {
     expect(estimate(0.993)).toBe('Group B — estimated probability 99%');
     expect(estimate(0.2)).toBe('Group A — estimated probability 80%');
     expect(ESTIMATE_NOTE).toMatch(/not a guarantee/);
-    expect(`${estimate(0.7)} ${ESTIMATE_NOTE}`).not.toMatch(/accura/);
-    expect(GENERATE_HELP).toBe('Create a fresh set of points with the same pattern and data settings.');
+    expect(`${estimate(0.7)} ${ESTIMATE_NOTE}`).toMatch(/not its accuracy/);
+    expect(GENERATE_HELP).toBe('Create fresh points with the same pattern and data settings.');
   });
 });

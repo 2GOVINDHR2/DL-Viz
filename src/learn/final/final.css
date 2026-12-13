@@ -244,6 +244,10 @@
   stroke: var(--lv-incorrect);
   stroke-width: 2.4;
 }
+/* A wrong test point or new example: dashed, so it is never mistaken for a wrong training point. */
+.fx-miss-held {
+  stroke-dasharray: 3.2 2.4;
+}
 .fx-fixed {
   fill: none;
   stroke: var(--lv-correct);

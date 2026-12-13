@@ -29,6 +29,9 @@ export interface Evidence {
   /** Training points on the wrong side, out of `total`. */
   wrong: number;
   total: number;
+  /** Test points (held out, never trained on) on the wrong side, out of `testTotal`. */
+  testWrong: number;
+  testTotal: number;
   /** How many of the wrong training points sit among points of the other group (see `ambiguous`). */
   ambiguous: number;
   /** Whether this was a continued session (after an earlier one ended). */
@@ -87,8 +90,30 @@ export function jumpy(history: LossPoint[]): boolean {
 const FIT_TIP =
   'Notice the test loss in the graph: it has been rising while the training loss stayed low. The network is following the exact positions of the training points — noise included — more than the pattern itself. A smaller network has less room to do that, or try less noise.';
 
-/** The message after a training session ends. */
+const tp = (n: number) => `${n} training ${n === 1 ? 'point' : 'points'}`;
+const NUM = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+/** "Two" for small counts at the start of a sentence, digits otherwise. */
+export const countWord = (n: number): string => NUM[n] ?? String(n);
+
+/**
+ * The held-out test points, separately from the training points: they are never trained on, so a network can have
+ * every training point right and still misclassify some of them.
+ */
+export function testSentence(testWrong: number, testTotal: number): string {
+  if (testTotal === 0) return '';
+  if (testWrong === 0) return `All ${testTotal} test points, which it never trained on, are correct too.`;
+  return `Test points (never trained on): ${testTotal - testWrong} of ${testTotal} correct; ${countWord(testWrong).toLowerCase()} ${testWrong === 1 ? 'is' : 'are'} on the wrong side (dashed rings).`;
+}
+
+/** The message after a training session ends: the verdict on the training points, then the test points. */
 export function afterTraining(e: Evidence): Feedback {
+  const v = verdict(e);
+  const t = testSentence(e.testWrong, e.testTotal);
+  return t ? { ...v, text: `${v.text} ${t}` } : v;
+}
+
+/** The message after a training session ends. */
+function verdict(e: Evidence): Feedback {
   const flat = e.hidden.length === 0;
   const neurons = neuronsOf(e.hidden);
   const fits = overfitting(e.history);
@@ -96,11 +121,11 @@ export function afterTraining(e: Evidence): Feedback {
   if (e.outcome === 'stopped')
     return {
       tone: 'info',
-      text: `You stopped training. ${e.wrong === 0 ? 'Every training point is on the correct side.' : `${pts(e.wrong)} ${e.wrong === 1 ? 'is' : 'are'} still on the wrong side.`}`,
+      text: `You stopped training. ${e.wrong === 0 ? `All ${e.total} training points are on the correct side.` : `${tp(e.wrong)} ${e.wrong === 1 ? 'is' : 'are'} still on the wrong side.`}`,
       tip: 'Continue training carries on with this same network from exactly where it stopped.',
     };
 
-  if (e.outcome === 'learned' || e.wrong === 0) {
+  if (e.wrong === 0) {
     if (e.continued && e.startWrong === 0)
       return {
         tone: 'learned',
@@ -111,7 +136,7 @@ export function afterTraining(e: Evidence): Feedback {
       tone: 'learned',
       text: flat
         ? `Your network has learned to separate these groups — with a single straight boundary, which is all ${SHAPE[e.dataset]} need.`
-        : `Your network has learned the ${SHAPE[e.dataset]}: every training point is on the correct side of its boundary.`,
+        : `Your network has learned the ${SHAPE[e.dataset]}: all ${e.total} training points are on the correct side of its boundary.`,
       tip: fits
         ? FIT_TIP
         : 'You can keep training it, test it on new examples, or change the network and see whether a smaller or different one manages too.',
@@ -121,7 +146,7 @@ export function afterTraining(e: Evidence): Feedback {
   if (e.outcome === 'limit') {
     return {
       tone: 'progress',
-      text: `Your network is still making progress — ${e.wrong < e.startWrong ? `it went from ${pts(e.startWrong)} to ${pts(e.wrong)} on the wrong side this time` : 'its training loss is still falling'} — but this training session has reached its length limit.`,
+      text: `Your network is still making progress — ${e.wrong < e.startWrong ? `it went from ${e.startWrong} to ${tp(e.wrong)} on the wrong side this time` : 'its training loss is still falling'} — but this training session has reached its length limit.`,
       tip: fits
         ? FIT_TIP
         : 'Press Continue training to give it another session: it carries on from exactly where it is now.',
@@ -133,42 +158,42 @@ export function afterTraining(e: Evidence): Feedback {
   if (mostlyAmbiguous)
     return {
       tone: 'close',
-      text: `Your network has stopped improving. ${e.wrong <= closeEnough(e.total) * 2 ? `The ${pts(e.wrong)} still on the wrong side` : `Most of the ${pts(e.wrong)} still on the wrong side`} sit right among points of the other group, so no boundary could put them on the correct side without misplacing others.`,
+      text: `Your network has stopped improving. ${e.wrong <= closeEnough(e.total) * 2 ? `The ${tp(e.wrong)} still on the wrong side` : `Most of the ${tp(e.wrong)} still on the wrong side`} sit right among points of the other group, so no boundary could put them on the correct side without misplacing others.`,
       tip: 'The two groups overlap here: that is a property of the data, not of your network. Try less noise in Data settings to see the groups separate again.',
     };
 
   if (fits)
     return {
       tone: 'stalled',
-      text: `Your network has stopped improving on the training points (${pts(e.wrong)} on the wrong side), and its test loss has been rising.`,
+      text: `Your network has stopped improving on the training points (${tp(e.wrong)} on the wrong side), and its test loss has been rising.`,
       tip: FIT_TIP,
     };
 
   if (e.lr >= 0.1 && jumpy(e.history))
     return {
       tone: 'stalled',
-      text: `Your network has stopped improving, and its training loss has been jumping up and down rather than settling (${pts(e.wrong)} on the wrong side).`,
+      text: `Your network has stopped improving, and its training loss has been jumping up and down rather than settling (${tp(e.wrong)} on the wrong side).`,
       tip: 'With a large learning rate each adjustment can overshoot. A smaller learning rate takes smaller, steadier steps.',
     };
 
   if (e.lr <= 0.003 && e.loss > 0.3)
     return {
       tone: 'stalled',
-      text: `Your network's loss has barely moved for a while (${pts(e.wrong)} on the wrong side).`,
+      text: `Your network's loss has barely moved for a while (${tp(e.wrong)} on the wrong side).`,
       tip: 'The learning rate is very small, so every adjustment is tiny and the network can sit on a flat stretch for a long time. A larger learning rate takes bigger steps.',
     };
 
   if (e.inactive > 0 && e.inactive >= Math.ceil(neurons / 3))
     return {
       tone: 'stalled',
-      text: `Your network has stopped improving (${pts(e.wrong)} on the wrong side). ${e.inactive} of its ReLU neurons output 0 for every training point, so they no longer help shape the boundary.`,
+      text: `Your network has stopped improving (${tp(e.wrong)} on the wrong side). ${e.inactive} of its ReLU neurons output 0 for every training point, so they no longer help shape the boundary.`,
       tip: 'Start over gives the same network new random starting connections, so different neurons may stay active — or try tanh or sigmoid, which never switch off completely.',
     };
 
   if (e.wrong <= closeEnough(e.total))
     return {
       tone: 'close',
-      text: `You're getting close! Your network separates most of the points — just ${pts(e.wrong)} ${e.wrong === 1 ? 'is' : 'are'} proving tricky, and its predictions haven't changed much recently.`,
+      text: `You're getting close! Your network separates most of the training points — just ${tp(e.wrong)} ${e.wrong === 1 ? 'is' : 'are'} proving tricky, and its predictions haven't changed much recently.`,
       tip: flat
         ? 'A hidden layer would let the boundary bend around those last points.'
         : 'A few more neurons could give the boundary just enough extra flexibility — or a smaller learning rate lets it settle more precisely.',
@@ -177,20 +202,20 @@ export function afterTraining(e: Evidence): Feedback {
   if (flat)
     return {
       tone: 'struggling',
-      text: `Your network is finding the ${SHAPE[e.dataset]} challenging: ${pts(e.wrong)} are still on the wrong side, and it has stopped improving. With no hidden layer it can only draw a straight line, and this pattern needs a boundary that bends.`,
+      text: `Your network is finding the ${SHAPE[e.dataset]} challenging: ${tp(e.wrong)} are still on the wrong side, and it has stopped improving. With no hidden layer it can only draw a straight line, and this pattern needs a boundary that bends.`,
       tip: 'Try Add a layer: hidden neurons let the network combine several simple boundaries into a curved one.',
     };
 
   if (neurons <= 4 || e.hidden.every((l) => l.units <= 3))
     return {
       tone: 'struggling',
-      text: `Your network is finding this pattern a little challenging: ${pts(e.wrong)} are still on the wrong side, and its predictions have stopped changing.`,
+      text: `Your network is finding this pattern a little challenging: ${tp(e.wrong)} are still on the wrong side, and its predictions have stopped changing.`,
       tip: `You could add a few more neurons. Each neuron adds another simple piece the network can bend its boundary with — the ${SHAPE[e.dataset]} needs several.`,
     };
 
   return {
     tone: 'stalled',
-    text: `Looks like your network has reached a standstill: ${pts(e.wrong)} are still on the wrong side, and its predictions haven't changed much recently.`,
+    text: `Looks like your network has reached a standstill: ${tp(e.wrong)} are still on the wrong side, and its predictions haven't changed much recently.`,
     tip:
       e.dataset === 'spiral'
         ? 'The spiral asks a lot of a network. Another layer lets it build on the shapes the first layer makes — or Start over to try the same network from different random starting connections.'
