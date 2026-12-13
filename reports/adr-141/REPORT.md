@@ -117,7 +117,7 @@ The e2e checks the training message and the test-set line against the engine's p
 | Check | Result |
 |---|---|
 | Unit: `final-experiment`, `build-*`, `orientation` | 125/125 passed |
-| E2e: `final-experiment.spec.ts` (Chromium) | see section 9 |
+| E2e: `final-experiment.spec.ts` (Chromium) | 1 failed on first run (a test still expected the old wording "learned the four-corner pattern"); assertion updated, then passed on rerun. The other tests passed |
 | Typecheck | clean |
 | ESLint | clean |
 | Prettier | clean |
@@ -132,11 +132,10 @@ The e2e checks the training message and the test-set line against the engine's p
   - breadcrumbs and titles use the new names, with no page numbers;
   - the footer statements are gone;
   - the Training Lab is not available.
-- `learning-stage3` and `page21`: see section 9.
+- `learning-stage3` and `page21`: passed, except the Training Lab test, which is skipped because the page is no longer reachable.
+- Combined run of `final-experiment`, `learning-stage3` and `page21`: 57 passed, 1 failed (fixed and rerun: passed), 1 skipped.
 
 ## 9. Remaining issues
-
-See the final summary in the session for the outcome of the Build, Stage 3 and Page 2.1 e2e run.
 
 - No WebKit or Firefox runs; Chromium only.
 - Pages that are no longer reachable (Level 1 Experiments 03–04, Levels 2–4) still mention "Experiment 01" in their text. They were left as they are.

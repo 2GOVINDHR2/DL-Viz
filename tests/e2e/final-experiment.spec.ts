@@ -378,7 +378,9 @@ test('train, pause, step, continue and stop: the epoch counter and the losses ar
   await expect(msg(page)).toHaveAttribute('data-phase', 'learned');
   const e = await expectEngine(page, d, [L(4)]);
   expect(e.status.wrong).toEqual([]);
-  await expect(val(page, 'fx-feedback')).toContainText('learned the four-corner pattern');
+  await expect(val(page, 'fx-feedback')).toContainText(
+    'learned to classify the training examples of the four-corner pattern',
+  );
   await expect(page.locator('.fx-epoch-cap')).toHaveText(
     'An epoch is one complete pass through all the training examples. Each epoch gives the network another opportunity to improve its predictions.',
   );
