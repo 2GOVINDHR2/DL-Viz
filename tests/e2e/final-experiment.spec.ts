@@ -7,13 +7,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { fmt } from '../../src/learn/final/Inspector';
-import { testSentence } from '../../src/learn/final/feedback';
 import {
   ESTIMATE_NOTE,
   GENERATE_HELP,
   MANUAL_NOTE,
   PLACE_HELP,
   examplesSummary,
+  testSetSummary,
 } from '../../src/learn/final/copy';
 import {
   Experiment,
@@ -441,10 +441,16 @@ test('testing tools: click placement and new examples are predictions, never tra
   // The training message and the rings agree exactly with the engine: training and test points counted separately.
   const tw = e.status.wrong.length;
   await expect(val(page, 'fx-feedback')).toContainText(
-    tw === 0 ? `all ${e.pts.train.length} training points are on the correct side` : `${tw} training point`,
+    tw === 0 ? `All ${e.pts.train.length} training points are on the correct side` : `${tw} training point`,
   );
-  await expect(val(page, 'fx-feedback')).toContainText(
-    testSentence(e.status.testWrong.length, e.pts.test.length),
+  // The training message is about training only; the test set has its own result, from the same predictions.
+  await expect(val(page, 'fx-feedback')).not.toContainText(/test point/i);
+  await expect(val(page, 'fx-testset-result')).toContainText(
+    testSetSummary('The network', e.status.testWrong.length, e.pts.test.length),
+  );
+  await expect(val(page, 'fx-testset-result')).toHaveAttribute(
+    'data-wrong',
+    String(e.status.testWrong.length),
   );
   await expect(chart(page).locator('[data-value="fx-points"] circle.fx-miss:not(.fx-miss-held)')).toHaveCount(
     tw,

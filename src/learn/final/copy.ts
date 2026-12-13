@@ -23,3 +23,13 @@ export function examplesSummary(who: string, wrong: number, total: number): stri
   if (wrong === 0) return `${head} None was classified incorrectly.`;
   return `${head} ${countWord(wrong)} ${wrong === 1 ? 'was' : 'were'} classified incorrectly (dashed rings).`;
 }
+
+/**
+ * The result on the held-out test points, e.g. "The network classified 29 of the 30 test points correctly. One was
+ * classified incorrectly." Computed from the shown network's predictions, never from the training message.
+ */
+export function testSetSummary(who: string, wrong: number, total: number): string {
+  const head = `${who} classified ${total - wrong} of the ${total} test points correctly.`;
+  if (wrong === 0) return `${head} None was classified incorrectly.`;
+  return `${head} ${countWord(wrong)} ${wrong === 1 ? 'was' : 'were'} classified incorrectly (dashed rings).`;
+}

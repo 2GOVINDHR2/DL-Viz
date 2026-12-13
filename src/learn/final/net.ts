@@ -219,8 +219,14 @@ export function points(cfg: DataConfig | DatasetId): Points {
   if (hit) return hit;
   const { xs, ys } = sample(c, sampleSeed(c), DATASETS[c.dataset].n);
   const { train, test } = split(ys, c.trainPct, splitSeed(c));
-  // A square around the points, centred on them, with a margin so that the regions around the data show too.
-  const ext = (k: 0 | 1) => [Math.min(...xs.map((p) => p[k])), Math.max(...xs.map((p) => p[k]))];
+  // A square around the points, centred on them, with a margin so that the regions around the data show too. The
+  // frame is the same at every noise level (ADR-141): it holds the points at the highest noise as well, which are the
+  // same points moved furthest, so changing the noise moves the points within one unchanging frame.
+  const frame = [
+    ...xs,
+    ...(c.noise === 'high' ? [] : sample({ ...c, noise: 'high' }, sampleSeed(c), DATASETS[c.dataset].n).xs),
+  ];
+  const ext = (k: 0 | 1) => [Math.min(...frame.map((p) => p[k])), Math.max(...frame.map((p) => p[k]))];
   const [ax, bx] = ext(0);
   const [ay, by] = ext(1);
   const half = (Math.max(bx - ax, by - ay) / 2) * 1.15;

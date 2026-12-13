@@ -7,8 +7,14 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Chart, type Probe } from '../../src/learn/final/Chart';
-import { ESTIMATE_NOTE, MANUAL_NOTE, estimate, examplesSummary } from '../../src/learn/final/copy';
-import { afterTraining, testSentence } from '../../src/learn/final/feedback';
+import {
+  ESTIMATE_NOTE,
+  MANUAL_NOTE,
+  estimate,
+  examplesSummary,
+  testSetSummary,
+} from '../../src/learn/final/copy';
+import { afterTraining } from '../../src/learn/final/feedback';
 import {
   Experiment,
   Stopper,
@@ -47,8 +53,6 @@ const message = (r: ReturnType<typeof session>) =>
     outcome: r.outcome!,
     wrong: r.e.status.wrong.length,
     total: r.e.pts.train.length,
-    testWrong: r.e.status.testWrong.length,
-    testTotal: r.e.pts.test.length,
     ambiguous: ambiguous(r.e.pts, r.e.status.wrong).length,
     continued: false,
     startWrong: r.start.wrong,
@@ -69,6 +73,18 @@ const exWrong = (e: Experiment, round: number) => {
 };
 
 describe('the training message matches the boundary exactly (ADR-140)', () => {
+  it('all training points correct: a success message about the training points only', () => {
+    const r = session(defaultData('moons'), [{ units: 3, act: 'tanh' }], 1);
+    const c = count(r.e);
+    expect(c.train).toHaveLength(0);
+    const f = message(r);
+    expect(f.tone).toBe('learned');
+    expect(f.text).toContain(
+      `Your network has learned to classify the training examples of the curved, interlocking shapes. All ${r.e.pts.train.length} training points are on the correct side of its boundary.`,
+    );
+    expect(f.text).not.toMatch(/test/i);
+  });
+
   it('exactly one misclassified training point: never a success message, and the count is exact', () => {
     const r = session({ ...defaultData('xor'), noise: 'low' }, [{ units: 3, act: 'tanh' }], 1);
     const c = count(r.e);
@@ -78,19 +94,41 @@ describe('the training message matches the boundary exactly (ADR-140)', () => {
     expect(f.tone).not.toBe('learned');
     expect(f.text).not.toMatch(/has learned|every training point|All \d+ training points/i);
     expect(f.text).toMatch(/\b1 training point\b/);
-    expect(f.text).toContain(testSentence(c.test.length, r.e.pts.test.length));
+    expect(f.text).not.toMatch(/test/i);
   });
 
-  it('every training point correct but a test point wrong: success on training, the test point said separately', () => {
-    const r = session(defaultData('moons'), [{ units: 3, act: 'tanh' }], 1);
+  it('several misclassified training points: the exact count, never a success message', () => {
+    const r = session(defaultData('xor'), [], 1); // no hidden layer: a straight line cannot separate XOR
     const c = count(r.e);
-    expect(c.train).toHaveLength(0);
-    expect(c.test.length).toBeGreaterThan(0);
+    expect(c.train.length).toBeGreaterThan(1);
+    expect(r.e.status.wrong).toEqual(c.train);
     const f = message(r);
-    expect(f.tone).toBe('learned');
-    expect(f.text).toContain(`all ${r.e.pts.train.length} training points are on the correct side`);
-    const t = r.e.pts.test.length;
-    expect(f.text).toContain(`Test points (never trained on): ${t - c.test.length} of ${t} correct;`);
+    expect(f.tone).not.toBe('learned');
+    expect(f.text).toContain(`${c.train.length} training points`);
+  });
+
+  it('the held-out test set is reported separately, from the network’s own predictions', () => {
+    for (const r of [
+      session(defaultData('moons'), [{ units: 3, act: 'tanh' }], 1),
+      session({ ...defaultData('xor'), noise: 'low' }, [{ units: 3, act: 'tanh' }], 1),
+    ]) {
+      const c = count(r.e);
+      expect(r.e.status.testWrong).toEqual(c.test);
+      const t = r.e.pts.test.length;
+      const s = testSetSummary('The network', c.test.length, t);
+      expect(s).toMatch(
+        new RegExp(`^The network classified ${t - c.test.length} of the ${t} test points correctly\\.`),
+      );
+    }
+    // moons: every training point right, yet one test point wrong — said only in the test-set result.
+    const m = session(defaultData('moons'), [{ units: 3, act: 'tanh' }], 1);
+    expect(count(m.e).test).toHaveLength(1);
+    expect(testSetSummary('The network', 1, 30)).toBe(
+      'The network classified 29 of the 30 test points correctly. One was classified incorrectly (dashed rings).',
+    );
+    expect(testSetSummary('The network', 0, 30)).toBe(
+      'The network classified 30 of the 30 test points correctly. None was classified incorrectly.',
+    );
   });
 
   it('the chart rings wrong training points solid and wrong test points dashed, matching the counts', () => {
@@ -121,6 +159,20 @@ describe('the training message matches the boundary exactly (ADR-140)', () => {
 
 describe('generated examples are new, evaluated by the current model, and reported exactly (ADR-140)', () => {
   const r = session(defaultData('moons'), [{ units: 3, act: 'tanh' }], 1);
+
+  it('all generated examples correct', () => {
+    const { wrong } = exWrong(r.e, 0);
+    expect(wrong).toBe(0);
+    expect(examplesSummary('The network', wrong, 40)).toBe(
+      'The network classified 40 of the 40 new examples correctly. None was classified incorrectly.',
+    );
+  });
+
+  it('generating examples never changes the training message', () => {
+    const before = message(r);
+    for (const k of [0, 3, 4]) exWrong(r.e, k);
+    expect(message(r)).toEqual(before);
+  });
 
   it('all training points right, one generated example wrong', () => {
     expect(count(r.e).train).toHaveLength(0);

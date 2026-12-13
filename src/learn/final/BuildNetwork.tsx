@@ -39,6 +39,7 @@ import {
   PLACE_HELP,
   estimate,
   examplesSummary,
+  testSetSummary,
 } from './copy';
 import { LearningRate } from './LearningRate';
 import { NetKey } from './NetKey';
@@ -238,7 +239,8 @@ export function BuildNetwork() {
   const [follow, setFollow] = useState<Follow | null>(null);
   const [sel, setSel] = useState<Sel>(null);
   const [viewing, setViewing] = useState<Viewing>({ kind: 'latest' });
-  const [dataOpen, setDataOpen] = useState(false);
+  /** Data settings are open on entering the workspace; the button closes and reopens them (ADR-141). */
+  const [dataOpen, setDataOpen] = useState(true);
   const [limitNote, setLimitNote] = useState('');
   const [hint, setHint] = useState<HintId | null>(null);
   const seen = useRef(new Set<HintId>());
@@ -338,8 +340,6 @@ export function BuildNetwork() {
         outcome,
         wrong: e.status.wrong.length,
         total: p.train.length,
-        testWrong: e.status.testWrong.length,
-        testTotal: p.test.length,
         ambiguous: ambiguous(p, e.status.wrong).length,
         continued: s.continued,
         startWrong: s.startWrong,
@@ -751,6 +751,32 @@ export function BuildNetwork() {
       )}
     </div>
   );
+  const who =
+    viewing.kind === 'epoch'
+      ? `After epoch ${viewing.epoch}, the network`
+      : viewing.kind === 'trace'
+        ? 'At this instruction, the network'
+        : probes.old
+          ? 'The current model'
+          : 'The network';
+  // The held-out test set, from the shown network's predictions (never from the training message).
+  const testSetLine =
+    pts.test.length > 0 ? (
+      <div className="fx-test-result" data-value="fx-testset-result" data-wrong={testWrong.length}>
+        <p>
+          <b>{testSetSummary(who, testWrong.length, pts.test.length)}</b>
+          {probes.old && previous && (
+            <span data-value="fx-testset-previous">
+              {' '}
+              {testSetSummary('The previous model', previous.exp.status.testWrong.length, pts.test.length)}
+            </span>
+          )}
+        </p>
+        <p className="fx-muted">
+          Test points are held back from training, so they show how it does on unseen points.
+        </p>
+      </div>
+    ) : null;
   const oldExWrong = probes.old?.examples?.filter((u) => (u.p >= 0.5 ? 1 : 0) !== u.y).length ?? 0;
   const examplesLine = probes.cur.examples ? (
     <div
@@ -760,17 +786,7 @@ export function BuildNetwork() {
       data-round={round ?? ''}
     >
       <p>
-        <b>
-          {examplesSummary(
-            viewing.kind === 'epoch'
-              ? `After epoch ${viewing.epoch}, the network`
-              : probes.old
-                ? 'The current model'
-                : 'The network',
-            exWrong,
-            probes.cur.examples.length,
-          )}
-        </b>
+        <b>{examplesSummary(who, exWrong, probes.cur.examples.length)}</b>
         {probes.old?.examples && (
           <span data-value="fx-examples-previous">
             {' '}
@@ -814,6 +830,7 @@ export function BuildNetwork() {
           </p>
         </div>
       )}
+      {testSetLine}
       {examplesLine}
     </div>
   );
@@ -921,6 +938,11 @@ export function BuildNetwork() {
 
   /* ------------------------------------------------------------ the workspace */
   const smallTest = pts.test.length < 20;
+  // How far the noise moved the points: the mean distance from the same points without noise.
+  const clean = points({ ...data, noise: 'none' });
+  const noiseMoved =
+    pts.xs.reduce((t, [x, y], i) => t + Math.hypot(x - clean.xs[i][0], y - clean.xs[i][1]), 0) /
+    pts.xs.length;
   return (
     <div className="lr fx" data-page="build-network">
       <div className="fx-slide fx-slide-build" data-value="fx-slide" data-slide="build">
@@ -963,7 +985,10 @@ export function BuildNetwork() {
               data-control="fx-data-settings"
               onClick={() => setDataOpen((o) => !o)}
             >
-              Data settings
+              Data settings{' '}
+              <span className="fx-chev" aria-hidden="true">
+                {dataOpen ? '▴' : '▾'}
+              </span>
             </button>
             <button
               type="button"
@@ -979,12 +1004,13 @@ export function BuildNetwork() {
           </div>
         </header>
 
-        {dataOpen && (
+        {
           <section
             id="fx-data-panel"
             className="fx-data"
             aria-label="Data settings"
             data-value="fx-data-panel"
+            hidden={!dataOpen}
           >
             <div className="fx-data-item">
               <label htmlFor="fx-split" className="fx-ctl-label">
@@ -1042,9 +1068,14 @@ export function BuildNetwork() {
                 control={(n) => `fx-noise:${n}`}
                 disabled={running}
               />
-              <p className="p21-hint">
-                Moves every point a random distance from where the pattern puts it. The groups stay the same,
-                but their edges blur and can overlap.
+              <p className="p21-hint" data-value="fx-noise-help">
+                More noise moves each point further from where the pattern puts it. The groups stay the same,
+                but they become harder for the network to separate.{' '}
+                <span data-value="fx-noise-moved" data-moved={noiseMoved.toFixed(4)}>
+                  {data.noise === 'none'
+                    ? 'Now: every point sits exactly on the pattern.'
+                    : `Now: points lie on average ${noiseMoved.toFixed(2)} from their pattern position (the groups are ${DATASETS[data.dataset].gap} apart).`}
+                </span>
               </p>
             </div>
             <p className="p21-hint fx-data-note">
@@ -1052,7 +1083,7 @@ export function BuildNetwork() {
               network; your trained model is kept for comparison on the same data.
             </p>
           </section>
-        )}
+        }
         <HintLine hint={hint} where={['data']} />
 
         <div className="fx-trainbar" data-value="fx-train-row">

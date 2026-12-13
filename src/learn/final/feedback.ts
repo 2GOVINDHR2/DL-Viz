@@ -29,9 +29,6 @@ export interface Evidence {
   /** Training points on the wrong side, out of `total`. */
   wrong: number;
   total: number;
-  /** Test points (held out, never trained on) on the wrong side, out of `testTotal`. */
-  testWrong: number;
-  testTotal: number;
   /** How many of the wrong training points sit among points of the other group (see `ambiguous`). */
   ambiguous: number;
   /** Whether this was a continued session (after an earlier one ended). */
@@ -96,20 +93,12 @@ const NUM = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight
 export const countWord = (n: number): string => NUM[n] ?? String(n);
 
 /**
- * The held-out test points, separately from the training points: they are never trained on, so a network can have
- * every training point right and still misclassify some of them.
+ * The message after a training session ends. It describes the training points only (ADR-141): the held-out test
+ * points and generated examples are reported separately, next to the chart, from the shown network's own predictions,
+ * so testing never changes what training said and a training message never claims anything about testing.
  */
-export function testSentence(testWrong: number, testTotal: number): string {
-  if (testTotal === 0) return '';
-  if (testWrong === 0) return `All ${testTotal} test points, which it never trained on, are correct too.`;
-  return `Test points (never trained on): ${testTotal - testWrong} of ${testTotal} correct; ${countWord(testWrong).toLowerCase()} ${testWrong === 1 ? 'is' : 'are'} on the wrong side (dashed rings).`;
-}
-
-/** The message after a training session ends: the verdict on the training points, then the test points. */
 export function afterTraining(e: Evidence): Feedback {
-  const v = verdict(e);
-  const t = testSentence(e.testWrong, e.testTotal);
-  return t ? { ...v, text: `${v.text} ${t}` } : v;
+  return verdict(e);
 }
 
 /** The message after a training session ends. */
@@ -129,14 +118,14 @@ function verdict(e: Evidence): Feedback {
     if (e.continued && e.startWrong === 0)
       return {
         tone: 'learned',
-        text: 'Every training point was already on the right side, and still is. With more training the coloured regions grow stronger: the network is becoming more certain, though the boundary itself barely moves.',
+        text: `All ${e.total} training points were already on the correct side, and still are. With more training the coloured regions grow stronger: the network is becoming more certain, though the boundary itself barely moves.`,
         tip: fits ? FIT_TIP : undefined,
       };
     return {
       tone: 'learned',
       text: flat
-        ? `Your network has learned to separate these groups — with a single straight boundary, which is all ${SHAPE[e.dataset]} need.`
-        : `Your network has learned the ${SHAPE[e.dataset]}: all ${e.total} training points are on the correct side of its boundary.`,
+        ? `Your network has learned to classify the training examples with a single straight boundary, which is all ${SHAPE[e.dataset]} need. All ${e.total} training points are on the correct side of its boundary.`
+        : `Your network has learned to classify the training examples of the ${SHAPE[e.dataset]}. All ${e.total} training points are on the correct side of its boundary.`,
       tip: fits
         ? FIT_TIP
         : 'You can keep training it, test it on new examples, or change the network and see whether a smaller or different one manages too.',

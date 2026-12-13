@@ -6,9 +6,9 @@
   --fx-card-shadow: 0 1px 2px rgb(16 24 40 / 6%), 0 6px 16px rgb(16 24 40 / 6%);
   --fx-card-lift: 0 4px 8px rgb(16 24 40 / 8%), 0 18px 36px rgb(16 24 40 / 14%);
   /* Network: weight signs and the last update (distinct from the two groups' blue and orange). */
-  --fx-pos: #6d3fd1;
-  --fx-neg: #0f7f86;
-  --fx-upd: #c8285f;
+  --fx-pos: #6a2fe0;
+  --fx-neg: #00737a;
+  --fx-upd: #d0105c;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .fx {
@@ -17,8 +17,8 @@
     --fx-card-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 6px 16px rgb(0 0 0 / 30%);
     --fx-card-lift: 0 4px 8px rgb(0 0 0 / 45%), 0 18px 36px rgb(0 0 0 / 50%);
     --fx-pos: #b59cff;
-    --fx-neg: #45c8c4;
-    --fx-upd: #ff6f9f;
+    --fx-neg: #3fd0c8;
+    --fx-upd: #ff6fa3;
   }
 }
 :root[data-theme='dark'] .fx {
@@ -27,8 +27,8 @@
   --fx-card-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 6px 16px rgb(0 0 0 / 30%);
   --fx-card-lift: 0 4px 8px rgb(0 0 0 / 45%), 0 18px 36px rgb(0 0 0 / 50%);
   --fx-pos: #b59cff;
-  --fx-neg: #45c8c4;
-  --fx-upd: #ff6f9f;
+  --fx-neg: #3fd0c8;
+  --fx-upd: #ff6fa3;
 }
 
 .fx-muted {
@@ -589,10 +589,15 @@
   stroke: var(--lv-focus);
   stroke-width: 3;
 }
-.fx-node-sel .fx-node-ring,
+.fx-node-sel .fx-node-ring {
+  stroke: var(--lv-focus);
+  stroke-width: 3.4;
+}
+/* The two ends of a selected connection: highlighted, but dashed, so they never look selected themselves. */
 .fx-node-end .fx-node-ring {
   stroke: var(--lv-focus);
-  stroke-width: 3;
+  stroke-width: 2.4;
+  stroke-dasharray: 3 2;
 }
 .fx-node-fill {
   transition: fill-opacity 120ms linear;
@@ -1692,4 +1697,18 @@ button.fx-chip[aria-pressed='true'] span {
   .fx-range input[type='range']::-webkit-slider-thumb {
     transition: none;
   }
+}
+
+/* Noise changes: each point's path from where it was to where the new noise puts it (ADR-141). */
+.fx-trails line {
+  stroke: var(--lv-muted);
+  stroke-width: 1;
+  stroke-opacity: 0.7;
+}
+.fx-data[hidden] {
+  display: none;
+}
+.fx-chev {
+  font-size: 0.8em;
+  color: var(--lv-muted);
 }

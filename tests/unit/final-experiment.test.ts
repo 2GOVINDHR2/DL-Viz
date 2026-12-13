@@ -87,8 +87,6 @@ const evidence = (o: Partial<Evidence>): Evidence => ({
   outcome: 'stuck',
   wrong: 30,
   total: 120,
-  testWrong: 0,
-  testTotal: 30,
   ambiguous: 0,
   continued: false,
   startWrong: 60,
@@ -716,6 +714,7 @@ describe('feedback follows the evidence', () => {
     const f = afterTraining(evidence({ outcome: 'limit', wrong: 10, startWrong: 40 }));
     expect(f.tone).toBe('progress');
     expect(f.text).toMatch(/from 40 to 10 training points/);
+    expect(f.text).not.toMatch(/test/i);
     expect(f.tip).toMatch(/Continue training/);
   });
 

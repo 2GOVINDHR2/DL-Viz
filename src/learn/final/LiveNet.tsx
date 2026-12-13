@@ -204,7 +204,9 @@ export const LiveNet = memo(function LiveNet({
     let wmax = 1e-9;
     for (const l of params) for (const row of l.W) for (const w of row) wmax = Math.max(wmax, Math.abs(w));
     const edges = params.reduce((n, l) => n + l.W.length * (l.W[0]?.length ?? 0), 0);
-    const base = Math.min(0.85, 6 / Math.sqrt(edges));
+    // Every connection stays visible (ADR-141): a floor on opacity and width, so a weak weight is thin and lighter but
+    // never vanishes; the floor is a little lower for very dense networks, where many lines overlap.
+    const floor = edges > 600 ? 0.35 : edges > 150 ? 0.5 : 0.65;
     ctx.lineCap = 'round';
     params.forEach((l, li) => {
       const c = li + 1;
@@ -212,8 +214,9 @@ export const LiveNet = memo(function LiveNet({
       l.W.forEach((row, i) =>
         row.forEach((w, j) => {
           const m = Math.abs(w) / wmax;
-          ctx.strokeStyle = css(w >= 0 ? colors.pos : colors.neg, (lit ? 0.3 : 0.06) + base * m);
-          ctx.lineWidth = 0.4 + 3.2 * m;
+          const alpha = floor + (1 - floor) * Math.sqrt(m);
+          ctx.strokeStyle = css(w >= 0 ? colors.pos : colors.neg, lit ? Math.min(1, alpha + 0.2) : alpha);
+          ctx.lineWidth = 1 + 3.4 * m;
           ctx.beginPath();
           ctx.moveTo(g.x(c - 1), g.y(c - 1, i));
           ctx.lineTo(g.x(c), g.y(c, j));
@@ -225,8 +228,8 @@ export const LiveNet = memo(function LiveNet({
       const top = mostChanged(update);
       const dmax = Math.abs(top[0]?.d ?? 0) || 1;
       for (const e of top) {
-        ctx.strokeStyle = css(colors.upd, 0.35 + 0.6 * (Math.abs(e.d) / dmax));
-        ctx.lineWidth = 1 + 2.5 * (Math.abs(e.d) / dmax);
+        ctx.strokeStyle = css(colors.upd, 0.65 + 0.35 * (Math.abs(e.d) / dmax));
+        ctx.lineWidth = 1.6 + 2.4 * (Math.abs(e.d) / dmax);
         ctx.setLineDash([5, 4]);
         ctx.beginPath();
         ctx.moveTo(g.x(e.col - 1), g.y(e.col - 1, e.i));

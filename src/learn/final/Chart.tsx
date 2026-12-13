@@ -64,6 +64,52 @@ function regionImage(grid: Grid, a: RGB, b: RGB): string {
   return canvas.toDataURL();
 }
 
+/** How long the points take to move to their new positions when only the noise changes. */
+const MOVE_MS = 700;
+const reducedMotion = () =>
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * The positions to draw. When the learner changes only the noise (same pattern, arrangement and split), the points
+ * are the same points moved by a different amount, so each one glides from where it was to where it now is — the
+ * data the engine will train on — and a faint trail shows how far it moved. Any other change redraws at once.
+ */
+function useMoves(pts: Points): { xs: XY[]; from: XY[] | null; t: number } {
+  const prev = useRef(pts);
+  const [move, setMove] = useState<{ from: XY[]; to: Points; t: number } | null>(null);
+  useEffect(() => {
+    const a = prev.current;
+    prev.current = pts;
+    const b = pts;
+    const same =
+      a !== b &&
+      a.config.dataset === b.config.dataset &&
+      a.config.arrangement === b.config.arrangement &&
+      a.config.trainPct === b.config.trainPct &&
+      a.config.noise !== b.config.noise &&
+      a.xs.length === b.xs.length;
+    if (!same || reducedMotion()) return setMove(null);
+    const from = a.xs;
+    let frame = 0;
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / MOVE_MS);
+      setMove(t < 1 ? { from, to: b, t } : null);
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    setMove({ from, to: b, t: 0 });
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [pts]);
+  if (!move || move.to !== pts) return { xs: pts.xs, from: null, t: 1 };
+  const e = 1 - (1 - move.t) ** 3; // ease out
+  const xs = pts.xs.map(
+    ([x, y], i) =>
+      [move.from[i][0] + (x - move.from[i][0]) * e, move.from[i][1] + (y - move.from[i][1]) * e] as XY,
+  );
+  return { xs, from: move.from, t: move.t };
+}
+
 export interface Probe {
   xy: XY;
   /** The network's probability of group B at this point. */
@@ -144,6 +190,7 @@ export function Chart({
   which = 'main',
 }: ChartProps) {
   const isTest = useMemo(() => new Set(pts.test), [pts]);
+  const moved = useMoves(pts);
   const [x0, x1, y0, y1] = grid.bounds;
   const X = (x: number) => ((x - x0) / (x1 - x0)) * S;
   const Y = (y: number) => S - ((y - y0) / (y1 - y0)) * S;
@@ -243,8 +290,15 @@ export function Chart({
         />
       )}
       <path className="fx-line" d={path} data-value="fx-line" data-segments={segs.length} />
-      <g data-value="fx-points">
-        {pts.xs.map(([x, y], i) => {
+      {moved.from && (
+        <g className="fx-trails" aria-hidden="true" style={{ opacity: 1 - moved.t }}>
+          {moved.from.map(([x, y], i) => (
+            <line key={i} x1={X(x)} y1={Y(y)} x2={X(moved.xs[i][0])} y2={Y(moved.xs[i][1])} />
+          ))}
+        </g>
+      )}
+      <g data-value="fx-points" data-moving={moved.from ? 'true' : undefined}>
+        {moved.xs.map(([x, y], i) => {
           const cx = X(x);
           const cy = Y(y);
           const g = pts.ys[i] >= 0.5 ? 1 : 0;
