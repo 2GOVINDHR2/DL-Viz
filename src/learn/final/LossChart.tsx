@@ -1,16 +1,17 @@
 /**
- * Training and test loss per epoch (ADR-138): both read from the engine's evaluation at the end of every epoch — the
- * training loss over the training points, the test loss over the held-out test points, which are never trained on.
+ * Training and test loss per epoch (ADR-138; axes and legend ADR-140): both read from the engine's evaluation at the
+ * end of every epoch — the training loss over the training points, the test loss over the held-out test points, which
+ * are never trained on. The loss is the mean binary cross-entropy, on a linear scale from 0.
  */
 import { memo } from 'react';
 import type { LossPoint } from './net';
 
 const W = 440;
-const H = 170;
-const L = 38;
-const R = 10;
-const T = 10;
-const B = 30;
+const H = 190;
+const L = 52;
+const R = 14;
+const T = 12;
+const B = 36;
 /** At most this many points per curve are drawn; long runs are thinned evenly (every epoch is still recorded). */
 const MAX_DRAWN = 360;
 
@@ -47,8 +48,11 @@ export const LossChart = memo(function LossChart({
   const drawn = thin(history);
   const line = (k: 'train' | 'test') =>
     drawn.map((h, i) => `${i ? 'L' : 'M'}${X(h.epoch).toFixed(1)} ${Y(h[k]).toFixed(1)}`).join('');
-  const xt = [0, xmax / 2, xmax];
-  const yt = [0, ymax / 2, ymax];
+  const xt = [0, 0.25, 0.5, 0.75, 1].map((f) => f * xmax);
+  const yt = [0, 0.25, 0.5, 0.75, 1].map((f) => f * ymax);
+  const yDigits = ymax / 4 < 0.1 ? 3 : 2;
+  const lx = X(last.epoch);
+  const flip = last.epoch > xmax * 0.75;
   return (
     <figure className="fx-loss" data-value="fx-loss" data-epochs={last.epoch}>
       <svg
@@ -60,7 +64,7 @@ export const LossChart = memo(function LossChart({
           <g key={`y${v}`}>
             <line className="fx-loss-grid" x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} />
             <text className="fx-loss-tick" x={L - 6} y={Y(v) + 4} textAnchor="end">
-              {+v.toFixed(2)}
+              {+v.toFixed(yDigits)}
             </text>
           </g>
         ))}
@@ -75,13 +79,41 @@ export const LossChart = memo(function LossChart({
             {Math.round(v)}
           </text>
         ))}
-        <text className="fx-loss-axis" x={(L + W - R) / 2} y={H - 2} textAnchor="middle">
-          epoch
+        <line className="fx-loss-base" x1={L} x2={W - R} y1={Y(0)} y2={Y(0)} />
+        <line className="fx-loss-base" x1={L} x2={L} y1={T} y2={Y(0)} />
+        <text
+          className="fx-loss-axis"
+          x={(L + W - R) / 2}
+          y={H - 4}
+          textAnchor="middle"
+          data-value="fx-loss-x"
+        >
+          Epoch
+        </text>
+        <text
+          className="fx-loss-axis"
+          transform={`translate(13 ${(T + H - B) / 2}) rotate(-90)`}
+          textAnchor="middle"
+          data-value="fx-loss-y"
+        >
+          Loss (binary cross-entropy)
         </text>
         <path className="fx-loss-test" d={line('test')} data-value="fx-loss-test" />
         <path className="fx-loss-train" d={line('train')} data-value="fx-loss-train" />
-        <circle className="fx-loss-dot-train" cx={X(last.epoch)} cy={Y(last.train)} r={3} />
-        <circle className="fx-loss-dot-test" cx={X(last.epoch)} cy={Y(last.test)} r={3} />
+        <g data-value="fx-loss-latest" data-epoch={last.epoch}>
+          <circle className="fx-loss-dot-train" cx={lx} cy={Y(last.train)} r={3.5} />
+          <rect className="fx-loss-dot-test" x={lx - 3.2} y={Y(last.test) - 3.2} width={6.4} height={6.4} />
+          {last.epoch > 0 && (
+            <text
+              className="fx-loss-latest"
+              x={lx + (flip ? -7 : 7)}
+              y={Math.min(Y(last.train), Y(last.test)) - 7}
+              textAnchor={flip ? 'end' : 'start'}
+            >
+              latest: epoch {last.epoch}
+            </text>
+          )}
+        </g>
         {at && (
           <g data-value="fx-loss-marker" data-epoch={at.epoch}>
             <line className="fx-loss-marker" x1={X(at.epoch)} x2={X(at.epoch)} y1={T} y2={H - B} />
@@ -109,7 +141,7 @@ export const LossChart = memo(function LossChart({
           <svg viewBox="0 0 22 8" aria-hidden="true">
             <path className="fx-loss-train" d="M1 4H21" />
           </svg>
-          Training loss{' '}
+          Training loss (solid){' '}
           <span className="fx-num" data-value="fx-train-loss">
             {last.train.toFixed(3)}
           </span>
@@ -118,11 +150,12 @@ export const LossChart = memo(function LossChart({
           <svg viewBox="0 0 22 8" aria-hidden="true">
             <path className="fx-loss-test" d="M1 4H21" />
           </svg>
-          Test loss{' '}
+          Test loss (dashed){' '}
           <span className="fx-num" data-value="fx-test-loss">
             {last.test.toFixed(3)}
           </span>
         </span>
+        <span className="fx-muted">after epoch {last.epoch}</span>
       </figcaption>
     </figure>
   );

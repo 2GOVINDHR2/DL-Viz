@@ -24,7 +24,7 @@
  *     testing says is kept apart from what training says.
  * What the page says after training comes from `feedback.ts`, read from evidence about the actual run.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chart, Legend, groupOf, type Probe } from './Chart';
 import { Inspector, fmt } from './Inspector';
 import { LiveNet, type Sel } from './LiveNet';
@@ -41,6 +41,7 @@ import {
   examplesSummary,
 } from './copy';
 import { LearningRate } from './LearningRate';
+import { NetKey } from './NetKey';
 import { afterTraining, compare, describeModel, type Comparison, type Feedback } from './feedback';
 import {
   ACTS,
@@ -233,6 +234,8 @@ export function BuildNetwork() {
   const [placing, setPlacing] = useState(false);
   const [tests, setTests] = useState<XY[]>([]);
   const [round, setRound] = useState<number | null>(null);
+  /** The hidden layer open in the architecture editor (one at a time), or none. */
+  const [editing, setEditing] = useState<number | null>(0);
   const [follow, setFollow] = useState<Follow | null>(null);
   const [sel, setSel] = useState<Sel>(null);
   const [viewing, setViewing] = useState<Viewing>({ kind: 'latest' });
@@ -1250,6 +1253,7 @@ export function BuildNetwork() {
                   sweepMs={Math.min(600, SPEEDS.slow.ms - 100)}
                   reached={traced?.reached}
                   mark={mark}
+                  focusCol={editing !== null && editing < hidden.length ? editing + 1 : null}
                   label={`Your network: 2 inputs, ${hidden.map((l, i) => `layer ${i + 1} with ${plural(l.units, 'neuron')} (${ACTS[l.act].name})`).join(', ')}${hidden.length ? ', ' : ''}and one sigmoid output. Use the arrow keys to move between neurons and Enter to see a neuron’s calculation.`}
                 />
                 {sel && (
@@ -1284,62 +1288,79 @@ export function BuildNetwork() {
                     </button>
                   )}
                 </p>
-                <ul className="fx-net-key" aria-label="How to read the network">
-                  <li>
-                    <span className="fx-key-line fx-key-pos" aria-hidden="true" /> positive weight
-                  </li>
-                  <li>
-                    <span className="fx-key-line fx-key-neg" aria-hidden="true" /> negative weight
-                  </li>
-                  {!traceView && (
-                    <li>
-                      <span className="fx-key-line fx-key-upd" aria-hidden="true" /> changed most in{' '}
-                      {latest ? 'the last update' : `epoch ${shownEpoch}`}
-                    </li>
-                  )}
-                  {traceView && (
-                    <li>
-                      <span className="fx-key-line fx-key-sel" aria-hidden="true" /> used by this instruction
-                    </li>
-                  )}
-                  <li>
-                    <span className="fx-key-dot" aria-hidden="true" /> fill = the neuron’s output for the
-                    followed point
-                  </li>
-                </ul>
+                <NetKey
+                  acts={hidden.map((l) => l.act)}
+                  changedIn={traceView ? null : latest ? 'the last update' : `epoch ${shownEpoch}`}
+                  traced={!!traceView}
+                />
               </div>
 
-              <div className="fx-layers" data-value="fx-layers">
-                <div className="fx-lcard fx-lcard-fixed">
-                  <span className="fx-lcard-title">Inputs</span>
-                  <span className="fx-lcard-sub">2 values: x₁ and x₂</span>
-                </div>
-                {hidden.map((l, i) => {
+              <div className="fx-strip" data-value="fx-layers" role="group" aria-label="Layers">
+                <span className="fx-chip fx-chip-fixed" data-value="fx-chip-input">
+                  <b>Input</b>
+                  <span>2 values</span>
+                </span>
+                {hidden.map((l, i) => (
+                  <Fragment key={i}>
+                    <span className="fx-strip-arrow" aria-hidden="true">
+                      →
+                    </span>
+                    <button
+                      type="button"
+                      className="fx-chip"
+                      aria-pressed={editing === i}
+                      aria-controls="fx-layer-editor"
+                      data-control={`fx-layer:${i}`}
+                      data-layer={i}
+                      onClick={() => setEditing(editing === i ? null : i)}
+                    >
+                      <b>Layer {i + 1}</b>
+                      <span>
+                        <span data-value={`fx-chip-units:${i}`}>{l.units}</span> · {ACTS[l.act].name}
+                      </span>
+                    </button>
+                  </Fragment>
+                ))}
+                <span className="fx-strip-arrow" aria-hidden="true">
+                  →
+                </span>
+                <span className="fx-chip fx-chip-fixed" data-value="fx-chip-output">
+                  <b>Output</b>
+                  <span>1 · Sigmoid</span>
+                </span>
+                <button
+                  type="button"
+                  className="lv-btn p22-btn-sm fx-strip-add"
+                  data-control="fx-add-layer"
+                  aria-disabled={!canChange(hidden, 'addLayer').ok}
+                  title={canChange(hidden, 'addLayer').why}
+                  disabled={running}
+                  onClick={() => {
+                    if (canChange(hidden, 'addLayer').ok) setEditing(hidden.length);
+                    change('addLayer');
+                  }}
+                >
+                  <span aria-hidden="true">+</span> Add a layer
+                </button>
+              </div>
+              {editing !== null &&
+                hidden[editing] &&
+                (() => {
+                  const i = editing;
+                  const l = hidden[i];
                   const less = canChange(hidden, 'removeNeuron', i);
                   const more = canChange(hidden, 'addNeuron', i);
                   return (
                     <div
-                      key={i}
-                      className="fx-lcard"
+                      id="fx-layer-editor"
+                      className="fx-editor"
+                      data-value="fx-layer-editor"
                       data-layer={i}
                       role="group"
-                      aria-label={`Layer ${i + 1}`}
+                      aria-label={`Edit layer ${i + 1}`}
                     >
-                      <div className="fx-lcard-head">
-                        <span className="fx-lcard-title">Layer {i + 1}</span>
-                        <button
-                          type="button"
-                          className="fx-icon-btn"
-                          aria-label={`Remove layer ${i + 1}`}
-                          title="Remove this layer"
-                          data-control={`fx-remove:${i}`}
-                          disabled={running}
-                          onClick={() => change('removeLayer', i)}
-                        >
-                          ×
-                        </button>
-                      </div>
-                      <div className="fx-stepper">
+                      <span className="fx-editor-title">Layer {i + 1}</span>
+                      <div className="fx-stepper" role="group" aria-label="Neurons">
                         <button
                           type="button"
                           className="fx-step-btn"
@@ -1376,27 +1397,23 @@ export function BuildNetwork() {
                         onChange={(a) => setAct(i, a)}
                         control={(a) => `fx-act:${i}:${a}`}
                         disabled={running}
-                        titles={(a) => `${ACTS[a].describe} Choosing it starts a new, untrained network.`}
+                        titles={(a) => ACTS[a].describe}
                       />
+                      <button
+                        type="button"
+                        className="lv-btn p22-btn-sm fx-editor-remove"
+                        data-control={`fx-remove:${i}`}
+                        disabled={running}
+                        onClick={() => {
+                          setEditing(hidden.length > 1 ? Math.min(i, hidden.length - 2) : null);
+                          change('removeLayer', i);
+                        }}
+                      >
+                        Remove layer {i + 1}
+                      </button>
                     </div>
                   );
-                })}
-                <div className="fx-lcard fx-lcard-fixed">
-                  <span className="fx-lcard-title">Output</span>
-                  <span className="fx-lcard-sub">1 neuron · Sigmoid (always)</span>
-                  <span className="fx-lcard-sub fx-muted">Its value is the probability of group B.</span>
-                </div>
-                <button
-                  type="button"
-                  className="fx-lcard fx-lcard-add"
-                  data-control="fx-add-layer"
-                  aria-disabled={!canChange(hidden, 'addLayer').ok}
-                  disabled={running}
-                  onClick={() => change('addLayer')}
-                >
-                  <span aria-hidden="true">+</span> Add a layer
-                </button>
-              </div>
+                })()}
               <p className="fx-build-note" data-value="fx-build-note">
                 <span data-value="fx-size">{paramCount(hidden)} weights and biases.</span> Changing the
                 structure, an activation or the learning rate starts a new, untrained network; your trained

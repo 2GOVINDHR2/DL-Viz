@@ -129,6 +129,8 @@ export interface LiveNetProps {
   reached?: number;
   /** In the execution trace: the column the current instruction works on, and whether it reads that column's weights. */
   mark?: { col: number; edges: boolean } | null;
+  /** The column of the layer being edited in the architecture strip, highlighted. */
+  focusCol?: number | null;
 }
 
 export const LiveNet = memo(function LiveNet({
@@ -143,6 +145,7 @@ export const LiveNet = memo(function LiveNet({
   label,
   reached,
   mark,
+  focusCol,
 }: LiveNetProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -353,8 +356,26 @@ export const LiveNet = memo(function LiveNet({
         data-mark={mark ? mark.col : undefined}
         data-reached={reached}
       >
+        {focusCol != null && focusCol > 0 && focusCol < cols && (
+          <rect
+            className="fx-col-sel"
+            data-value="fx-col-sel"
+            data-col={focusCol}
+            x={g.x(focusCol) - g.r - 12}
+            y={2}
+            width={2 * g.r + 24}
+            height={NH - 4}
+            rx={10}
+          />
+        )}
         {g.sizes.map((_, c) => (
-          <text key={`h${c}`} className="fx-livenet-head" x={g.x(c)} y={16} textAnchor="middle">
+          <text
+            key={`h${c}`}
+            className={`fx-livenet-head${c === focusCol ? ' fx-livenet-head-sel' : ''}`}
+            x={g.x(c)}
+            y={16}
+            textAnchor="middle"
+          >
             {c === 0 ? 'inputs' : c === cols - 1 ? 'output' : `layer ${c}`}
           </text>
         ))}

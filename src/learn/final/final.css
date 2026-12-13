@@ -702,14 +702,16 @@
   outline: 2px solid var(--lv-focus);
 }
 .fx-net-key {
+  font-size: 0.82rem;
+  color: var(--lv-muted);
+}
+.fx-net-key > ul:first-child {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 14px;
   list-style: none;
   padding: 0;
   margin: 0;
-  font-size: 0.82rem;
-  color: var(--lv-muted);
 }
 .fx-net-key li {
   display: inline-flex;
@@ -727,6 +729,53 @@
 }
 .fx-key-upd {
   border-top: 3px dashed var(--fx-upd);
+}
+.fx-key-thick {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 18px;
+  vertical-align: middle;
+}
+.fx-key-thick span {
+  display: block;
+  border-top: 1px solid var(--lv-muted);
+}
+.fx-key-thick span + span {
+  border-top-width: 4px;
+}
+.fx-key-neurons {
+  margin: 6px 0 0;
+  font-size: 0.86rem;
+}
+.fx-key-scales {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.84rem;
+  color: var(--lv-muted);
+}
+.fx-key-scales b {
+  color: var(--lv-text);
+  font-weight: 600;
+}
+.fx-key-grad {
+  display: inline-block;
+  width: 34px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 5px;
+  border: 1px solid var(--lv-border);
+  vertical-align: middle;
+}
+.fx-grad-01 {
+  background: linear-gradient(90deg, var(--lv-surface), var(--fx-pos));
+}
+.fx-grad-pm {
+  background: linear-gradient(90deg, var(--fx-neg), var(--lv-surface), var(--fx-pos));
 }
 .fx-key-dot {
   display: inline-block;
@@ -796,9 +845,23 @@
   stroke-width: 1;
 }
 .fx-loss-tick,
-.fx-loss-axis {
+.fx-loss-axis,
+.fx-loss-latest {
   font-size: 11px;
   fill: var(--lv-muted);
+  font-variant-numeric: tabular-nums;
+}
+.fx-loss-axis {
+  font-size: 11.5px;
+  font-weight: 600;
+  fill: var(--lv-text);
+}
+.fx-loss-latest {
+  fill: var(--lv-text);
+}
+.fx-loss-base {
+  stroke: var(--lv-muted);
+  stroke-width: 1;
 }
 .fx-loss-train,
 .fx-loss-test {
@@ -1139,75 +1202,102 @@
   max-width: 70ch;
 }
 
-/* Layer cards */
-.fx-layers {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
-  gap: 10px;
+/* Architecture: a strip of layers, and one editor for the selected layer (ADR-140) */
+.fx-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   margin-top: 12px;
 }
-.fx-lcard {
-  display: flex;
+.fx-strip-arrow {
+  color: var(--lv-muted);
+}
+.fx-chip {
+  font: inherit;
+  display: inline-flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 5px 11px;
   border: 1px solid var(--lv-border);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--lv-surface);
-  min-width: 0;
+  color: var(--lv-text);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
 }
-.fx-lcard-fixed {
-  background: var(--lv-surface-2);
-  gap: 3px;
-}
-.fx-lcard-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.fx-lcard-title {
-  font-weight: 700;
-  font-size: 0.95rem;
-}
-.fx-lcard-sub {
+.fx-chip b {
   font-size: 0.86rem;
 }
-.fx-lcard .fx-seg {
-  width: 100%;
-  box-sizing: border-box;
+.fx-chip span {
+  font-size: 0.82rem;
+  color: var(--lv-muted);
 }
-.fx-lcard .fx-seg-btn {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 4px;
-  font-size: 0.84rem;
-}
-.fx-lcard-add {
-  all: unset;
-  box-sizing: border-box;
+button.fx-chip {
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 72px;
-  border: 2px dashed var(--lv-border);
-  border-radius: 12px;
-  font-weight: 600;
-  color: var(--lv-accent);
 }
-.fx-lcard-add:hover:not(:disabled) {
+button.fx-chip:hover {
   border-color: var(--lv-accent);
-  background: color-mix(in srgb, var(--lv-accent) 7%, transparent);
 }
-.fx-lcard-add:focus-visible {
+button.fx-chip:focus-visible,
+.fx-strip-add:focus-visible {
   outline: 3px solid var(--lv-focus);
   outline-offset: 2px;
 }
-.fx-lcard-add[aria-disabled='true'],
-.fx-lcard-add:disabled {
-  opacity: 0.5;
+button.fx-chip[aria-pressed='true'] {
+  border: 2px solid var(--lv-accent);
+  padding: 4px 10px;
+  background: color-mix(in srgb, var(--lv-accent) 10%, var(--lv-surface));
+}
+button.fx-chip[aria-pressed='true'] span {
+  color: var(--lv-text);
+}
+.fx-chip-fixed {
+  background: var(--lv-surface-2);
+}
+.fx-strip-add {
+  margin-left: 6px;
+}
+.fx-strip-add[aria-disabled='true'] {
+  opacity: 0.55;
   cursor: not-allowed;
+}
+.fx-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 2px solid var(--lv-accent);
+  border-radius: 12px;
+  background: var(--lv-surface);
+}
+.fx-editor-title {
+  font-weight: 700;
+}
+.fx-editor .fx-stepper {
+  min-width: 170px;
+}
+.fx-editor .fx-seg-btn {
+  padding: 6px 10px;
+  font-size: 0.86rem;
+}
+.fx-editor-remove {
+  margin-left: auto;
+}
+/* The edited layer's column in the network diagram. */
+.fx-col-sel {
+  fill: color-mix(in srgb, var(--lv-accent) 9%, transparent);
+  stroke: var(--lv-accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+}
+.fx-livenet-head-sel {
+  font-weight: 700;
+  fill: var(--lv-text);
 }
 .fx-stepper {
   display: flex;

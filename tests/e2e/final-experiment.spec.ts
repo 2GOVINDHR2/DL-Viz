@@ -7,11 +7,19 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { fmt } from '../../src/learn/final/Inspector';
-import { ESTIMATE_NOTE, GENERATE_HELP, PLACE_HELP } from '../../src/learn/final/copy';
+import {
+  ESTIMATE_NOTE,
+  GENERATE_HELP,
+  MANUAL_NOTE,
+  PLACE_HELP,
+  examplesSummary,
+} from '../../src/learn/final/copy';
 import {
   Experiment,
   LEARNING_RATES,
   defaultData,
+  lrAt,
+  lrPos,
   newExamples,
   points,
   type Act,
@@ -35,6 +43,13 @@ async function open(page: Page, d: DatasetId) {
   await page.goto(URL);
   await ctl(page, `fx-card:${d}`).click();
   await expect(page.locator('[data-slide="build"]')).toBeVisible();
+}
+
+/** Opens layer i in the architecture editor (one layer at a time). */
+async function editLayer(page: Page, i: number) {
+  const chip = ctl(page, `fx-layer:${i}`);
+  if ((await chip.getAttribute('aria-pressed')) !== 'true') await chip.click();
+  await expect(val(page, 'fx-layer-editor')).toHaveAttribute('data-layer', String(i));
 }
 
 async function settle(page: Page, timeout = 90_000) {
@@ -213,8 +228,16 @@ test('activations and learning rate: per layer, explained, and every change is a
     'Sigmoid: Squashes any input into a value between 0 and 1',
   );
   await ctl(page, 'fx-add-layer').click();
-  await ctl(page, 'fx-act:0:tanh').click();
+  // The new layer opens in the editor, and is highlighted in the network.
+  await expect(val(page, 'fx-layer-editor')).toHaveAttribute('data-layer', '1');
+  await expect(val(page, 'fx-col-sel')).toHaveAttribute('data-col', '2');
   await ctl(page, 'fx-act:1:relu').click();
+  await editLayer(page, 0);
+  await expect(val(page, 'fx-col-sel')).toHaveAttribute('data-col', '1');
+  await ctl(page, 'fx-act:0:tanh').click();
+  await expect(val(page, 'fx-layers')).toContainText('Layer 14 · Tanh');
+  await expect(val(page, 'fx-layers')).toContainText('Layer 24 · ReLU');
+  await expect(ctl(page, 'fx-act:1:relu')).toHaveCount(0); // one editor at a time
   await expect(ctl(page, 'fx-act:0:tanh')).toHaveAttribute('aria-pressed', 'true');
   await expect(ctl(page, 'fx-act:0:sigmoid')).toHaveAttribute('aria-pressed', 'false');
   await expect(val(page, 'fx-act-note')).toContainText('Tanh:');
@@ -224,27 +247,47 @@ test('activations and learning rate: per layer, explained, and every change is a
   const e = await expectEngine(page, d, hidden);
   await expectActivations(page, e, first);
 
-  await expect(val(page, 'fx-train-help')).toContainText(
-    'The learning rate controls how large each parameter adjustment is during learning.',
-  );
+  await expect(val(page, 'fx-train-help')).toContainText('How large each adjustment of the weights is.');
   await expect(val(page, 'fx-lr-value')).toHaveText('0.03');
   await ctl(page, 'fx-train').click();
   await page.waitForTimeout(400);
   await ctl(page, 'fx-train').click(); // pause
-  await ctl(page, 'fx-lr').fill(String(LEARNING_RATES.indexOf(0.1)));
+  // An exact value typed in the field: the engine trains with exactly that value.
+  await ctl(page, 'fx-lr-input').fill('0.1');
+  await ctl(page, 'fx-lr-input').press('Enter');
   await expect(val(page, 'fx-lr-value')).toHaveText('0.1');
   await expect(msg(page)).toHaveAttribute('data-lr', '0.1');
-  // The slider is large enough to use and labelled with every rate.
+  await expect(msg(page)).toHaveAttribute('data-updates', '0'); // a fresh model
+  // The slider is large enough to use and labelled with the reference marks, placed on a log scale.
   const lrBox = await ctl(page, 'fx-lr').boundingBox();
   expect(lrBox!.width).toBeGreaterThan(250);
   expect(lrBox!.height).toBeGreaterThanOrEqual(28);
   await expect(page.locator('.fx-lr .fx-ticks span')).toHaveText(LEARNING_RATES.map(String));
-  // Keyboard: one mark down, a fresh network with the displayed rate.
+  const marks = await page
+    .locator('.fx-lr .fx-ticks span')
+    .evaluateAll((ss) => ss.map((x) => x.getBoundingClientRect().x + x.getBoundingClientRect().width / 2));
+  expect(marks[2] - marks[0]).toBeCloseTo(marks[4] - marks[2], 0); // 0.003→0.03 spans as far as 0.03→0.3
+  // Keyboard: one step down is a value between the marks, not the next mark.
   await ctl(page, 'fx-lr').focus();
   await page.keyboard.press('ArrowLeft');
-  await expect(val(page, 'fx-lr-value')).toHaveText('0.03');
-  await expect(msg(page)).toHaveAttribute('data-lr', '0.03');
+  const down = lrAt(lrPos(0.1) - 1);
+  expect(down).toBeLessThan(0.1);
+  expect(down).toBeGreaterThan(0.098);
+  await expect(val(page, 'fx-lr-value')).toHaveText(String(down));
+  await expect(msg(page)).toHaveAttribute('data-lr', String(down));
   await page.keyboard.press('ArrowRight');
+  await expect(msg(page)).toHaveAttribute('data-lr', '0.1');
+  // Out of range and invalid input: clamped, or refused with a reason.
+  await ctl(page, 'fx-lr-input').fill('2');
+  await ctl(page, 'fx-lr-input').press('Enter');
+  await expect(msg(page)).toHaveAttribute('data-lr', '0.3');
+  await expect(val(page, 'fx-lr-note')).toContainText('above the range, so 0.3 is used');
+  await ctl(page, 'fx-lr-input').fill('fast');
+  await ctl(page, 'fx-lr-input').press('Enter');
+  await expect(val(page, 'fx-lr-note')).toHaveText('Enter a number between 0.003 and 0.3.');
+  await expect(msg(page)).toHaveAttribute('data-lr', '0.3');
+  await ctl(page, 'fx-lr-input').fill('0.1');
+  await ctl(page, 'fx-lr-input').press('Enter');
   await expect(msg(page)).toHaveAttribute('data-lr', '0.1');
   // Speed never changes the learning rate.
   await ctl(page, 'fx-speed:slow').click();
@@ -414,7 +457,8 @@ test('testing tools: click placement and new examples are predictions, never tra
     `Predicted: Group ${p >= 0.5 ? 'B' : 'A'} — estimated probability ${pct}%`,
   );
   await expect(val(page, 'fx-test-note')).toContainText(ESTIMATE_NOTE);
-  await expect(val(page, 'fx-test-note')).not.toContainText(/correctly|accuracy/);
+  await expect(val(page, 'fx-test-note')).toContainText(MANUAL_NOTE);
+  await expect(val(page, 'fx-test-note')).not.toContainText(/classified correctly|incorrectly/);
   // The followed point is now this one: the network shows its forward pass.
   await expectActivations(page, e, xy);
   // A click places another point; several are allowed.
@@ -432,8 +476,24 @@ test('testing tools: click placement and new examples are predictions, never tra
   const wrong = ps.filter((q, i) => q >= 0.5 !== (ex.ys[i] === 1)).length;
   await expect(val(page, 'fx-examples-result')).toHaveAttribute('data-wrong', String(wrong));
   await expect(val(page, 'fx-examples-result')).toContainText(
-    `The network classified ${ex.xs.length - wrong} of the ${ex.xs.length} new examples correctly`,
+    examplesSummary('The network', wrong, ex.xs.length),
   );
+  // Another round: genuinely new points, evaluated at once; the message follows the new round.
+  await ctl(page, 'fx-examples').click();
+  const ex2 = newExamples(d, 1);
+  expect(ex2.xs).not.toEqual(ex.xs);
+  const ps2 = e.predictAt(ex2.xs);
+  const wrong2 = ps2.filter((q, i) => q >= 0.5 !== (ex2.ys[i] === 1)).length;
+  await expect(val(page, 'fx-examples-result')).toHaveAttribute('data-round', '1');
+  await expect(val(page, 'fx-examples-result')).toHaveAttribute('data-wrong', String(wrong2));
+  await expect(val(page, 'fx-examples-result')).toContainText(
+    examplesSummary('The network', wrong2, ex2.xs.length),
+  );
+  expect(await shown.evaluateAll((gs) => gs.map((g) => g.getAttribute('data-p')))).toEqual(
+    ps2.map((q) => q.toFixed(6)),
+  );
+  // Wrong examples are ringed dashed (held out), never like a wrong training point.
+  await expect(chart(page).locator('[data-value="fx-example-points"] .fx-miss-held')).toHaveCount(wrong2);
   // Testing never rewrites what training said.
   await expect(val(page, 'fx-feedback')).toHaveText(trainMsg!);
   // Nothing was added to the training data, and the model did not change.
@@ -498,18 +558,40 @@ test('execution trace: recorded, queried and opened at any instruction — the w
   for (let i = 0; i < 3; i++) await ctl(page, 'fx-step').click();
   await ctl(page, 'fx-trace-record').click();
   await expect(val(page, 'fx-trace')).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
-  // The complete trace, page by page.
+  // No free-form question box.
+  await expect(ctl(page, 'fx-trace-question')).toHaveCount(0);
+  await expect(ctl(page, 'fx-trace-ask')).toHaveCount(0);
+  // All filters "All": the complete trace, page by page.
+  const total = Number(await val(page, 'fx-trace-size').getAttribute('data-total'));
+  const T = total.toLocaleString('en');
   await ctl(page, 'fx-trace-show').click();
-  await expect(val(page, 'fx-trace-count')).toContainText('Instructions 1–100 of');
+  await expect(val(page, 'fx-trace-count')).toHaveText(`Showing 1–50 of ${T} matching instructions.`);
   await ctl(page, 'fx-trace-next-page').click();
-  await expect(val(page, 'fx-trace-count')).toContainText('Instructions 101–200 of');
+  await expect(val(page, 'fx-trace-count')).toHaveText(`Showing 51–100 of ${T} matching instructions.`);
+  await ctl(page, 'fx-trace-last-page').click();
+  const lastStart = Math.floor((total - 1) / 50) * 50;
+  await expect(val(page, 'fx-trace-count')).toHaveText(
+    `Showing ${(lastStart + 1).toLocaleString('en')}–${T} of ${T} matching instructions.`,
+  );
+  await expect(ctl(page, 'fx-trace-ins').last()).toHaveAttribute('data-id', String(total - 1));
+  await ctl(page, 'fx-trace-page').fill('3');
+  await ctl(page, 'fx-trace-go').click();
+  await expect(ctl(page, 'fx-trace-ins').first()).toHaveAttribute('data-id', '100');
   // A query by epoch, layer and operation: every training example's activation of layer 1 in epoch 2.
   await ctl(page, 'fx-trace-epoch').selectOption('1');
   await ctl(page, 'fx-trace-layer').selectOption('L1');
   await ctl(page, 'fx-trace-kind').selectOption('ACTIVATE');
+  await expect(val(page, 'fx-trace-results')).toHaveCount(0); // changing a filter clears the old results
   await ctl(page, 'fx-trace-show').click();
   const rows = ctl(page, 'fx-trace-ins');
-  await expect(rows).toHaveCount(points(d).train.length);
+  const n = points(d).train.length;
+  await expect(val(page, 'fx-trace-count')).toHaveText(
+    `Showing 1–50 of ${n} matching instructions · ${T} in the whole run.`,
+  );
+  await expect(rows).toHaveCount(50);
+  await ctl(page, 'fx-trace-last-page').click();
+  await expect(rows).toHaveCount(n - 100);
+  await ctl(page, 'fx-trace-first-page').click();
   await rows.nth(4).click();
   await expect(val(page, 'fx-trace-position')).toContainText(
     'Epoch 2 · example 5 of 120 · forward pass · layer 1',
@@ -540,13 +622,17 @@ test('execution trace: recorded, queried and opened at any instruction — the w
   await ctl(page, 'fx-trace-step-next').click();
   await expect(val(page, 'fx-trace-step')).toHaveAttribute('data-id', String(id + 1));
   await expect(ctl(page, 'fx-train')).toBeDisabled(); // no training from a trace state
-  // A predefined question and a free-form one, both answered from the trace.
+  // A predefined question, answered from the trace, scoped to the chosen epoch.
   await ctl(page, 'fx-trace-q:largest-loss').click();
+  await expect(val(page, 'fx-trace-answer')).toContainText('In epoch 2, training example');
   await expect(val(page, 'fx-trace-answer')).toContainText('had the largest loss');
-  await ctl(page, 'fx-trace-question').fill('backward pass of layer 1 in epoch 3');
-  await ctl(page, 'fx-trace-ask').click();
-  await expect(val(page, 'fx-trace-understood')).toContainText('epoch 3, layer 1, the backward stage');
-  await expect(val(page, 'fx-trace-results')).toHaveAttribute('data-total', /^[1-9]\d*$/);
+  await expect(val(page, 'fx-trace-count')).toContainText('instructions behind this answer');
+  await expect(ctl(page, 'fx-trace-ins').last()).toContainText('ℓ');
+  // A filter that matches nothing says so.
+  await ctl(page, 'fx-trace-text').fill('no such formula');
+  await ctl(page, 'fx-trace-show').click();
+  await expect(val(page, 'fx-trace-count')).toContainText('No instruction matches these filters');
+  await expect(ctl(page, 'fx-trace-ins')).toHaveCount(0);
   await ctl(page, 'fx-trace-latest').click();
   await expect(val(page, 'fx-banner')).toHaveCount(0);
   await expectEngine(page, d, [L(4)]);
@@ -671,8 +757,10 @@ test('stays responsive while the largest allowed network trains', async ({ page 
   test.setTimeout(120_000);
   await open(page, 'circles');
   for (let l = 0; l < 3; l++) await ctl(page, 'fx-add-layer').click();
-  for (let l = 0; l < 4; l++)
+  for (let l = 0; l < 4; l++) {
+    await editLayer(page, l);
     while ((await val(page, `fx-units:${l}`).textContent()) !== '32') await ctl(page, `fx-more:${l}`).click();
+  }
   await ctl(page, 'fx-add-layer').click({ force: true });
   await expect(val(page, 'fx-limit')).toContainText('as large as this experiment allows');
   await ctl(page, 'fx-train').click();
