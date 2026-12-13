@@ -1412,7 +1412,7 @@
 }
 .fx-trace-filters select,
 .fx-trace-filters input,
-.fx-trace-free input {
+.fx-trace-page input {
   font: inherit;
   font-weight: 400;
   font-size: 0.9rem;
@@ -1429,36 +1429,21 @@
 }
 .fx-trace-filters select:focus-visible,
 .fx-trace-filters input:focus-visible,
-.fx-trace-free input:focus-visible {
+.fx-trace-page input:focus-visible {
   outline: 3px solid var(--lv-focus);
   outline-offset: 1px;
-}
-.fx-trace-ask {
-  margin-top: 12px;
 }
 .fx-trace-questions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-}
-.fx-trace-free {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
-.fx-trace-free .fx-data-label {
-  margin: 0;
+.fx-trace-questions .fx-data-label {
+  margin: 0 4px 0 0;
   font-weight: 600;
   color: var(--lv-text);
-}
-.fx-trace-free input {
-  flex: 1 1 22em;
-  max-width: 36em;
-}
-.fx-trace-ask .p21-hint:empty {
-  display: none;
 }
 .fx-trace-results h3 {
   margin: 14px 0 0;
@@ -1473,8 +1458,18 @@
 }
 .fx-trace-pager {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin-top: 6px;
+}
+.fx-trace-page {
+  font-size: 0.88rem;
+  color: var(--lv-muted);
+}
+.fx-trace-page input {
+  width: 5.5em;
+  min-height: 32px;
 }
 .fx-trace-list {
   list-style: none;

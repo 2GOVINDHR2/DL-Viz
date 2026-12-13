@@ -6,7 +6,7 @@
 import { EngineHost } from '../../core/engine/host';
 import { fromWire, toWire, type Reply, type Request } from '../../core/engine/protocol';
 import { createEngineClient, type EngineClient } from '../../ui/engineClient';
-import { ask, runQuery } from '../../views/trace/scan';
+import { isTraceRequest, traceReply } from '../../views/trace/scan';
 
 let factory: () => EngineClient = createEngineClient;
 
@@ -31,12 +31,7 @@ export function inProcessEngine(): EngineClient {
         try {
           const r = fromWire<Request>(toWire(req));
           const src = host.source;
-          const reply: Reply =
-            r.op === 'query' && src
-              ? { op: 'query', ...runQuery(src, r.query, r.limit) }
-              : r.op === 'ask' && src
-                ? { op: 'ask', answer: ask(src, r.question, r.epoch) }
-                : host.handle(r);
+          const reply: Reply = isTraceRequest(r) && src ? traceReply(src, r) : host.handle(r);
           resolve(fromWire<Reply>(toWire(reply)) as Extract<Reply, { op: R }>);
         } catch (e) {
           reject(e instanceof Error ? e : new Error(String(e)));

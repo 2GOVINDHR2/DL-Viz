@@ -61,10 +61,15 @@ export type Request =
       mode: 'colour' | 'greyscale' | 'highContrast';
       captions?: Record<string, string>;
     }
-  /** The instructions matching a query, scanned next to the trace (built by the app's worker, src/views/trace/scan). */
-  | { op: 'query'; query: TraceQuery; limit?: number }
+  /**
+   * A page of the instructions matching a query, and how many match in all, scanned next to the trace (built by the
+   * app's worker, src/views/trace/scan).
+   */
+  | { op: 'query'; query: TraceQuery; offset?: number; limit?: number }
   /** A diagnostic question answered from the trace (built by the app's worker, src/views/trace/scan). */
-  | { op: 'ask'; question: QuestionId; epoch?: number };
+  | { op: 'ask'; question: QuestionId; epoch?: number }
+  /** The instructions with these ids, e.g. a page of the evidence behind an answer. */
+  | { op: 'pick'; ids: number[] };
 
 /** A structural and text filter over a trace (src/views/trace/scan.ts). */
 export interface TraceQuery {
@@ -80,7 +85,7 @@ export interface TraceAnswer {
   text: string;
   /** Recorded instructions that justify the answer, in trace order. */
   ids: number[];
-  /** The first of them, for their descriptions. */
+  /** The first of them (up to 50); the rest are read with `pick`. */
   instructions: Instruction[];
 }
 
@@ -102,8 +107,9 @@ export type Reply =
   | { op: 'compareRuns'; runs: ComparedRun[] }
   | { op: 'statistics'; statistics: TraceStatistics; generationMs: number }
   | { op: 'figures'; figures: { id: string; title: string; caption: string; svg: string; csv: string }[] }
-  | { op: 'query'; instructions: Instruction[]; total: number }
-  | { op: 'ask'; answer: TraceAnswer };
+  | { op: 'query'; instructions: Instruction[]; total: number; offset: number }
+  | { op: 'ask'; answer: TraceAnswer }
+  | { op: 'pick'; instructions: Instruction[] };
 
 export interface ComparedRun {
   lr: number;

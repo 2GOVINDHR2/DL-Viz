@@ -187,6 +187,7 @@ export class EngineHost {
       case 'figures':
       case 'query':
       case 'ask':
+      case 'pick':
         // Figures and trace queries use code outside the core (views); the app's worker answers them.
         throw new Error(`${req.op} is answered by the worker, not the core host`);
     }

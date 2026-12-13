@@ -880,14 +880,14 @@ describe('execution trace queries (ADR-139)', () => {
     const { runQuery } = await import('../../src/views/trace/scan');
     const { e, src } = await record(3);
     const n = e.pts.train.length;
-    const acts = runQuery(src, { epoch: 1, layer: 'L1', kind: 'ACTIVATE' }, 500);
+    const acts = runQuery(src, { epoch: 1, layer: 'L1', kind: 'ACTIVATE' }, 0, 500);
     expect(acts.total).toBe(n);
     expect(acts.instructions.every((i) => i.path.epoch === 1 && i.path.layer === 'L1')).toBe(true);
-    const back = runQuery(src, { epoch: 2, phase: 'backward' }, 10);
+    const back = runQuery(src, { epoch: 2, phase: 'backward' }, 0, 10);
     expect(back.instructions).toHaveLength(10);
     expect(back.total).toBeGreaterThan(n);
     expect(
-      runQuery(src, { text: 'relu' }, 5).instructions.every((i) => /relu/i.test(i.symbolic + i.kind)),
+      runQuery(src, { text: 'relu' }, 0, 5).instructions.every((i) => /relu/i.test(i.symbolic + i.kind)),
     ).toBe(true);
     expect(runQuery(src, { text: 'no such formula' }).total).toBe(0);
   });
@@ -901,26 +901,7 @@ describe('execution trace queries (ADR-139)', () => {
     expect(a.instructions.every((i) => i.path.epoch === 2)).toBe(true);
     const m = ask(src, 'most-changed', 3);
     expect(m.text).toMatch(/changed most/);
-    expect(m.instructions[0].kind).toBe('APPLY_UPDATE');
-  });
-
-  it('free-form questions are understood as queries or questions, never invented answers', async () => {
-    const { interpret } = await import('../../src/views/trace/scan');
-    expect(interpret('Which example had the largest loss in epoch 4?', 2)).toMatchObject({
-      type: 'question',
-      question: 'largest-loss',
-      epoch: 3,
-    });
-    expect(interpret('backward pass of layer 1 in epoch 3', 2)).toMatchObject({
-      type: 'query',
-      query: { epoch: 2, layer: 'L1', phase: 'backward' },
-    });
-    expect(interpret('activations of the output layer', 2)).toMatchObject({
-      type: 'query',
-      query: { layer: 'L2', kind: 'ACTIVATE' },
-      label: expect.stringContaining('activations'),
-    });
-    expect(interpret('W²', 2)).toMatchObject({ type: 'query', query: { text: 'W²' } });
+    expect(m.instructions.map((i) => i.kind)).toEqual(['GRAD_ACCUMULATE', 'COMPUTE_UPDATE', 'APPLY_UPDATE']);
   });
 
   it('positions read as epoch, example, stage and layer', async () => {

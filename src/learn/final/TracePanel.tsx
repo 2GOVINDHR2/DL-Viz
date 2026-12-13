@@ -18,7 +18,6 @@ import type { EngineClient } from '../../ui/engineClient';
 import type { Instruction, Phase } from '../../core/npm/ir';
 import type { ExecState } from '../../core/npm/state';
 import type { QuestionId, TraceAnswer, TraceQuery } from '../../core/engine/protocol';
-import { interpret } from '../../views/trace/scan';
 import { createEngine } from '../trace/engine';
 import { fmt } from './Inspector';
 import type { Experiment } from './net';
@@ -37,10 +36,8 @@ export interface TraceView {
 
 /** Instructions a recording may hold before it is refused as too long to keep in the browser. */
 const MAX_INSTRUCTIONS = 6_000_000;
-/** Instructions per page when browsing the complete trace. */
-const PAGE = 100;
-/** Matches listed per query (the total is always counted). */
-const LIMIT = 200;
+/** Instructions per page of results. */
+export const PAGE = 50;
 
 const PHASES: { id: Phase; name: string }[] = [
   { id: 'init', name: 'Starting values' },
@@ -54,17 +51,24 @@ const PHASES: { id: Phase; name: string }[] = [
 const phaseName = (p: Phase) => PHASES.find((x) => x.id === p)?.name ?? p;
 
 const KINDS: { id: string; name: string }[] = [
+  { id: 'INIT_PARAM', name: 'Starting value' },
+  { id: 'EPOCH_BEGIN', name: 'Epoch begins' },
   { id: 'LOAD_INPUT', name: 'Load an example' },
   { id: 'MATMUL', name: 'Weighted sum' },
   { id: 'ADD_BIAS', name: 'Add the bias' },
   { id: 'ACTIVATE', name: 'Activation' },
   { id: 'COMPUTE_LOSS', name: 'Loss of an example' },
+  { id: 'GRAD_INIT', name: 'Start of the backward pass' },
   { id: 'GRAD_ACTIVATE', name: 'Gradient through the activation' },
   { id: 'GRAD_MATMUL_W', name: 'Gradient of the weights' },
   { id: 'GRAD_BIAS', name: 'Gradient of the biases' },
+  { id: 'GRAD_MATMUL_X', name: 'Gradient to the previous layer' },
+  { id: 'LOSS_REDUCE', name: 'Average loss' },
   { id: 'GRAD_ACCUMULATE', name: 'Average gradient' },
+  { id: 'OPTIMIZER_STATE', name: 'Adam’s running averages' },
   { id: 'COMPUTE_UPDATE', name: 'Size of the change' },
   { id: 'APPLY_UPDATE', name: 'Apply the change' },
+  { id: 'EVAL_END', name: 'Training loss of the epoch' },
 ];
 
 /** What an instruction does, in plain words. */
@@ -130,13 +134,16 @@ type Status =
   | { s: 'ready'; key: string; total: number; epochStarts: number[]; epochs: number; ms: number }
   | { s: 'error'; why: string };
 
+/** One page of results: of a query (every instruction matching the filters) or of an answer's evidence. */
 interface ListState {
   title: string;
+  /** The instructions on this page. */
   instructions: Instruction[];
-  /** Matches in all (for a query), or the trace length (for browsing). */
+  /** Matching instructions in all. */
   total: number;
-  /** Browsing the complete trace: the first id shown. */
-  from?: number;
+  /** Index (among the matches) of the first instruction on this page. */
+  offset: number;
+  query?: TraceQuery;
   answer?: TraceAnswer;
 }
 
@@ -164,9 +171,9 @@ export function TracePanel({ exp, updates, busy, view, onOpen, onLatest, onShow 
   const [phase, setPhase] = useState<string>('');
   const [kind, setKind] = useState<string>('');
   const [text, setText] = useState('');
-  const [question, setQuestion] = useState('');
-  const [note, setNote] = useState('');
   const [working, setWorking] = useState(false);
+  /** Each request is numbered; a reply to an older one is dropped, so a slow reply never replaces newer results. */
+  const seq = useRef(0);
   const layers = exp.hidden.length + 1;
   const batch = exp.pts.train.length;
   const key = `${exp.seed}:${exp.hidden.map((l) => `${l.units}${l.act}`).join('-')}:${exp.lr}`;
@@ -182,8 +189,8 @@ export function TracePanel({ exp, updates, busy, view, onOpen, onLatest, onShow 
   );
   // A different network: what was recorded no longer describes it.
   useEffect(() => {
+    seq.current++;
     setList(null);
-    setNote('');
   }, [key]);
 
   const client = () => (engine.current ??= createEngine());
@@ -198,8 +205,8 @@ export function TracePanel({ exp, updates, busy, view, onOpen, onLatest, onShow 
       return;
     }
     setStatus({ s: 'recording' });
+    seq.current++;
     setList(null);
-    setNote('');
     try {
       const c = client();
       const rows = exp.pts.train;
@@ -261,29 +268,56 @@ export function TracePanel({ exp, updates, busy, view, onOpen, onLatest, onShow 
     });
   };
 
-  const browse = async (from: number) => {
+  /** Sends a request and applies its reply only if no newer request has been made meanwhile. */
+  const fetchList = async (make: () => Promise<ListState>) => {
     if (!ready) return;
-    const a = Math.max(0, Math.min(from, ready.total - 1));
+    const n = ++seq.current;
     setWorking(true);
-    const r = await client().request<'range'>({ op: 'range', from: a, to: Math.min(ready.total, a + PAGE) });
-    setWorking(false);
-    setList({ title: 'The complete trace', instructions: r.instructions, total: ready.total, from: a });
+    try {
+      const l = await make();
+      if (n === seq.current) setList(l);
+    } finally {
+      if (n === seq.current) setWorking(false);
+    }
   };
 
-  const runQuery = async (q: TraceQuery, title: string) => {
-    if (!ready) return;
-    setWorking(true);
-    const r = await client().request<'query'>({ op: 'query', query: q, limit: LIMIT });
-    setWorking(false);
-    setList({ title, instructions: r.instructions, total: r.total });
-  };
+  /** A page of the matches of `q` (all of them, a page at a time). */
+  const showQuery = (q: TraceQuery, title: string, offset: number) =>
+    fetchList(async () => {
+      const r = await client().request<'query'>({ op: 'query', query: q, offset, limit: PAGE });
+      return { title, instructions: r.instructions, total: r.total, offset: r.offset, query: q };
+    });
 
-  const runQuestion = async (qid: QuestionId, title: string, ep?: number) => {
-    if (!ready) return;
-    setWorking(true);
-    const r = await client().request<'ask'>({ op: 'ask', question: qid, epoch: ep });
-    setWorking(false);
-    setList({ title, instructions: r.answer.instructions, total: r.answer.ids.length, answer: r.answer });
+  /** A page of the instructions an answer rests on. */
+  const showEvidence = (answer: TraceAnswer, title: string, offset: number) =>
+    fetchList(async () => {
+      const ids = answer.ids.slice(offset, offset + PAGE);
+      const instructions =
+        offset === 0 && answer.instructions.length >= ids.length
+          ? answer.instructions.slice(0, ids.length)
+          : (await client().request<'pick'>({ op: 'pick', ids })).instructions;
+      return { title, instructions, total: answer.ids.length, offset, answer };
+    });
+
+  const runQuestion = (qid: QuestionId, title: string, ep?: number) =>
+    fetchList(async () => {
+      const r = await client().request<'ask'>({ op: 'ask', question: qid, epoch: ep });
+      const ids = r.answer.ids.slice(0, PAGE);
+      return {
+        title,
+        instructions: r.answer.instructions.slice(0, ids.length),
+        total: r.answer.ids.length,
+        offset: 0,
+        answer: r.answer,
+      };
+    });
+
+  const goTo = (offset: number) => {
+    if (!list) return;
+    const o = Math.max(0, Math.min(offset, Math.max(0, list.total - 1)));
+    const start = o - (o % PAGE);
+    if (list.answer) void showEvidence(list.answer, list.title, start);
+    else if (list.query) void showQuery(list.query, list.title, start);
   };
 
   const filters = (): TraceQuery => {
@@ -295,28 +329,24 @@ export function TracePanel({ exp, updates, busy, view, onOpen, onLatest, onShow 
     if (text.trim()) q.text = text.trim();
     return q;
   };
+  /** A filter changed: results for the old filters are no longer what the form describes, so they are cleared. */
+  const change = (set: (v: string) => void) => (v: string) => {
+    set(v);
+    seq.current++;
+    setWorking(false);
+    setList(null);
+  };
   const search = (ev: FormEvent) => {
     ev.preventDefault();
     const q = filters();
-    if (Object.keys(q).length === 0) return void browse(0);
-    if (Object.keys(q).length === 1 && q.epoch !== undefined && ready)
-      return void browse(ready.epochStarts[q.epoch]);
     const words = [
       q.epoch !== undefined ? `epoch ${q.epoch + 1}` : null,
       q.layer ? layerName(q.layer, layers) : null,
       q.phase ? phaseName(q.phase).toLowerCase() : null,
       q.kind ? (KINDS.find((k) => k.id === q.kind)?.name.toLowerCase() ?? q.kind) : null,
-      q.text ? `“${q.text}”` : null,
+      q.text ? `containing “${q.text}”` : null,
     ].filter(Boolean);
-    void runQuery(q, `Instructions: ${words.join(', ')}`);
-  };
-  const askFree = (ev: FormEvent) => {
-    ev.preventDefault();
-    if (!question.trim()) return;
-    const r = interpret(question, layers);
-    setNote(`Understood as: ${r.label}.`);
-    if (r.type === 'question') void runQuestion(r.question, r.label, r.epoch);
-    else void runQuery(r.query, r.label);
+    void showQuery(q, words.length ? `Instructions: ${words.join(' · ')}` : 'All instructions', 0);
   };
 
   const qEpoch = epoch === '' ? undefined : Number(epoch);
@@ -405,7 +435,11 @@ export function TracePanel({ exp, updates, busy, view, onOpen, onLatest, onShow 
           <form className="fx-trace-filters" onSubmit={search} data-value="fx-trace-filters">
             <label>
               <span>Epoch</span>
-              <select value={epoch} onChange={(e) => setEpoch(e.target.value)} data-control="fx-trace-epoch">
+              <select
+                value={epoch}
+                onChange={(e) => change(setEpoch)(e.target.value)}
+                data-control="fx-trace-epoch"
+              >
                 <option value="">All epochs</option>
                 {Array.from({ length: epochs }, (_, i) => (
                   <option key={i} value={i}>
@@ -416,7 +450,11 @@ export function TracePanel({ exp, updates, busy, view, onOpen, onLatest, onShow 
             </label>
             <label>
               <span>Layer</span>
-              <select value={layer} onChange={(e) => setLayer(e.target.value)} data-control="fx-trace-layer">
+              <select
+                value={layer}
+                onChange={(e) => change(setLayer)(e.target.value)}
+                data-control="fx-trace-layer"
+              >
                 <option value="">All layers</option>
                 {Array.from({ length: layers }, (_, i) => (
                   <option key={i} value={`L${i + 1}`}>
@@ -427,7 +465,11 @@ export function TracePanel({ exp, updates, busy, view, onOpen, onLatest, onShow 
             </label>
             <label>
               <span>Stage</span>
-              <select value={phase} onChange={(e) => setPhase(e.target.value)} data-control="fx-trace-phase">
+              <select
+                value={phase}
+                onChange={(e) => change(setPhase)(e.target.value)}
+                data-control="fx-trace-phase"
+              >
                 <option value="">All stages</option>
                 {PHASES.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -438,7 +480,11 @@ export function TracePanel({ exp, updates, busy, view, onOpen, onLatest, onShow 
             </label>
             <label>
               <span>Operation</span>
-              <select value={kind} onChange={(e) => setKind(e.target.value)} data-control="fx-trace-kind">
+              <select
+                value={kind}
+                onChange={(e) => change(setKind)(e.target.value)}
+                data-control="fx-trace-kind"
+              >
                 <option value="">All operations</option>
                 {KINDS.map((k) => (
                   <option key={k.id} value={k.id}>
@@ -453,7 +499,7 @@ export function TracePanel({ exp, updates, busy, view, onOpen, onLatest, onShow 
                 type="search"
                 value={text}
                 placeholder="e.g. tanh, ∂ℓ, W²"
-                onChange={(e) => setText(e.target.value)}
+                onChange={(e) => change(setText)(e.target.value)}
                 data-control="fx-trace-text"
               />
             </label>
@@ -462,52 +508,24 @@ export function TracePanel({ exp, updates, busy, view, onOpen, onLatest, onShow 
             </button>
           </form>
 
-          <div className="fx-trace-ask">
-            <div className="fx-trace-questions" role="group" aria-label="Questions about this run">
-              {questions.map((q) => (
-                <button
-                  key={q.id}
-                  type="button"
-                  className="lv-btn p22-btn-sm"
-                  data-control={`fx-trace-q:${q.id}`}
-                  disabled={working}
-                  onClick={() => {
-                    setNote('');
-                    void runQuestion(
-                      q.id,
-                      q.label + (q.epochal ? inEpoch : ''),
-                      q.epochal ? qEpoch : undefined,
-                    );
-                  }}
-                >
-                  {q.label}
-                </button>
-              ))}
-            </div>
-            <form className="fx-trace-free" onSubmit={askFree}>
-              <label htmlFor="fx-trace-question" className="fx-data-label">
-                Ask about the trace
-              </label>
-              <input
-                id="fx-trace-question"
-                type="text"
-                value={question}
-                placeholder="e.g. backward pass of layer 1 in epoch 3"
-                onChange={(e) => setQuestion(e.target.value)}
-                data-control="fx-trace-question"
-              />
+          <div className="fx-trace-questions" role="group" aria-label="Questions about this run">
+            <span className="fx-data-label">
+              Questions{qEpoch === undefined ? '' : ` (epoch ${qEpoch + 1})`}
+            </span>
+            {questions.map((q) => (
               <button
-                type="submit"
+                key={q.id}
+                type="button"
                 className="lv-btn p22-btn-sm"
-                data-control="fx-trace-ask"
+                data-control={`fx-trace-q:${q.id}`}
                 disabled={working}
+                onClick={() =>
+                  void runQuestion(q.id, q.label + (q.epochal ? inEpoch : ''), q.epochal ? qEpoch : undefined)
+                }
               >
-                Ask
+                {q.label}
               </button>
-            </form>
-            <p className="p21-hint" aria-live="polite" data-value="fx-trace-understood">
-              {note}
-            </p>
+            ))}
           </div>
 
           {view && (
@@ -521,68 +539,43 @@ export function TracePanel({ exp, updates, busy, view, onOpen, onLatest, onShow 
           )}
 
           {list && (
-            <div className="fx-trace-results" data-value="fx-trace-results" data-total={list.total}>
+            <div
+              className="fx-trace-results"
+              data-value="fx-trace-results"
+              data-total={list.total}
+              data-offset={list.offset}
+              aria-busy={working}
+            >
               <h3>{list.title}</h3>
               {list.answer && (
                 <p className="fx-trace-answer" data-value="fx-trace-answer">
                   {list.answer.text}
                 </p>
               )}
-              <p className="p21-hint" data-value="fx-trace-count">
-                {list.from !== undefined
-                  ? `Instructions ${(list.from + 1).toLocaleString('en')}–${(list.from + list.instructions.length).toLocaleString('en')} of ${list.total.toLocaleString('en')}.`
-                  : list.answer
-                    ? list.total > list.instructions.length
-                      ? `The first ${list.instructions.length} of the ${list.total} instructions behind this answer.`
-                      : list.total > 0
-                        ? `The ${plural(list.total, 'instruction')} behind this answer.`
-                        : ''
-                    : list.total === 0
-                      ? 'No instruction matches.'
-                      : list.total > list.instructions.length
-                        ? `${list.total.toLocaleString('en')} instructions match; the first ${list.instructions.length} are listed. Narrow the search with an epoch or a layer.`
-                        : `${plural(list.total, 'instruction')} match.`}
+              <p className="p21-hint" data-value="fx-trace-count" aria-live="polite">
+                {countText(list, ready.total)}
               </p>
-              {list.from !== undefined && (
-                <div className="fx-trace-pager">
-                  <button
-                    type="button"
-                    className="lv-btn p22-btn-sm"
-                    data-control="fx-trace-prev-page"
-                    disabled={list.from === 0 || working}
-                    onClick={() => void browse(list.from! - PAGE)}
-                  >
-                    Earlier instructions
-                  </button>
-                  <button
-                    type="button"
-                    className="lv-btn p22-btn-sm"
-                    data-control="fx-trace-next-page"
-                    disabled={list.from + PAGE >= list.total || working}
-                    onClick={() => void browse(list.from! + PAGE)}
-                  >
-                    Later instructions
-                  </button>
-                </div>
+              {list.total > PAGE && <Pager list={list} working={working} goTo={goTo} />}
+              {list.instructions.length > 0 && (
+                <ol className="fx-trace-list" start={list.offset + 1}>
+                  {list.instructions.map((ins) => (
+                    <li key={ins.id}>
+                      <button
+                        type="button"
+                        className="fx-trace-ins"
+                        aria-current={current === ins.id ? 'true' : undefined}
+                        disabled={busy}
+                        data-control="fx-trace-ins"
+                        data-id={ins.id}
+                        onClick={() => void open(ins.id)}
+                      >
+                        <span className="fx-trace-pos">{position(ins, layers, batch)}</span>
+                        <span className="fx-trace-sym">{ins.symbolic}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
               )}
-              <ol className="fx-trace-list">
-                {list.instructions.map((ins) => (
-                  <li key={ins.id}>
-                    <button
-                      type="button"
-                      className="fx-trace-ins"
-                      aria-current={current === ins.id ? 'true' : undefined}
-                      disabled={busy}
-                      data-control="fx-trace-ins"
-                      data-id={ins.id}
-                      onClick={() => void open(ins.id)}
-                    >
-                      <span className="fx-trace-pos">{position(ins, layers, batch)}</span>
-                      <span className="fx-trace-sym">{ins.symbolic}</span>
-                    </button>
-                  </li>
-                ))}
-              </ol>
             </div>
           )}
         </>
@@ -591,7 +584,97 @@ export function TracePanel({ exp, updates, busy, view, onOpen, onLatest, onShow 
   );
 }
 
-const plural = (n: number, one: string) => `${n.toLocaleString('en')} ${n === 1 ? one : `${one}s`}`;
+const n = (x: number) => x.toLocaleString('en');
+
+/** What the list shows, against what matches and what the whole run holds. */
+export function countText(
+  l: Pick<ListState, 'total' | 'offset' | 'instructions' | 'answer'>,
+  runTotal: number,
+): string {
+  const what = l.answer ? 'instructions behind this answer' : 'matching instructions';
+  if (l.total === 0)
+    return l.answer
+      ? 'No instruction is linked to this answer.'
+      : `No instruction matches these filters (the run has ${n(runTotal)}). Change or clear a filter.`;
+  const shown = `Showing ${n(l.offset + 1)}–${n(l.offset + l.instructions.length)} of ${n(l.total)} ${what}`;
+  return l.answer || l.total === runTotal ? `${shown}.` : `${shown} · ${n(runTotal)} in the whole run.`;
+}
+
+function Pager({
+  list,
+  working,
+  goTo,
+}: {
+  list: ListState;
+  working: boolean;
+  goTo: (offset: number) => void;
+}) {
+  const pages = Math.ceil(list.total / PAGE);
+  const page = Math.floor(list.offset / PAGE) + 1;
+  const [draft, setDraft] = useState('');
+  useEffect(() => setDraft(String(page)), [page]);
+  const go = (ev: FormEvent) => {
+    ev.preventDefault();
+    const p = Math.round(Number(draft));
+    if (Number.isFinite(p)) goTo((Math.max(1, Math.min(pages, p)) - 1) * PAGE);
+  };
+  return (
+    <form className="fx-trace-pager" onSubmit={go} data-value="fx-trace-pager" aria-label="Pages of results">
+      <button
+        type="button"
+        className="lv-btn p22-btn-sm"
+        data-control="fx-trace-first-page"
+        disabled={page === 1 || working}
+        onClick={() => goTo(0)}
+      >
+        First
+      </button>
+      <button
+        type="button"
+        className="lv-btn p22-btn-sm"
+        data-control="fx-trace-prev-page"
+        disabled={page === 1 || working}
+        onClick={() => goTo(list.offset - PAGE)}
+      >
+        Previous
+      </button>
+      <label className="fx-trace-page">
+        Page{' '}
+        <input
+          type="number"
+          min={1}
+          max={pages}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          data-control="fx-trace-page"
+          aria-label={`Page number, 1 to ${pages}`}
+        />{' '}
+        of {n(pages)}
+      </label>
+      <button type="submit" className="lv-btn p22-btn-sm" data-control="fx-trace-go" disabled={working}>
+        Go
+      </button>
+      <button
+        type="button"
+        className="lv-btn p22-btn-sm"
+        data-control="fx-trace-next-page"
+        disabled={page === pages || working}
+        onClick={() => goTo(list.offset + PAGE)}
+      >
+        Next
+      </button>
+      <button
+        type="button"
+        className="lv-btn p22-btn-sm"
+        data-control="fx-trace-last-page"
+        disabled={page === pages || working}
+        onClick={() => goTo((pages - 1) * PAGE)}
+      >
+        Last
+      </button>
+    </form>
+  );
+}
 
 /** The selected instruction: what it computes, its recorded results, and where it sits in the run. */
 export function TraceStep({
