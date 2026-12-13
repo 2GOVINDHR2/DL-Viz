@@ -176,7 +176,7 @@ function verdict(e: Evidence): Feedback {
       tip: 'With a large learning rate each adjustment can overshoot. A smaller learning rate takes smaller, steadier steps.',
     };
 
-  if (e.lr <= 0.003 && e.loss > 0.3)
+  if (e.lr <= 0.005 && e.loss > 0.3)
     return {
       tone: 'stalled',
       text: `Your network's loss has barely moved for a while (${tp(e.wrong)} on the wrong side).`,

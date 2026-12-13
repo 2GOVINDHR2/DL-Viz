@@ -1081,6 +1081,49 @@
 .fx-lr .fx-range {
   margin-top: 6px;
 }
+/* Reference marks placed where their rate sits on the logarithmic track (inset by half the thumb at each end). */
+.fx-ticks-log {
+  position: relative;
+  display: block;
+  height: 1.2em;
+}
+.fx-ticks-log span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+}
+.fx-lr-exact {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.fx-lr-exact input {
+  font: inherit;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+  width: 6.5em;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--lv-border);
+  background: var(--lv-bg);
+  color: var(--lv-text);
+}
+.fx-lr-exact input:focus-visible {
+  outline: 3px solid var(--lv-focus);
+  outline-offset: 1px;
+}
+.fx-lr-exact input[aria-invalid='true'] {
+  border-color: var(--lv-incorrect);
+}
+.fx-lr-value[data-pending='true'] {
+  border-style: dashed;
+}
+.fx-lr-note:empty {
+  display: none;
+}
 .fx-lr-ends {
   display: flex;
   justify-content: space-between;

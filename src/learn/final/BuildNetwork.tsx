@@ -40,6 +40,7 @@ import {
   estimate,
   examplesSummary,
 } from './copy';
+import { LearningRate } from './LearningRate';
 import { afterTraining, compare, describeModel, type Comparison, type Feedback } from './feedback';
 import {
   ACTS,
@@ -48,7 +49,6 @@ import {
   DEFAULT_HIDDEN,
   DEFAULT_LR,
   Experiment,
-  LEARNING_RATES,
   ModelState,
   NOISE,
   NOISE_IDS,
@@ -919,7 +919,6 @@ export function BuildNetwork() {
 
   /* ------------------------------------------------------------ the workspace */
   const smallTest = pts.test.length < 20;
-  const lrIndex = LEARNING_RATES.indexOf(exp.lr as (typeof LEARNING_RATES)[number]);
   return (
     <div className="lr fx" data-page="build-network">
       <div className="fx-slide fx-slide-build" data-value="fx-slide" data-slide="build">
@@ -1419,50 +1418,7 @@ export function BuildNetwork() {
               </p>
               <HintLine hint={hint} where={['neurons', 'layers', 'activation', 'inspect']} />
 
-              <div className="fx-lr" data-value="fx-lr-row">
-                <div className="fx-lr-head">
-                  <label htmlFor="fx-lr" className="fx-ctl-label">
-                    Learning rate
-                  </label>
-                  <b className="fx-lr-value" data-value="fx-lr-value" data-lr={exp.lr}>
-                    {exp.lr}
-                  </b>
-                </div>
-                <div
-                  className="fx-range"
-                  style={{ ['--fill' as string]: `${(lrIndex / (LEARNING_RATES.length - 1)) * 100}%` }}
-                >
-                  <input
-                    id="fx-lr"
-                    type="range"
-                    min={0}
-                    max={LEARNING_RATES.length - 1}
-                    step={1}
-                    value={lrIndex}
-                    disabled={running}
-                    aria-valuetext={`${exp.lr}`}
-                    aria-describedby="fx-lr-help"
-                    data-control="fx-lr"
-                    onChange={(e) => chooseLr(LEARNING_RATES[Number(e.target.value)])}
-                  />
-                  <div className="fx-ticks" aria-hidden="true">
-                    {LEARNING_RATES.map((r) => (
-                      <span key={r} data-on={r === exp.lr ? 'true' : undefined}>
-                        {r}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <div className="fx-lr-ends" aria-hidden="true">
-                  <span>Smaller, steadier steps</span>
-                  <span>Larger, faster steps</span>
-                </div>
-                <p className="fx-lr-note" id="fx-lr-help" data-value="fx-train-help">
-                  The learning rate controls how large each parameter adjustment is during learning. Each mark
-                  is about three times the one before. Too small and learning is slow; too large and the loss
-                  can jump around instead of falling.
-                </p>
-              </div>
+              <LearningRate value={exp.lr} disabled={running} onCommit={chooseLr} />
 
               <div
                 className="fx-say"

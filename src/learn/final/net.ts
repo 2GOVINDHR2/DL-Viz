@@ -364,6 +364,49 @@ export function canChange(
 export const LEARNING_RATES = [0.003, 0.01, 0.03, 0.1, 0.3] as const;
 export const DEFAULT_LR = 0.03;
 
+/**
+ * The learning rate is continuous over [min, max] (ADR-140). The slider is logarithmic — equal distances multiply the
+ * rate by equal factors — with `steps` positions; LEARNING_RATES are reference marks on it. A chosen rate is rounded
+ * to three significant figures, and that rounded value is exactly what the engine's optimiser uses.
+ */
+export const LR_RANGE = { min: 0.003, max: 0.3, steps: 1000 } as const;
+const LR_SPAN = Math.log(LR_RANGE.max / LR_RANGE.min);
+/** Three significant figures. */
+export const roundLr = (x: number): number => Number(x.toPrecision(3));
+/**
+ * The rate at a slider position (0 … steps). The position nearest a reference mark gives the mark exactly (0.01
+ * rather than 0.00998); every other position gives its own rate.
+ */
+export function lrAt(pos: number): number {
+  const p = Math.min(LR_RANGE.steps, Math.max(0, pos));
+  for (const r of LEARNING_RATES)
+    if (Math.abs((Math.log(r / LR_RANGE.min) / LR_SPAN) * LR_RANGE.steps - p) <= 0.5) return r;
+  return roundLr(LR_RANGE.min * Math.exp((p / LR_RANGE.steps) * LR_SPAN));
+}
+/** The slider position of a rate (nearest). */
+export const lrPos = (lr: number): number =>
+  Math.round((Math.log(clampLr(lr) / LR_RANGE.min) / LR_SPAN) * LR_RANGE.steps);
+/** Where a rate sits along the slider, 0 … 1. */
+export const lrFraction = (lr: number): number => Math.log(clampLr(lr) / LR_RANGE.min) / LR_SPAN;
+/** A rate within the range, rounded to three significant figures. */
+export const clampLr = (x: number): number => roundLr(Math.min(LR_RANGE.max, Math.max(LR_RANGE.min, x)));
+/**
+ * A typed rate: the value to use, and a note when it was not usable as typed. Accepts "0.05", "5e-2", ".05" and a
+ * comma as the decimal sign.
+ */
+export function parseLr(text: string): { lr: number | null; note: string } {
+  const t = text.trim().replace(',', '.');
+  const x = t === '' ? NaN : Number(t);
+  const range = `between ${LR_RANGE.min} and ${LR_RANGE.max}`;
+  if (!Number.isFinite(x)) return { lr: null, note: `Enter a number ${range}.` };
+  if (x < LR_RANGE.min)
+    return { lr: LR_RANGE.min, note: `${t} is below the range, so ${LR_RANGE.min} is used.` };
+  if (x > LR_RANGE.max)
+    return { lr: LR_RANGE.max, note: `${t} is above the range, so ${LR_RANGE.max} is used.` };
+  const r = roundLr(x);
+  return { lr: r, note: r === x ? '' : `Rounded to ${r} (three significant figures).` };
+}
+
 export interface Grid {
   resolution: number;
   bounds: [number, number, number, number];

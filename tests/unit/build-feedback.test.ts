@@ -25,8 +25,9 @@ function session(data: DataConfig, hidden: LayerSpec[], seed: number, lr = 0.03)
   const e = new Experiment(data, hidden, seed, lr);
   const start = { wrong: e.status.wrong.length, loss: e.status.loss };
   const st = new Stopper();
-  let outcome: Outcome | null = null;
-  while (!(outcome = st.next(e.update())));
+  let outcome: Outcome | null;
+  do outcome = st.next(e.update());
+  while (!outcome);
   return { e, outcome, start };
 }
 
