@@ -6,7 +6,7 @@ export function Orientation() {
   useEffect(() => mark('orientation', 'visited'), []);
   return (
     <article aria-labelledby="lv-or-h" className="lv-desktop lv-or-page">
-      <p className="lv-exp-kicker">Experiment 0 · Orientation</p>
+      <p className="lv-exp-kicker">Getting started</p>
       <h1 id="lv-or-h">AI, machine learning and deep learning</h1>
       <p className="lv-lede">Three names you will hear. Each one sits inside the one before it.</p>
       <div className="lv-grid-main lv-or-main" style={{ marginTop: 'var(--lv-s5)' }}>
@@ -147,7 +147,7 @@ export function Orientation() {
           ← Home
         </a>
         <a className="lv-btn lv-btn-primary" href={href.experiment('01')} data-control="next-experiment">
-          Start Experiment 01 · Inside a Neuron →
+          Next: Inside a Neuron →
         </a>
       </nav>
     </article>

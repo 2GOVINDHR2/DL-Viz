@@ -9,6 +9,7 @@ import { START_NETS } from '../../src/learn/learning/experiment';
 import { traceAll } from '../../src/learn/learning/gradients';
 import { DATASETS, PRESETS, startOf } from '../../src/learn/learning/lab';
 import { Trainer, housesData, paramRefs, valueOf, withParam } from '../../src/learn/learning/train';
+import { NOT_REACHABLE, reachable } from './stripped';
 
 const P = (n: number) => `/#/learning/how-networks-learn/stage-3/${n}`;
 const LAB = '/#/learning/training-lab';
@@ -52,7 +53,9 @@ const ACT: Record<number, string[]> = {
   6: ['s35-phase:B', 's35-next', 's35-next', 's35-next'],
 };
 
-test('navigation: six passages in three sections; the Training Lab apart', async ({ page }) => {
+test('navigation: six passages in three sections; the Training Lab is no longer a destination', async ({
+  page,
+}) => {
   await page.goto(P(1));
   const bar = page.locator('[data-value="stage-bar"]');
   await expect(bar.locator('[data-stage="3"]')).toHaveAttribute('aria-current', 'step');
@@ -85,10 +88,11 @@ test('navigation: six passages in three sections; the Training Lab apart', async
     await expect(passage(page, n).locator('input[type="range"]')).toHaveCount(k);
   await page.goto(P(7));
   await expect(page.locator('main')).toContainText(/not found/i);
+  // ADR-141: the Training Lab is not offered anywhere, and its old address answers "not available".
   await page.goto(P(1));
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Training Lab' }).click();
-  await expect(page).toHaveURL(/training-lab$/);
-  await expect(page.locator('.p21-seg')).toHaveCount(0);
+  await expect(page.locator('a[href="#/learning/training-lab"]')).toHaveCount(0);
+  await page.goto(LAB);
+  await expect(page.locator('[data-page="not-available"]')).toBeVisible();
 });
 
 const lakh = (v: number) => `₹${fx(v, 2)} lakh`;
@@ -486,6 +490,7 @@ test('6: one complete iteration — forward, loss, backpropagation, update, forw
 test('Training Lab: presets, steps, a learning-rate change, kept runs, reset, and independent runs', async ({
   page,
 }) => {
+  test.skip(!reachable(LAB), NOT_REACHABLE);
   await page.goto(LAB);
   const L = page.locator('[data-page="training-lab"]');
   const C = (k: string) => L.locator(`[data-control="${k}"]`).first().click();
@@ -540,6 +545,7 @@ test('accessibility of every Stage 3 slide and the Training Lab after interactio
         `slide ${n} (${scheme})`,
       ).toEqual([]);
     }
+    if (!reachable(LAB)) continue; // the Training Lab is not a destination (ADR-141)
     await page.goto(LAB);
     await page.locator('[data-control="lab-100"]').click();
     await settle(page);
@@ -585,6 +591,7 @@ test.describe('desktop layout', () => {
         for (const k of ACT[n]) await c(page, n, k);
         await check(`[data-passage="${n}"]`, `slide ${n}`);
       }
+      if (!reachable(LAB)) return; // the Training Lab is not a destination (ADR-141)
       await page.goto(LAB);
       await page.locator('[data-control="lab-100"]').click();
       await check('[data-page="training-lab"]', 'lab');

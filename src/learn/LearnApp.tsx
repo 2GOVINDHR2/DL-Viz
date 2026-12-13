@@ -160,13 +160,16 @@ function NotAvailable() {
   return (
     <div data-page="not-available">
       <h1>This page is not available</h1>
-      <p>This version of DL-VizLab contains the Orientation and Experiment 01 only.</p>
+      <p>
+        This page is not part of this version of DL-VizLab. Every page you can open is listed on the home
+        page.
+      </p>
       <div className="lv-row" style={{ marginTop: 'var(--lv-s4)' }}>
         <a className="lv-btn lv-btn-primary" href={href.orientation}>
-          Orientation
+          Getting Started with Deep Learning
         </a>
         <a className="lv-btn" href={href.experiment('01')}>
-          Experiment 01 · Inside a Neuron
+          Inside a Neuron
         </a>
         <a className="lv-btn" href={href.home}>
           Home
@@ -202,7 +205,7 @@ export function LearnApp() {
     document.title = !isAvailable(route)
       ? 'Not available · DL-VizLab'
       : e
-        ? `${e.id} ${e.title} · DL-VizLab`
+        ? `${route.page === 'experiment' && route.level === 1 ? '' : `${e.id} `}${e.title} · DL-VizLab`
         : `${last === 'Home' ? 'Learn' : last} · DL-VizLab`;
   }, [route]);
   return (

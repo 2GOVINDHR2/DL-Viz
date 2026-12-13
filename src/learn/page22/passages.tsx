@@ -120,7 +120,8 @@ export function P1({ setDone }: PassageProps) {
   return (
     <div className="p21-body">
       <p className="p21-lede">
-        This is the network from Page 2.1: four inputs, three hidden neurons, one output neuron.
+        This is the network from <em>From a Neuron to a Network</em>: four inputs, three hidden neurons, one
+        output neuron.
       </p>
       <div className="p21-two p21-two-wide">
         <div data-no-swipe>

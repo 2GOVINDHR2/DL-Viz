@@ -50,7 +50,7 @@ export function LearningStage3({ passage }: { passage: number }) {
       <StageBar current={3} />
       <PassagePage
         passage={passage}
-        name="Learning · How Neural Networks Learn · Stage 3: Weight Updates and Observing Learning"
+        name="How Neural Networks Learn · Stage 3: Weight Updates and Observing Learning"
         pageId="learning-stage-3-passages"
         groupWord="Stage 3 · Section"
         groups={SECTIONS}

@@ -7,7 +7,7 @@ const stageHref = (n: number) => (n === 3 ? href.learning3() : n === 2 ? href.le
 export function StageBar({ current }: { current: number }) {
   return (
     <nav className="lr-stages" aria-label="How Neural Networks Learn: stages" data-value="stage-bar">
-      <p className="lr-phase">Learning · How Neural Networks Learn</p>
+      <p className="lr-phase">How Neural Networks Learn</p>
       <ol>
         {STAGES.map((s) => (
           <li

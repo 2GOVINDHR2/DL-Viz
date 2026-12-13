@@ -49,14 +49,17 @@ test.describe('navigation and the Passage 1 gate', () => {
     await expect(page).toHaveURL(/#\/page-2-2\/5$/);
   });
 
-  test('Page 2.1 leads to Page 2.2, and the navigation names it', async ({ page }) => {
+  test('From a Neuron to a Network leads to Understanding Network Architecture, and the breadcrumb names it', async ({
+    page,
+  }) => {
     await page.goto('/#/page-2-1/16');
     for (let k = 0; k < 4; k++) await page.locator('[data-control="p16-step"]').click();
     await page.locator('[data-passage="16"] [data-control="go-page-2-2"]').click();
     await expect(page.getByRole('heading', { level: 1, name: 'A network has layers' })).toBeVisible();
-    await expect(
-      page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Page 2.2' }),
-    ).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(
+      'Understanding Network Architecture',
+    );
+    await expect(page.locator('main')).not.toContainText(/Page 2\.\d/);
   });
 });
 

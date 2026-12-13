@@ -179,8 +179,9 @@ test('data settings: stratified split, noise on the coordinates, new arrangement
   await page.waitForTimeout(500);
   await ctl(page, 'fx-train').click(); // pause after some training
 
-  await ctl(page, 'fx-data-settings').click();
+  // ADR-141: the data settings are open from the start; the button only closes and reopens them.
   await expect(val(page, 'fx-data-panel')).toBeVisible();
+  await expect(ctl(page, 'fx-data-settings')).toHaveAttribute('aria-expanded', 'true');
   await ctl(page, 'fx-split').fill('60');
   await expect(val(page, 'fx-split-value')).toContainText('60% training');
   await expect(val(page, 'fx-split-value')).toContainText('40% test');
@@ -197,10 +198,54 @@ test('data settings: stratified split, noise on the coordinates, new arrangement
   // The previous (trained) model was on different data: it is never offered as a comparison.
   await expect(ctl(page, 'fx-compare')).toHaveCount(0);
 
+  // Noise moves the same points (ADR-141): same count, same groups, same split; only the positions change.
+  const ptsOnPage = () =>
+    chart(page)
+      .locator('[data-value="fx-points"] > g')
+      .evaluateAll((gs) =>
+        gs.map((g) => {
+          const b = (g as SVGGElement).getBBox();
+          return {
+            group: g.getAttribute('data-group'),
+            split: g.getAttribute('data-split'),
+            x: b.x + b.width / 2,
+            y: b.y + b.height / 2,
+          };
+        }),
+      );
+  await expect(val(page, 'fx-noise-moved')).toContainText('every point sits exactly on the pattern');
+  const calm = await ptsOnPage();
   await ctl(page, 'fx-noise:high').click();
+  await expect(chart(page).locator('[data-value="fx-points"]')).toHaveAttribute('data-moving', 'true');
+  await expect(chart(page).locator('[data-value="fx-points"]')).not.toHaveAttribute('data-moving', 'true');
   const noisy = cfg('circles', { trainPct: 60, noise: 'high' });
   await expect(val(page, 'fx-data-summary')).toContainText('high noise');
+  await expect(val(page, 'fx-noise-help')).toContainText('harder for the network to separate');
+  await expect(val(page, 'fx-noise-moved')).toContainText(/on average \d\.\d\d from their pattern position/);
+  const shaken = await ptsOnPage();
+  expect(shaken.length).toBe(calm.length);
+  expect(shaken.map((q) => `${q.group}${q.split}`)).toEqual(calm.map((q) => `${q.group}${q.split}`));
+  const moved = shaken.filter((q, i) => Math.hypot(q.x - calm[i].x, q.y - calm[i].y) > 1).length;
+  expect(moved).toBeGreaterThan(calm.length * 0.8);
+  await expect(msg(page)).toHaveAttribute('data-updates', '0');
   await expectEngine(page, noisy, [L(4)]);
+  // Back to no noise: the very same base sample returns (a stable sample, not a new draw).
+  await ctl(page, 'fx-noise:none').click();
+  await expect(chart(page).locator('[data-value="fx-points"]')).not.toHaveAttribute('data-moving', 'true');
+  const back = await ptsOnPage();
+  back.forEach((q, i) => {
+    expect(Math.abs(q.x - calm[i].x)).toBeLessThan(0.5);
+    expect(Math.abs(q.y - calm[i].y)).toBeLessThan(0.5);
+  });
+  await ctl(page, 'fx-noise:high').click();
+  // Closing and reopening the settings keeps them.
+  await ctl(page, 'fx-data-settings').click();
+  await expect(val(page, 'fx-data-panel')).toBeHidden();
+  await expect(ctl(page, 'fx-data-settings')).toHaveAttribute('aria-expanded', 'false');
+  await ctl(page, 'fx-data-settings').click();
+  await expect(val(page, 'fx-data-panel')).toBeVisible();
+  await expect(ctl(page, 'fx-noise:high')).toHaveAttribute('aria-pressed', 'true');
+  await expect(ctl(page, 'fx-split')).toHaveValue('60');
 
   const before = await chart(page).locator('[data-value="fx-points"]').innerHTML();
   await expect(ctl(page, 'fx-new-data')).toHaveText('Generate new data');
@@ -824,7 +869,7 @@ test('accessible in light and dark: workspace, data settings, inspector and comp
     await page.goto(URL);
     await scan(`${scheme} slide 1`);
     await ctl(page, 'fx-card:linear').click();
-    await ctl(page, 'fx-data-settings').click();
+    await expect(val(page, 'fx-data-panel')).toBeVisible();
     await page.locator('[data-neuron="1-0"]').click();
     await scan(`${scheme} workspace`);
     await ctl(page, 'fx-speed:fast').click();

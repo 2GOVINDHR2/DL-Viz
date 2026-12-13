@@ -2951,3 +2951,138 @@ section[aria-labelledby='lv-p4h'] [data-value='hidden-explanation'] {
     font-size: 0.95rem;
   }
 }
+
+/* ------------------------------------------------------------------ home page path (ADR-141) */
+.lv-home {
+  max-width: 920px;
+}
+.lv-home .lv-hero {
+  padding-bottom: var(--lv-s4);
+}
+.lv-hp {
+  list-style: none;
+  margin: 0 0 var(--lv-s6);
+  padding: 0;
+}
+.lv-hp-sec {
+  position: relative;
+  padding: 0 0 var(--lv-s5) 44px;
+}
+/* The rail joins the sections in order; each section has its own marker on it. */
+.lv-hp-sec::before {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 30px;
+  bottom: 0;
+  width: 2px;
+  background: var(--lv-border);
+}
+.lv-hp-final::before {
+  display: none;
+}
+.lv-hp-sec::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 3px solid var(--lv-accent);
+  background: var(--lv-surface);
+  box-sizing: border-box;
+}
+.lv-hp-sec > section {
+  background: var(--lv-surface);
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius);
+  padding: var(--lv-s4) var(--lv-s5) var(--lv-s5);
+}
+.lv-hp-label {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lv-accent);
+}
+.lv-hp-sec h2 {
+  margin: 4px 0 var(--lv-s2);
+  font-size: 1.45rem;
+}
+.lv-hp-text {
+  margin: 0 0 var(--lv-s4);
+  color: var(--lv-muted);
+  max-width: var(--lv-measure);
+}
+.lv-hp-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--lv-s2);
+}
+.lv-hp-step {
+  display: flex;
+  align-items: center;
+  gap: var(--lv-s4);
+  padding: 12px var(--lv-s4);
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius-sm);
+  background: var(--lv-bg);
+  color: var(--lv-text);
+  text-decoration: none;
+}
+.lv-hp-step:hover {
+  border-color: var(--lv-accent);
+}
+.lv-hp-step:focus-visible {
+  outline: 3px solid var(--lv-focus);
+  outline-offset: 2px;
+}
+.lv-hp-step-n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--lv-accent);
+  color: var(--lv-accent-text);
+  font-weight: 700;
+}
+.lv-hp-step-body {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+.lv-hp-step-title {
+  font-weight: 650;
+  color: var(--lv-accent);
+}
+.lv-hp-step-text {
+  color: var(--lv-muted);
+  font-size: 0.95rem;
+}
+.lv-hp-step-go {
+  flex: none;
+  color: var(--lv-accent);
+  font-size: 1.2rem;
+}
+.lv-hp-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lv-s2);
+  list-style: none;
+  margin: 0 0 var(--lv-s4);
+  padding: 0;
+}
+.lv-hp-stages li {
+  padding: 3px 10px;
+  border: 1px solid var(--lv-border);
+  border-radius: 999px;
+  font-size: 0.875rem;
+  color: var(--lv-text);
+  background: var(--lv-bg);
+}

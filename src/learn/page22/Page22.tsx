@@ -38,7 +38,7 @@ export function Page22({ passage }: { passage: number }) {
   return (
     <PassagePage
       passage={passage}
-      name="Page 2.2 · Understanding Network Architecture"
+      name="Understanding Network Architecture"
       pageId="page-2-2"
       groupWord="Section"
       groups={SECTIONS}

@@ -40,7 +40,7 @@ test('navigation: Stage 2 in the stage bar, its nine passages, Stage 1 as a link
   await expect(bar.locator('[data-stage="3"] a')).toHaveAttribute('href', /stage-3\/1$/);
   await expect(page.locator('.p21-seg')).toHaveCount(9);
   await expect(page.locator('[data-value="passage-count"]')).toContainText('Stage 2 · Section 1');
-  await expect(page.locator('main')).toContainText('Learning · How Neural Networks Learn · Stage 2');
+  await expect(page.locator('main')).toContainText('How Neural Networks Learn · Stage 2');
   for (let n = 2; n <= 9; n++) {
     await page.locator('[data-control="p21-next"]').click();
     await expect(page.locator('[data-value="passage-count"]')).toContainText(`Passage ${n} of 9`);

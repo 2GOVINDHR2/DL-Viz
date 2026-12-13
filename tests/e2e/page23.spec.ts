@@ -26,16 +26,16 @@ const press = async (page: Page, sel: string) => {
   await page.keyboard.press('Enter');
 };
 
-test('navigation: nine passages in three sections, from Home and the navigation bar', async ({ page }) => {
+test('navigation: nine passages in three sections, from Home', async ({ page }) => {
   await page.goto('/#/');
   await page.locator('[data-control="go-page-2-3"]').click();
   await expect(count(page)).toContainText(
     'Section 1 · From Network Computations to Prediction · Passage 1 of 9',
   );
   await expect(page.locator('.p21-seg')).toHaveCount(9);
-  await expect(
-    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Page 2.3' }),
-  ).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(
+    'How a Neural Network Makes Predictions',
+  );
   await page.locator('[data-control="p21-next"]').click();
   await expect(count(page)).toContainText('Passage 2 of 9');
   await page.locator('[data-control="passage:5"]').click();

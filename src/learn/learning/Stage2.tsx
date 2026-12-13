@@ -313,7 +313,7 @@ export function LearningStage2({ passage }: { passage: number }) {
       <StageBar current={2} />
       <PassagePage
         passage={passage}
-        name="Learning · How Neural Networks Learn · Stage 2: Gradients and Backpropagation"
+        name="How Neural Networks Learn · Stage 2: Gradients and Backpropagation"
         pageId="learning-stage-2-passages"
         groupWord="Stage 2 · Section"
         groups={SECTIONS}

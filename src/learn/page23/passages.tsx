@@ -127,8 +127,9 @@ export function P1() {
   return (
     <div className="p21-body">
       <p className="p21-lede">
-        This network decides whether an email is suspicious from the four characteristics of Page 2.1. It has
-        two hidden layers, so information passes through two stages of computation before the output.
+        This network decides whether an email is suspicious from the four characteristics you met in{' '}
+        <em>From a Neuron to a Network</em>. It has two hidden layers, so information passes through two
+        stages of computation before the output.
       </p>
       <div className="p21-two p21-two-wide">
         <div data-no-swipe>
@@ -791,8 +792,8 @@ export function P6() {
           )}
           {k === 1 && (
             <p className="p21-note" data-value="p6-text">
-              Recall XOR from Page 2.2: whichever way a straight line is drawn, one side holds a mix. This
-              line gets {correctCount(actNet('linear'), XOR_POINTS)} of 4.
+              Recall XOR from <em>Understanding Network Architecture</em>: whichever way a straight line is
+              drawn, one side holds a mix. This line gets {correctCount(actNet('linear'), XOR_POINTS)} of 4.
             </p>
           )}
           {k === 2 && (

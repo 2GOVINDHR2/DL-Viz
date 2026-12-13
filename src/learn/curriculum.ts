@@ -30,7 +30,7 @@ export const LEVEL_1: LevelDescriptor = {
   open: AVAILABLE_EXPERIMENTS,
   experimentHref: href.experiment,
   statusKey: (id) => id,
-  before: { label: 'Orientation', href: href.orientation },
+  before: { label: 'Getting Started with Deep Learning', href: href.orientation },
   after: { label: 'Home', href: href.home },
 };
 

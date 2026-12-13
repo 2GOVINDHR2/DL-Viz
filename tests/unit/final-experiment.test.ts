@@ -219,6 +219,33 @@ describe('noise', () => {
     },
   );
 
+  it.each(DATASET_IDS)(
+    '%s: one stable base sample; noise only moves it (same split, same frame at every level, ADR-141)',
+    (id) => {
+      const base = points(id);
+      const levels = NOISE_IDS.map((n) => points(cfg(id, { noise: n })));
+      for (const p of levels) {
+        expect(p.xs.length).toBe(base.xs.length);
+        expect(p.ys).toEqual(base.ys);
+        expect(p.train).toEqual(base.train);
+        expect(p.test).toEqual(base.test);
+        // The chart's frame does not change with noise, so the moved points are seen moving, not rescaled.
+        expect(p.bounds).toEqual(levels[0].bounds);
+        for (const [x, y] of p.xs) {
+          expect(x).toBeGreaterThanOrEqual(p.bounds[0]);
+          expect(x).toBeLessThanOrEqual(p.bounds[1]);
+          expect(y).toBeGreaterThanOrEqual(p.bounds[2]);
+          expect(y).toBeLessThanOrEqual(p.bounds[3]);
+        }
+      }
+      // The noise draws are the same scaled draws: each point moves in the same direction at every level.
+      const dir = (p: (typeof levels)[number], i: number) =>
+        Math.atan2(p.xs[i][1] - base.xs[i][1], p.xs[i][0] - base.xs[i][0]);
+      for (let i = 0; i < base.xs.length; i++)
+        expect(Math.abs(dir(levels[1], i) - dir(levels[3], i))).toBeLessThan(1e-6);
+    },
+  );
+
   it('more noise makes the groups overlap more (overlap measured on the actual points)', () => {
     const overlap = (n: 'none' | 'high') => {
       const p = points(cfg('moons', { noise: n }));

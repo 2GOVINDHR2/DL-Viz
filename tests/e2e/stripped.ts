@@ -22,9 +22,8 @@ export const REACHABLE: readonly string[] = [
   ...Array.from({ length: 5 }, (_, i) => `/#/learning/how-networks-learn/stage-1/${i + 1}`),
   // Stage 2 (ADR-121).
   ...Array.from({ length: 9 }, (_, i) => `/#/learning/how-networks-learn/stage-2/${i + 1}`),
-  // Stage 3 and the Training Lab (ADR-129).
+  // Stage 3 (ADR-129). The Training Lab is no longer a destination (ADR-141).
   ...Array.from({ length: 6 }, (_, i) => `/#/learning/how-networks-learn/stage-3/${i + 1}`),
-  '/#/learning/training-lab',
   // The final experiment (ADR-136).
   '/#/learning/build-a-network',
 ];

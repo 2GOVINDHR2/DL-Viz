@@ -7,6 +7,9 @@
  *   Level 2–4 experiment) answers with "not available". Their code stays in the repository, unreachable, for the
  *   audit after the redesign; the complete application is backed up in the DL-viz-temp repository.
  *
+ * The Training Lab (ADR-129) is no longer a destination (ADR-141): its address answers "not available"; the
+ * Build experiment and Stage 3 keep the pieces they share with it.
+ *
  * To bring a page back, add it here: this is the one switch the router, the navigation and the pager read.
  */
 import type { Route } from './router';
@@ -22,7 +25,6 @@ export function isAvailable(route: Route): boolean {
     case 'page22':
     case 'page23':
     case 'learning':
-    case 'trainingLab':
     case 'buildNetwork':
       return true;
     case 'experiment':

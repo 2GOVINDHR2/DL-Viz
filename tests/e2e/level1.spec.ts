@@ -19,10 +19,10 @@ test('the path of the stripped interface: Home → Orientation → Experiment 01
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Learn how neural networks work/);
   await page.locator('[data-control="start-learning"]').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/AI, machine learning and deep learning/);
-  await expect(page.locator('.lv-exp-kicker')).toHaveText('Experiment 0 · Orientation');
+  await expect(page.locator('.lv-exp-kicker')).toHaveText('Getting started');
   await page.locator('[data-control="next-experiment"]').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inside a Neuron');
-  await expect(page.locator('.lv-exp-kicker')).toHaveText('Experiment 01');
+  await expect(page.locator('.lv-exp-kicker')).toHaveText('Understand neural networks');
   for (const section of ['Key ideas', 'Explore', 'Knowledge check'])
     await expect(page.getByRole('heading', { name: section, level: 2 })).toBeVisible();
   // The last open experiment leads home: there is no further experiment and no assessment in this version.

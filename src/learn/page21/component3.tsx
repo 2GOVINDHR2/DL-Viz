@@ -818,7 +818,7 @@ export function P16() {
           <p className="p21-hint">
             That is the question of{' '}
             <a href={href.page22()} data-control="go-page-2-2">
-              Page 2.2 · Understanding Network Architecture
+              Understanding Network Architecture
             </a>
             .
           </p>

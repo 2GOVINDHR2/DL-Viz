@@ -33,7 +33,7 @@ export function Page23({ passage }: { passage: number }) {
   return (
     <PassagePage
       passage={passage}
-      name="Page 2.3 · From Inputs to Predictions"
+      name="How a Neural Network Makes Predictions"
       pageId="page-2-3"
       groupWord="Section"
       groups={SECTIONS}

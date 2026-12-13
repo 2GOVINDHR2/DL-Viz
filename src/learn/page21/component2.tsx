@@ -42,7 +42,9 @@ export function P05() {
               'Point at, tap or select the neuron (N) to see what it does.'
             )}
           </p>
-          <p className="p21-hint">You met these mechanics in Experiment 01. Here they work on emails.</p>
+          <p className="p21-hint">
+            You met these mechanics in <em>Inside a Neuron</em>. Here they work on emails.
+          </p>
         </div>
       </div>
     </div>
